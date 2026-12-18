@@ -37,7 +37,7 @@
     series: n => { const rt = E.getRt(n); return rt.hs.map((h, i) => ({ name: 'x' + (i + 1), t: h.t, y: h.y })).concat([{ name: 'steps', t: rt.hk.t, y: rt.hk.y }]); },
     badge: (n, rt) => (rt.t - rt.lastStep > 8 ? 'stable ' : 'searching ') + rt.total,
     actions: [
-      { label: 'DISTURB', fn: n => { const rt = E.getRt(n); const i = (Math.random() * rt.N) | 0; rt.v[i] += (Math.random() < 0.5 ? -1 : 1) * 3; } },
+      { label: 'DISTURB', fn: n => { const rt = E.getRt(n); const i = (E.rand() * rt.N) | 0; rt.v[i] += (E.rand() < 0.5 ? -1 : 1) * 3; } },
       { label: 'REVERSE UNIT 1', fn: n => { const rt = E.getRt(n); rt.flip[0] *= -1; } },
       { label: 'NEW WEIGHTS', fn: n => { const rt = E.getRt(n); rt.W = rt.W.map(() => randRow(rt.r, rt.N)); rt.lastStep = rt.t; } },
     ],

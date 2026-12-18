@@ -138,12 +138,12 @@
     'LeCun’s LeNet-5 (1998) for 32 × 32 digit images, as a runnable flowchart. Each block updates the tensor shape H × W × C and adds its parameters: convolutions share a small kernel across the image, so they are cheap; the fully connected layers hold most of the 61,706 weights (with every C3 map connected to every S2 map).',
     () => {
       const { doc, N, L, C, A } = kit(), X = 300, W = 240;
-      const s = C('fc_start', X, 30, { text: 'image 32 × 32 × 1', init: "H = 32; W = 32; C = 1; params = 0; shape = '32×32×1'\nconv = (k, c) => { params += (k * k * C + 1) * c; H = H - k + 1; W = W - k + 1; C = c; shape = H + '×' + W + '×' + C }\npool = () => { H = H / 2; W = W / 2; shape = H + '×' + W + '×' + C }\nfc = m => { params += (H * W * C + 1) * m; H = 1; W = 1; C = m; shape = String(m) }", rate: 2 });
+      const s = C('fc_start', X, 30, { text: 'image 32 × 32 × 1', init: "H = 32; W = 32; C = 1; params = 0; shape = '32×32×1'", rate: 2 });
       const rows = [
-        ['fc_sub', 'C1  conv 5×5, 6 maps', 'conv', 'conv(5, 6)'], ['fc_process', 'S2  avg-pool 2×2', 'pool', 'pool()'],
-        ['fc_sub', 'C3  conv 5×5, 16 maps', 'conv', 'conv(5, 16)'], ['fc_process', 'S4  avg-pool 2×2', 'pool', 'pool()'],
-        ['fc_sub', 'C5  conv 5×5, 120 maps', 'conv', 'conv(5, 120)'], ['fc_sub', 'F6  fully connected 84', 'ffn', 'fc(84)'],
-        ['fc_sub', 'output  fully connected 10', 'output', 'fc(10)'],
+        ['fc_sub', 'C1  conv 5×5, 6 maps', 'conv', 'params += (5 * 5 * C + 1) * 6; H = H - 5 + 1; W = W - 5 + 1; C = 6; shape = H + \'×\' + W + \'×\' + C'], ['fc_process', 'S2  avg-pool 2×2', 'pool', 'H = H / 2; W = W / 2; shape = H + \'×\' + W + \'×\' + C'],
+        ['fc_sub', 'C3  conv 5×5, 16 maps', 'conv', 'params += (5 * 5 * C + 1) * 16; H = H - 5 + 1; W = W - 5 + 1; C = 16; shape = H + \'×\' + W + \'×\' + C'], ['fc_process', 'S4  avg-pool 2×2', 'pool', 'H = H / 2; W = W / 2; shape = H + \'×\' + W + \'×\' + C'],
+        ['fc_sub', 'C5  conv 5×5, 120 maps', 'conv', 'params += (5 * 5 * C + 1) * 120; H = H - 5 + 1; W = W - 5 + 1; C = 120; shape = H + \'×\' + W + \'×\' + C'], ['fc_sub', 'F6  fully connected 84', 'ffn', 'params += (H * W * C + 1) * 84; H = 1; W = 1; C = 84; shape = \'84\''],
+        ['fc_sub', 'output  fully connected 10', 'output', 'params += (H * W * C + 1) * 10; H = 1; W = 1; C = 10; shape = \'10\''],
       ];
       let prev = s, y = 110;
       for (const [ty, text, tint, code] of rows) { const id = C(ty, X, y, { text, tint, do: code }, W, 50); A(prev, id); prev = id; y += 80; }

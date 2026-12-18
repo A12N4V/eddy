@@ -9,29 +9,59 @@
 
   // ---------- sandboxed statements ----------
   const num = v => Number.isInteger(v) && Math.abs(v) < 1e15 ? v.toLocaleString('en-US') : E.fmt(v);
+  // statements are parsed (core.js E.parse, mode fc) and interpreted: names, numbers, arrays, a[i],
+  // assignment, ++/--, comparisons and calls to the functions below. Nothing else of the page is reachable.
   const HELP = {
-    Math, Infinity, NaN, JSON, Array, Number, String, Object, undefined: undefined, true: true, false: false,
     len: a => (a == null ? 0 : a.length), swap: (a, i, j) => { const t = a[i]; a[i] = a[j]; a[j] = t; },
-    push: (a, x) => a.push(x), pop: a => a.pop(), shift: a => a.shift(), rand: () => Math.random(),
-    randint: (a, b) => a + Math.floor(Math.random() * (b - a + 1)), range: n => Array.from({ length: n }, (_, i) => i),
-    fmt: x => E.fmt(x), print: null,
+    push: (a, x) => a.push(x), pop: a => a.pop(), shift: a => a.shift(), rand: () => E.rand(),
+    randint: (a, b) => a + Math.floor(E.rand() * (b - a + 1)), range: n => Array.from({ length: Math.max(0, Math.min(1e5, n | 0)) }, (_, i) => i),
+    fmt: x => E.fmt(x),
   };
-  for (const k of Object.getOwnPropertyNames(Math)) if (!(k in HELP)) HELP[k] = Math[k];
-  const scope = (vars, log) => new Proxy(vars, {
-    has: () => true,
-    get: (o, k) => {
-      if (k === Symbol.unscopables) return undefined;
-      if (k in o) return o[k];
-      if (k === 'print') return (...a) => { log.push(a.map(v => typeof v === 'number' ? num(v) : Array.isArray(v) ? '[' + v.join(', ') + ']' : String(v)).join(' ')); if (log.length > 60) log.shift(); };
-      if (k in HELP) return HELP[k];
-      throw new ReferenceError(String(k) + ' is not defined');
-    },
-    set: (o, k, v) => { o[k] = v; return true; },
-  });
+  for (const k of Object.getOwnPropertyNames(Math)) if (typeof Math[k] === 'function' && !(k in HELP)) HELP[k] = Math[k];
+  for (const k of E.HELPERS) if (!(k in HELP)) HELP[k] = E.HELP[k];
+  const CONST = { PI: Math.PI, E: Math.E, Infinity, NaN, true: true, false: false, undefined: undefined, null: null };
+  const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+  const idx = (a, i) => { if (!Array.isArray(a)) throw new TypeError('only arrays can be indexed'); i = +i; if (!Number.isInteger(i)) throw new TypeError('an index must be a whole number'); return i; };
+  const scope = (vars, log) => ({ vars, log });
+  const ev = (n, S) => {
+    const V = S.vars;
+    switch (n.k) {
+      case 'num': case 'str': return n.v;
+      case 'id': if (own(V, n.v)) return V[n.v]; if (own(CONST, n.v)) return CONST[n.v]; throw new ReferenceError(n.v + ' is not defined');
+      case 'arr': return n.items.map(x => ev(x, S));
+      case 'ix': { const a = ev(n.a, S); return a[idx(a, ev(n.i, S))]; }
+      case 'un': { const a = ev(n.a, S); return n.op === '-' ? -a : n.op === '+' ? +a : !a; }
+      case 'bin': {
+        if (n.op === '&&') return ev(n.l, S) && ev(n.r, S); if (n.op === '||') return ev(n.l, S) || ev(n.r, S);
+        const a = ev(n.l, S), b = ev(n.r, S);
+        switch (n.op) { case '^': return a ** b; case '+': return a + b; case '-': return a - b; case '*': return a * b; case '/': return a / b; case '%': return a % b; case '<': return a < b; case '<=': return a <= b; case '>': return a > b; case '>=': return a >= b; case '==': case '===': return a === b; case '!=': case '!==': return a !== b; }
+        throw new SyntaxError('operator ' + n.op);
+      }
+      case '?': return ev(n.c, S) ? ev(n.a, S) : ev(n.b, S);
+      case 'seq': { let v; for (const x of n.xs) v = ev(x, S); return v; }
+      case 'call': {
+        const args = n.args.map(x => ev(x, S));
+        if (n.f === 'print') { S.log.push(args.map(v => typeof v === 'number' ? num(v) : Array.isArray(v) ? '[' + v.join(', ') + ']' : String(v)).join(' ')); if (S.log.length > 60) S.log.shift(); return undefined; }
+        if (!own(HELP, n.f)) throw new ReferenceError(n.f + '() is not a function here');
+        return HELP[n.f](...args);
+      }
+      case 'asg': case 'inc': {
+        const tgt = n.k === 'asg' ? n.l : n.a, old = () => (tgt.k === 'id' ? (own(V, tgt.v) ? V[tgt.v] : undefined) : ev(tgt, S));
+        let v, ret;
+        if (n.k === 'inc') { const o = +old(); v = n.op === '++' ? o + 1 : o - 1; ret = n.pre ? v : o; }
+        else { const r = ev(n.r, S); v = n.op === '=' ? r : (o => n.op === '+=' ? o + r : n.op === '-=' ? o - r : n.op === '*=' ? o * r : n.op === '/=' ? o / r : o % r)(old()); ret = v; }
+        if (tgt.k === 'id') { if (own(CONST, tgt.v) || own(HELP, tgt.v) || tgt.v === 'print') throw new SyntaxError(tgt.v + ' is a built-in name'); V[tgt.v] = v; }
+        else { const a = ev(tgt.a, S); a[idx(a, ev(tgt.i, S))] = v; }
+        return ret;
+      }
+      case 'prog': { let v; for (const x of n.st) v = ev(x, S); return v; }
+    }
+    throw new SyntaxError('not allowed here');
+  };
   const cache = new Map();
   const fn = (src, expr) => {
     const key = (expr ? 'e:' : 's:') + src; let f = cache.get(key);
-    if (!f) { f = new Function('S', expr ? 'with (S) { return (' + src + '\n); }' : 'with (S) {\n' + src + '\n}'); cache.set(key, f); if (cache.size > 2000) cache.clear(); }
+    if (!f) { const ast = E.parse(src, 'fc'); f = S => ev(ast, S); cache.set(key, f); if (cache.size > 2000) cache.clear(); }
     return f;
   };
   E.fcEval = { fn, scope };

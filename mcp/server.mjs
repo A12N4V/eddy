@@ -71,7 +71,7 @@ const step = dt => {
   const sim = E.doc.sim, speed = +sim.speed || 1;
   if (!sim.sdPaused && !(sim.T > 0 && E.sd.t >= sim.T)) {
     E.sd.compile(); const h = +sim.dt > 0 ? +sim.dt : 0.05; sdAcc += dt * speed; let k = 0;
-    while (sdAcc >= h && k++ < 400) { E.sd.step(h); sdAcc -= h; } if (k >= 400) sdAcc = 0;
+    while (sdAcc >= h && k++ < 400 && !sim.sdPaused) { E.sd.step(h); sdAcc -= h; } if (k >= 400) sdAcc = 0;
   }
   try { E.loops.update(); } catch (e) { /* loop finder is cosmetic */ }
   E.signals.tick(dt * speed);
@@ -93,6 +93,7 @@ const run = (doc, seconds, points, only) => {
   let ran = 0; for (; ran < frames && Date.now() - t0 < 20000; ran++) { try { step(1 / 60); } catch (e) { return { error: 'engine: ' + e.message, ran }; } }
   const out = { wallSeconds: ran / 60, sdTime: r4(E.sd.t), errors: [], nodes: [] };
   if (E.sd.err) out.errors.push('stock & flow: ' + E.sd.err);
+  if (E.sd.blowup) out.errors.push('paused, unstable: ' + E.sd.blowup.msg);
   if (ran < frames) out.errors.push(`stopped after ${ran} of ${frames} frames (20 s compute budget)`);
   const want = only && only.length ? new Set(only.map(String)) : null;
   for (const n of E.doc.nodes) {
@@ -185,7 +186,11 @@ const handle = msg => {
   }
   if (id != null) send({ jsonrpc: '2.0', id, error: { code: -32601, message: 'method not found: ' + method } });
 };
+export { E, TOOLS, run, build, docFrom, loadErrors };
+const isMain = process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname);
 let buf = '';
+if (isMain) {
 process.stdin.setEncoding('utf8');
 process.stdin.on('data', d => { buf += d; let i; while ((i = buf.indexOf('\n')) >= 0) { const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (!line) continue; try { handle(JSON.parse(line)); } catch (e) { send({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'parse error' } }); } } });
 process.stdin.on('end', () => process.exit(0));
+}

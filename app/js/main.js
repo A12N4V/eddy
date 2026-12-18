@@ -274,7 +274,7 @@
     if (!sim.sdPaused && (!E.solo || E.solo.sd)) {
       if (sim.T > 0 && E.sd.t >= sim.T) { sim.sdPaused = true; E.ui.refresh(); }
       else {
-        try { E.sd.compile(); const h = +sim.dt > 0 ? +sim.dt : 0.05; sdAcc += dt * speed; let k = 0; while (sdAcc >= h && k++ < 400) { E.sd.step(h); sdAcc -= h; } if (k >= 400) sdAcc = 0; } catch (er) { console.warn(er); }
+        try { E.sd.compile(); const h = +sim.dt > 0 ? +sim.dt : 0.05; sdAcc += dt * speed; let k = 0; while (sdAcc >= h && k++ < 400 && !sim.sdPaused) { E.sd.step(h); sdAcc -= h; } if (k >= 400) sdAcc = 0; if (E.sd.blowup && !E.sd.blowup.told) { E.sd.blowup.told = true; sdAcc = 0; E.ui.toast('paused: ' + E.sd.blowup.msg); E.ui.refresh(); } } catch (er) { console.warn(er); }
       }
     }
     try { E.loops.update(); } catch (er) { console.warn(er); }
@@ -354,10 +354,26 @@
     return ok;
   };
   addEventListener('hashchange', fromHash);
+  // autosave: every committed change is kept in this browser and the last session comes back on reload.
+  // Opening a template or link counts as a fresh start, so only work that differs from what was opened is kept.
+  const AKEY = 'eddy.autosave.v1'; let aTimer = 0, aPend = null, aBase = null;
+  const aFlush = () => { clearTimeout(aTimer); if (aPend == null) return; try { if (aPend === aBase) localStorage.removeItem(AKEY); else localStorage.setItem(AKEY, JSON.stringify({ at: Date.now(), doc: aPend })); } catch (e) { /* storage full or blocked */ } aPend = null; };
+  const autosaveOn = () => { aBase = JSON.stringify(E.doc); E.autosave = s => { aPend = s; clearTimeout(aTimer); aTimer = setTimeout(aFlush, 800); }; };
+  addEventListener('pagehide', aFlush); document.addEventListener('visibilitychange', () => { if (document.hidden) aFlush(); });
+  const restoreSaved = () => {
+    let v; try { v = JSON.parse(localStorage.getItem(AKEY) || 'null'); } catch (e) { v = null; }
+    if (!v || !v.doc) return false;
+    try { E.io.load(JSON.parse(v.doc)); } catch (e) { return false; }
+    const mins = Math.round((Date.now() - v.at) / 60000);
+    E.ui.toast('restored your last session (' + (mins < 1 ? 'just now' : mins < 90 ? mins + ' min ago' : Math.round(mins / 60) + ' h ago') + ')');
+    return true;
+  };
   if (E.headless) { view.fit(); E.commit(); }
   else if (fromHash()) { /* opened from a link */ }
+  else if (restoreSaved()) { /* last session */ }
   else if (start) { E.io.loadTemplate(start); E.setAllRunning(true); } else { view.fit(); E.commit(); }
   new ResizeObserver(() => { resize(); if (performance.now() < 4000) view.fit(); }).observe(document.getElementById('wrap'));
+  if (!E.headless) autosaveOn();
   E.ui.refresh(); view.ready = true;
   requestAnimationFrame(frame);
 })();

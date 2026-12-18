@@ -41,6 +41,7 @@ E.commit = () => {
   if (E.undoStack[E.undoStack.length - 1] === s) return;
   E.undoStack.push(s); if (E.undoStack.length > 120) E.undoStack.shift();
   E.redoStack.length = 0;
+  if (E.autosave) E.autosave(s);
 };
 E.restore = s => {
   E.doc = JSON.parse(s); E.rt.clear(); E.sel.clear(); E.selLink = null; E.sd.reset(); E.touch(); E.ui && E.ui.refresh();
@@ -103,8 +104,16 @@ E.resetNode = n => { E.rt.delete(n.id); };
 E.ident = s => String(s || '').trim().replace(/[^A-Za-z0-9_]+/g, '_').replace(/^(\d)/, '_$1') || '_';
 
 // ---------- expression compiler ----------
-const MATHN = ['abs', 'sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'atan2', 'sinh', 'cosh', 'tanh', 'exp', 'log', 'log2', 'log10', 'sqrt', 'cbrt', 'pow', 'min', 'max', 'floor', 'ceil', 'round', 'sign', 'hypot', 'random', 'PI'];
+const MATHN = ['abs', 'sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'atan2', 'sinh', 'cosh', 'tanh', 'exp', 'log', 'log2', 'log10', 'sqrt', 'cbrt', 'pow', 'min', 'max', 'floor', 'ceil', 'round', 'sign', 'hypot', 'PI'];
+// one seeded generator (mulberry32) for random(), gauss() and the flowchart's rand/randint: a run is
+// reproducible, reset restarts the sequence, and sweeps offset the seed per member
+let rngState = 1;
+E.seedRng = seed => { rngState = (seed >>> 0) || 1; };
+E.rngState = v => (v === undefined ? rngState : (rngState = v));
+E.rand = () => { rngState |= 0; rngState = rngState + 0x6D2B79F5 | 0; let t = Math.imul(rngState ^ rngState >>> 15, 1 | rngState); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+E.docSeed = () => (E.doc && E.doc.sim && Number.isFinite(+E.doc.sim.seed) ? +E.doc.sim.seed : 1);
 const HELP = {
+  random: () => E.rand(),
   // graph function: table(x, x0, y0, x1, y1, ...) linear between points, flat beyond the ends
   table: (x, ...p) => { const n = p.length >> 1; if (!n) return 0; if (x <= p[0]) return p[1]; for (let i = 1; i < n; i++) { const x1 = p[2 * i]; if (x <= x1) { const x0 = p[2 * i - 2], y0 = p[2 * i - 1], y1 = p[2 * i + 1]; return y0 + (y1 - y0) * (x - x0) / ((x1 - x0) || 1); } } return p[2 * n - 1]; },
   step: (t, a) => (t >= a ? 1 : 0),
@@ -119,12 +128,111 @@ const HELP = {
   mm: (S, Vmax, Km) => Vmax * S / (Km + S),
   logistic: (x, r, K) => r * x * (1 - x / K),
   square: (t, period, duty) => ((((t % period) + period) % period) < period * (duty ?? 0.5) ? 1 : 0),
-  gauss: () => { let u = 0, v = 0; while (!u) u = Math.random(); v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); },
+  gauss: () => { let u = 0, v = 0; while (!u) u = E.rand(); v = E.rand(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); },
 };
-E.HELPERS = Object.keys(HELP);
+E.HELPERS = Object.keys(HELP); E.HELP = HELP;
 // "0:0, 1:0.5, 2:1" -> [[0,0],[1,0.5],[2,1]] sorted by x
 E.parsePts = s => String(s || '').split(/[,;\n]+/).map(q => q.split(/[:\s]+/).filter(Boolean).map(E.evalConst || Number)).filter(q => q.length === 2 && q.every(Number.isFinite)).sort((a, b) => a[0] - b[0]);
-E.prep = s => String(s).replace(/\^/g, '**').replace(/π/g, 'PI').replace(/\bln\(/g, 'log(');
+// ---------- expression language ----------
+// Equations are parsed, never evaluated as JavaScript. The grammar is maths: numbers, names, + − × ÷ % ^,
+// comparisons, && || !, ?:, and calls to the built-in functions only. No member access, strings or
+// assignment, so a shared model can compute but cannot reach the page. -x^2 means -(x^2), as in maths.
+// mode 'fc' (flowchart statements) adds assignment, ++/--, arrays, a[i] and the comma; it is interpreted.
+const KW = new Set('break case catch class const continue debugger default delete do else export extends finally for function if import in instanceof let new return super switch this throw try typeof var void while with yield await arguments eval constructor prototype __proto__ globalThis window self document'.split(' '));
+E.RESERVED = new Set([...KW, ...MATHN, ...E.HELPERS, 't', 'dt', 'time', 'true', 'false', 'Infinity', 'NaN', 'e', 'ln', 'undefined', 'null']);
+E.parse = (src, mode) => {
+  const s = String(src ?? ''), fc = mode === 'fc', toks = [];
+  const re = /(?:(\d*\.\d+(?:[eE][-+]?\d+)?|\d+\.?(?:[eE][-+]?\d+)?)|([A-Za-z_][\w]*)|(π)|(\*\*|===|!==|==|!=|<=|>=|&&|\|\||\+\+|--|\+=|-=|\*=|\/=|%=|[-+*/%^<>!?:(),=[\];\n]))/y;
+  let i = 0;
+  for (;;) {
+    re.lastIndex = i; const ws = s.slice(i).match(/^[ \t\r]*/)[0]; i += ws.length; if (!fc) { while (s[i] === '\n') i++; }
+    if (i >= s.length) break; re.lastIndex = i; const m = re.exec(s);
+    if (fc && (s[i] === "'" || s[i] === '"')) { const q = s[i], j = s.indexOf(q, i + 1); if (j < 0) throw new SyntaxError('text in quotes is not closed'); toks.push({ k: 'str', v: s.slice(i + 1, j) }); i = j + 1; continue; }
+    if (!m) { const c = s[i]; throw new SyntaxError(c === '.' ? `"." is not allowed: write floor(x), not Math.floor(x), and len(a), not a.length` : c === "'" || c === '"' ? 'text in quotes is not allowed in equations' : `unexpected "${c}"`); }
+    i = re.lastIndex;
+    if (m[1] != null) toks.push({ k: 'num', v: +m[1] }); else if (m[2] != null) toks.push({ k: 'id', v: m[2] }); else if (m[3]) toks.push({ k: 'id', v: 'PI' }); else toks.push({ k: 'op', v: m[4] });
+  }
+  let p = 0;
+  const peek = () => toks[p], at = v => toks[p] && toks[p].k === 'op' && toks[p].v === v;
+  const eat = v => { if (!at(v)) throw new SyntaxError(toks[p] ? `expected "${v}" before "${toks[p].v === '\n' ? 'new line' : toks[p].v}"` : `expected "${v}" at the end`); p++; };
+  const BIN = { '||': 3, '&&': 4, '==': 5, '!=': 5, '===': 5, '!==': 5, '<': 6, '<=': 6, '>': 6, '>=': 6, '+': 7, '-': 7, '*': 8, '/': 8, '%': 8 };
+  const ASG = new Set(['=', '+=', '-=', '*=', '/=', '%=']);
+  const expr = (min = 0) => {
+    let l = unary();
+    for (;;) {
+      const t = peek(); if (!t || t.k !== 'op') break;
+      if (t.v === '?' && min <= 2) { p++; const a = expr(0); eat(':'); const b = expr(2); l = { k: '?', c: l, a, b }; continue; }
+      if (fc && ASG.has(t.v) && min <= 1) { if (l.k !== 'id' && l.k !== 'ix') throw new SyntaxError('only a name or a[i] can be assigned'); p++; l = { k: 'asg', op: t.v, l, r: expr(1) }; continue; }
+      const pr = BIN[t.v]; if (!pr || pr < min) break;
+      p++; l = { k: 'bin', op: t.v, l, r: expr(pr + 1) };
+    }
+    return l;
+  };
+  const unary = () => {
+    if (at('-') || at('+') || at('!')) { const op = toks[p++].v; return { k: 'un', op, a: unary() }; }
+    if (fc && (at('++') || at('--'))) { const op = toks[p++].v; const a = postfix(); if (a.k !== 'id' && a.k !== 'ix') throw new SyntaxError(op + ' needs a name'); return { k: 'inc', op, pre: true, a }; }
+    const b = postfix();
+    if (at('^') || at('**')) { p++; return { k: 'bin', op: '^', l: b, r: unary() }; }
+    return b;
+  };
+  const postfix = () => {
+    let a = primary();
+    for (;;) {
+      if (fc && at('[')) { p++; const i = expr(); eat(']'); a = { k: 'ix', a, i }; continue; }
+      if (fc && (at('++') || at('--'))) { if (a.k !== 'id' && a.k !== 'ix') throw new SyntaxError('++ needs a name'); a = { k: 'inc', op: toks[p++].v, pre: false, a }; continue; }
+      return a;
+    }
+  };
+  const primary = () => {
+    const t = toks[p++];
+    if (!t) throw new SyntaxError('the expression ends too early');
+    if (t.k === 'num') return { k: 'num', v: t.v };
+    if (t.k === 'str') return { k: 'str', v: t.v };
+    if (t.k === 'id') {
+      if (KW.has(t.v)) throw new SyntaxError(`"${t.v}" is not allowed in equations`);
+      if (at('(')) { p++; const args = []; if (!at(')')) { do args.push(expr(1)); while (at(',') && ++p); } eat(')'); return { k: 'call', f: t.v === 'ln' ? 'log' : t.v, args }; }
+      return { k: 'id', v: t.v };
+    }
+    if (t.v === '(') { const e = fc ? seq() : expr(); eat(')'); return e; }
+    if (fc && t.v === '[') { const items = []; if (!at(']')) { do items.push(expr(1)); while (at(',') && ++p); } eat(']'); return { k: 'arr', items }; }
+    p--; throw new SyntaxError(`unexpected "${t.v === '\n' ? 'new line' : t.v}"`);
+  };
+  const seq = () => { const xs = [expr()]; while (at(',')) { p++; xs.push(expr()); } return xs.length > 1 ? { k: 'seq', xs } : xs[0]; };
+  let ast;
+  if (fc) {
+    const st = [];
+    while (p < toks.length) { if (at(';') || at('\n')) { p++; continue; } st.push(seq()); if (p < toks.length && !at(';') && !at('\n')) throw new SyntaxError(`unexpected "${toks[p].v}": put one statement per line or separate them with ;`); }
+    ast = { k: 'prog', st };
+  } else {
+    if (!toks.length) throw new SyntaxError('empty equation');
+    ast = expr();
+    if (p < toks.length) throw new SyntaxError(`unexpected "${toks[p].v}"`);
+  }
+  return ast;
+};
+// names an equation reads and functions it calls
+E.astNames = ast => {
+  const ids = new Set(), calls = new Set();
+  const walk = n => { if (!n || typeof n !== 'object') return; if (n.k === 'id') ids.add(n.v); if (n.k === 'call') calls.add(n.f); for (const v of Object.values(n)) if (Array.isArray(v)) v.forEach(walk); else if (v && typeof v === 'object') walk(v); };
+  walk(ast); return { ids: [...ids], calls: [...calls] };
+};
+const CALLABLE = new Set([...MATHN.filter(m => m !== 'PI'), ...Object.keys(HELP)]);
+// maths expression -> safe JS source (only numbers, names, operators and calls to built-ins)
+E.toJS = ast => {
+  const g = n => {
+    switch (n.k) {
+      case 'num': return String(n.v);
+      case 'id': return n.v === 'true' ? '1' : n.v === 'false' ? '0' : n.v;
+      case 'un': return `(${n.op}${g(n.a)})`;
+      case 'bin': return n.op === '^' ? `(${g(n.l)}**${g(n.r)})` : `(${g(n.l)}${n.op}${g(n.r)})`;
+      case '?': return `(${g(n.c)}?${g(n.a)}:${g(n.b)})`;
+      case 'call': if (!CALLABLE.has(n.f)) throw new SyntaxError(`unknown function ${n.f}()`); return `${n.f}(${n.args.map(g).join(',')})`;
+      default: throw new SyntaxError('not allowed in an equation');
+    }
+  };
+  return g(ast);
+};
+E.prep = s => E.toJS(E.parse(s));
 // body: a JS function body (already prepared). argNames: identifiers bound by caller.
 E.mkfn = (argNames, body) => {
   const used = new Set(argNames);
@@ -133,7 +241,7 @@ E.mkfn = (argNames, body) => {
   const src = `"use strict";const ${pre.join(',')};return function(${argNames.join(',')}){${body}}`;
   return new Function('H', src)(HELP);
 };
-E.idents = s => (E.prep(s).match(/[A-Za-z_]\w*/g) || []);
+E.idents = s => { try { return E.astNames(E.parse(s)).ids; } catch (e) { return String(s).match(/[A-Za-z_]\w*/g) || []; } };
 E.evalConst = s => { try { const v = E.mkfn([], `return (${E.prep(s)});`)(); return +v; } catch (e) { return NaN; } };
 
 // parse "dx/dt = ..." or "x' = ..." lines

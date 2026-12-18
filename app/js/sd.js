@@ -11,7 +11,7 @@
   sd.pval = p => sd.over && p._nm in sd.over ? +sd.over[p._nm] : +p.props.value;
   sd.seedOff = 0;
   sd.isEl = n => SD_TYPES.has(n.type);
-  sd.reset = () => { sd.t = 0; sd.vals = {}; sd.hist = {}; sd.aux = {}; sd.ver = -1; sd.initDone = false; };
+  sd.reset = () => { sd.blowup = null; E.seedRng(E.docSeed()); sd.t = 0; sd.vals = {}; sd.hist = {}; sd.aux = {}; sd.ver = -1; sd.initDone = false; };
 
   sd.compile = () => {
     if (sd.ver === E.version) return;
@@ -21,38 +21,50 @@
     for (const n of els) {
       const rt = E.getRt(n); rt.err = null;
       const nm = E.ident(n.props.name);
-      if (byName[nm]) { rt.err = 'duplicate name ' + nm; continue; }
+      if (E.RESERVED.has(nm)) { rt.err = `"${nm}" is a built-in name: rename this node`; delete n._nm; continue; }
+      if (byName[nm]) { rt.err = 'duplicate name ' + nm; delete n._nm; continue; }
       byName[nm] = n; n._nm = nm;
     }
     // operator blocks (gain, PID, relay…) are visible to equations by name, read live each step
     sd.ext = E.doc.nodes.filter(m => E.type(m) && E.type(m).out && m.props.name).map(m => [E.ident(m.props.name), m]).filter(([k]) => k && !byName[k]);
     const names = Object.keys(byName).concat(sd.ext.map(q => q[0]));
     sd.names = names;
-    const declAll = names.length ? `const {${names.join(',')}}=V;` : '';
+    const declAll = names.length ? `const {${names.join(',')}}=$V;` : '';
+    const known = new Set([...names, 't', 'dt', 'PI', 'true', 'false', 'Infinity', 'NaN']);
+    // plain-language checks before compiling: unknown names and calls
+    const check = (src, self) => {
+      const { ids } = E.astNames(E.parse(src));
+      const miss = ids.filter(x => !known.has(x));
+      if (miss.length) throw new Error(`${miss.map(x => '"' + x + '"').join(', ')} ${miss.length > 1 ? 'are' : 'is'} not defined: add ${miss.length > 1 ? 'them' : 'it'} as a parameter or variable, or check the spelling`);
+    };
     const aux = [];
     for (const n of els) {
       const rt = E.getRt(n); if (rt.err) continue;
       try {
         if (n.type === 'lookup') {
+          check(n.props.input || '0');
           const pts = E.parsePts(n.props.pts); rt.pts = pts;
           if (pts.length < 2) throw new Error('needs at least two x:y points');
-          rt.inFn = E.mkfn(['V', 't', 'dt'], declAll + `return (${E.prep(n.props.input || '0')});`);
-          rt.fn = E.mkfn(['V', 't', 'dt'], declAll + `return table((${E.prep(n.props.input || '0')}), ${pts.flat().join(',')});`);
+          rt.inFn = E.mkfn(['$V', 't', 'dt'], declAll + `return (${E.prep(n.props.input || '0')});`);
+          rt.fn = E.mkfn(['$V', 't', 'dt'], declAll + `return table((${E.prep(n.props.input || '0')}), ${pts.flat().join(',')});`);
           rt.deps = [...new Set(E.idents(n.props.input || '').filter(x => byName[x] && x !== n._nm))];
           aux.push(n);
         } else if (n.type === 'var' || n.type === 'flow') {
-          rt.fn = E.mkfn(['V', 't', 'dt'], declAll + `return (${E.prep(n.props.eq || '0')});`);
+          check(n.props.eq || '0');
+          rt.fn = E.mkfn(['$V', 't', 'dt'], declAll + `return (${E.prep(n.props.eq || '0')});`);
           rt.deps = [...new Set(E.idents(n.props.eq || '').filter(x => byName[x] && x !== n._nm))];
           aux.push(n);
         } else if (n.type === 'stock') {
-          rt.initFn = E.mkfn(['V', 't', 'dt'], declAll + `return (${E.prep(n.props.init || '0')});`);
+          check(n.props.init || '0');
+          rt.initFn = E.mkfn(['$V', 't', 'dt'], declAll + `return (${E.prep(n.props.init || '0')});`);
         } else if (n.type === 'delay') {
-          rt.inFn = E.mkfn(['V', 't', 'dt'], declAll + `return (${E.prep(n.props.input || '0')});`);
-          rt.Dfn = E.mkfn(['V', 't', 'dt'], declAll + `return (${E.prep(String(n.props.time ?? '1'))});`);
-          rt.initFn = String(n.props.init ?? '').trim() ? E.mkfn(['V', 't', 'dt'], declAll + `return (${E.prep(n.props.init)});`) : null;
+          check(n.props.input || '0'); check(String(n.props.time ?? '1'));
+          rt.inFn = E.mkfn(['$V', 't', 'dt'], declAll + `return (${E.prep(n.props.input || '0')});`);
+          rt.Dfn = E.mkfn(['$V', 't', 'dt'], declAll + `return (${E.prep(String(n.props.time ?? '1'))});`);
+          rt.initFn = String(n.props.init ?? '').trim() ? E.mkfn(['$V', 't', 'dt'], declAll + `return (${E.prep(n.props.init)});`) : null;
           rt.deps = [...new Set(E.idents((n.props.input || '') + ' ' + (n.props.time ?? '')).filter(x => byName[x] && x !== n._nm))];
         }
-      } catch (e) { rt.err = 'syntax: ' + e.message; }
+      } catch (e) { rt.err = e instanceof SyntaxError ? 'syntax: ' + e.message : e.message; }
     }
     // topological order of auxiliaries (vars and flows); stocks and params are known
     const order = [], state = {};
@@ -68,7 +80,7 @@
     for (const k of Object.keys(sd.vals)) { const b = byName[k.split('~')[0]]; if (!b || (k.includes('~') && b.type !== 'delay')) delete sd.vals[k]; }
     for (const n of els) if (n.type === 'delay' && n._nm && sd.aux[n._nm] && stageKeys(n).some(k => !(k in sd.vals))) delete sd.aux[n._nm];
     // new stocks take their initial value
-    for (const n of els) if (n.type === 'stock' && !E.getRt(n).inited) { sd.initStock(n); }
+    for (const n of els) if (n.type === 'stock' && n._nm && E.getRt(n).initFn && !E.getRt(n).inited) { sd.initStock(n); }
     sd.initAux(sd.vals, false);
     sd.evalAux(sd.vals, sd.t);
   };
@@ -128,17 +140,39 @@
       const tau = delayTime(n, V, t) / ks.length;
       ks.forEach((k, i) => { d[k] = ((i ? V[ks[i - 1]] : u) - V[k]) / tau; });
     }
-    for (const f of sd.nodes) if (f.type === 'flow' && f._nm) {
-      const v = V[f._nm];
-      const a = E.byId(f.props.from), b = E.byId(f.props.to);
-      if (a && a._nm in d) d[a._nm] -= v;
-      if (b && b._nm in d) d[b._nm] += v;
-    }
+    // a non-negative stock cannot give more than it holds plus what flows in this step: outflows are
+    // scaled down together and the same limited amount reaches the other end, so nothing is created
+    const fl = sd.limit(V, d);
+    for (const x of fl) { if (x.a) d[x.a] -= x.q; if (x.b) d[x.b] += x.q; }
     return d;
+  };
+  sd.limit = (V, d) => {
+    const fl = [];
+    for (const f of sd.nodes) if (f.type === 'flow' && f._nm) {
+      const v = +V[f._nm], a = E.byId(f.props.from), b = E.byId(f.props.to);
+      fl.push({ nm: f._nm, v, q: v, a: a && a._nm in d ? a._nm : null, b: b && b._nm in d ? b._nm : null });
+    }
+    const h = sd.h > 0 ? sd.h : +E.doc.sim.dt || 0.05;
+    for (let pass = 0; pass < 2; pass++) {
+      const inn = {}, out = {};
+      for (const x of fl) {
+        if (!Number.isFinite(x.q)) continue; const m = Math.abs(x.q);
+        const src = x.q >= 0 ? x.a : x.b, dst = x.q >= 0 ? x.b : x.a;
+        if (src) out[src] = (out[src] || 0) + m; if (dst) inn[dst] = (inn[dst] || 0) + m;
+      }
+      const k = {};
+      for (const s of sd.stocks()) if (s.props.nonneg && out[s._nm] > 0) {
+        const avail = Math.max(0, +V[s._nm] || 0) / h + (inn[s._nm] || 0);
+        if (out[s._nm] > avail) k[s._nm] = avail / out[s._nm];
+      }
+      if (!Object.keys(k).length) break;
+      for (const x of fl) { const src = x.v >= 0 ? x.a : x.b; if (src in k) x.q *= k[src]; }
+    }
+    return fl;
   };
   sd.step = h => {
     const S = sd.stocks(), K = sd.keys(); if (!K.length && !sd.order.length && !sd.nodes.some(n => n.type === 'noise' || n.type === 'delay')) { sd.t += h; return; }
-    const V = sd.vals, t = sd.t, method = E.doc.sim.method;
+    const V = sd.vals, t = sd.t, method = E.doc.sim.method; sd.h = h;
     // noise is held constant across one step, then advanced
     for (const n of sd.nodes) if (n.type === 'noise' && n._nm) {
       const a = sd.aux[n._nm]; if (!a) continue; const g = gauss(a.r), tau = Math.max(1e-6, +n.props.tau || 1);
@@ -155,6 +189,19 @@
       next = Object.assign({}, V); for (const s of K) next[s] = V[s] + h / 6 * (k1[s] + 2 * k2[s] + 2 * k3[s] + k4[s]);
     }
     for (const s of S) if (s.props.nonneg && next[s._nm] < 0) next[s._nm] = 0;
+    // a value that leaves the finite range or jumps past 1e12 is almost always a step that is too large
+    // for the model (stiffness) or a runaway loop: stop here, keep the last good state and say why
+    for (const k of K) {
+      const v = next[k];
+      if (!Number.isFinite(v) || Math.abs(v) > 1e12) {
+        const nm = k.split('~')[0], node = sd.byName[nm], big = Number.isFinite(v);
+        const msg = `${nm} ${big ? 'passed 1e12' : 'became ' + v} at t = ${E.fmt ? E.fmt(t) : t}. ` + (method === 'euler' ? `Euler with dt = ${h} is likely unstable here: switch to RK4 or reduce dt.` : `Reduce dt (now ${h}) or check for a runaway reinforcing loop.`);
+        if (node) E.getRt(node).err = 'unstable: ' + msg;
+        sd.blowup = { name: nm, t, msg };
+        if (!sd.noRecord) E.doc.sim.sdPaused = true;
+        return;
+      }
+    }
     sd.t = t + h;
     // pipeline delays: remember the input, then read it back D later
     for (const n of sd.nodes) if (n.type === 'delay' && n.props.kind === 'pipeline' && n._nm) {
@@ -162,20 +209,21 @@
       try { a.bt.push(t); a.bu.push(+rt.inFn(V, t, E.doc.sim.dt)); } catch (e) { rt.err = 'eval: ' + e.message; }
       a.D = delayTime(n, V, t); while (a.bt.length > 2 && a.bt[1] < sd.t - a.D - h) { a.bt.shift(); a.bu.shift(); }
     }
-    sd.evalAux(next, sd.t); sd.vals = next;
+    sd.evalAux(next, sd.t); for (const x of sd.limit(next, Object.fromEntries(S.map(s => [s._nm, 0])))) if (x.q !== x.v) next[x.nm] = x.q; sd.vals = next;
     if (!sd.noRecord) sd.record();
   };
   sd.record = () => {
     for (const nm of sd.names || []) { (sd.hist[nm] = sd.hist[nm] || new E.Hist()).push(sd.t, sd.vals[nm]); }
   };
   sd.restart = () => {
-    sd.t = 0; sd.hist = {};
+    sd.blowup = null; E.seedRng(E.docSeed()); sd.t = 0; sd.hist = {};
     for (const n of sd.nodes) { const rt = E.getRt(n); rt.inited = false; }
     sd.aux = {}; sd.ver = -1; sd.compile(); sd.record();
   };
   // run the model offline from t = 0 with some parameters overridden; live state is untouched
   sd.run = (over, T, outs, seedOff = 0, maxSteps = 4000) => {
     sd.compile();
+    const rs = E.rngState(); E.seedRng(E.docSeed() + 7919 * seedOff);
     const keep = { t: sd.t, vals: sd.vals, hist: sd.hist, aux: sd.aux, over: sd.over, seedOff: sd.seedOff, nr: sd.noRecord }, inited = sd.nodes.map(n => E.getRt(n).inited);
     const res = {}; for (const o of outs) res[o] = { t: [], y: [] };
     try {
@@ -188,7 +236,7 @@
       rec();
       for (let i = 1; i <= N; i++) { sd.step(h); if (i % every === 0 || i === N) rec(); }
     } finally {
-      sd.t = keep.t; sd.vals = keep.vals; sd.hist = keep.hist; sd.aux = keep.aux; sd.over = keep.over; sd.seedOff = keep.seedOff; sd.noRecord = keep.nr;
+      E.rngState(rs); sd.t = keep.t; sd.vals = keep.vals; sd.hist = keep.hist; sd.aux = keep.aux; sd.over = keep.over; sd.seedOff = keep.seedOff; sd.noRecord = keep.nr;
       sd.nodes.forEach((n, i) => { E.getRt(n).inited = inited[i]; });
     }
     return res;

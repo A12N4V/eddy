@@ -79,14 +79,14 @@
 
   // the order → complexity → randomness strip and a loop of concept chips, as SVG
   T.mapSVG = () => {
-    const w = 270, h = 96, ink = 'currentColor';
+    const w = 270, h = 101, ink = 'currentColor';
     const xs = [...Array(60).keys()].map(i => i / 59), cplx = xs.map(x => 4 * x * (1 - x));
-    const path = xs.map((x, i) => `${i ? 'L' : 'M'}${(14 + x * (w - 28)).toFixed(1)},${(70 - cplx[i] * 48).toFixed(1)}`).join('');
-    const dot = (x, lab, sub) => { const a = x < 0.2 ? 'start' : x > 0.8 ? 'end' : 'middle', tx = x < 0.2 ? 6 : x > 0.8 ? w - 6 : 14 + x * (w - 28); return `<circle cx="${14 + x * (w - 28)}" cy="${70 - 4 * x * (1 - x) * 48}" r="3" fill="${ink}"/><text x="${tx}" y="86" text-anchor="${a}" font-size="8.5" fill="${ink}" font-weight="700">${lab}</text><text x="${tx}" y="95" text-anchor="${a}" font-size="7.5" fill="${ink}" opacity=".55">${sub}</text>`; };
+    const path = xs.map((x, i) => `${i ? 'L' : 'M'}${(14 + x * (w - 28)).toFixed(1)},${(74 - cplx[i] * 48).toFixed(1)}`).join('');
+    const dot = (x, lab, sub) => { const a = x < 0.2 ? 'start' : x > 0.8 ? 'end' : 'middle', tx = x < 0.2 ? 6 : x > 0.8 ? w - 6 : 14 + x * (w - 28); return `<circle cx="${14 + x * (w - 28)}" cy="${74 - 4 * x * (1 - x) * 48}" r="3" fill="${ink}"/><text x="${tx}" y="90" text-anchor="${a}" font-size="8.5" fill="${ink}" font-weight="700">${lab}</text><text x="${tx}" y="100.5" text-anchor="${a}" font-size="7.5" fill="${ink}" opacity=".55">${sub}</text>`; };
     return `<svg viewBox="0 0 ${w} ${h + 4}" font-family="inherit"><defs><linearGradient id="cg" x1="0" x2="1"><stop offset="0" stop-color="#2563eb"/><stop offset=".5" stop-color="#059669"/><stop offset="1" stop-color="#db2777"/></linearGradient></defs>
-      <path d="M14,70H${w - 14}" stroke="${ink}" opacity=".18"/><path d="${path}" fill="none" stroke="url(#cg)" stroke-width="2.2"/>
-      <text x="14" y="12" font-size="8" fill="${ink}" opacity=".55">structural complexity</text>
-      ${dot(0.04, 'ORDER', 'crystal · cycle')}${dot(0.5, 'COMPLEX', 'life · brains · cities')}${dot(0.96, 'RANDOM', 'gas · noise')}
-      <text x="${w / 2}" y="30" text-anchor="middle" font-size="7.5" fill="${ink}" opacity=".55">edge of chaos</text></svg>`;
+      <path d="M14,74H${w - 14}" stroke="${ink}" opacity=".18"/><path d="${path}" fill="none" stroke="url(#cg)" stroke-width="2.2"/>
+      <text x="14" y="9" font-size="8" fill="${ink}" opacity=".55">structural complexity</text>
+      ${dot(0.04, 'ORDER', 'crystal · cycle')}${dot(0.5, 'COMPLEX', 'life · brains')}${dot(0.96, 'RANDOM', 'gas · noise')}
+      <text x="${w / 2}" y="20" text-anchor="middle" font-size="7.5" fill="${ink}" opacity=".55">edge of chaos</text></svg>`;
   };
 })();

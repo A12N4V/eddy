@@ -148,7 +148,7 @@
           }
           rt.g = nx; rt.hist.push(rt.t, c / (W * H));
         } else {
-          const i0 = (Math.random() * W | 0) + (Math.random() * H | 0) * W; g[i0] += 1; let size = 0; const st = [i0];
+          const i0 = (E.rand() * W | 0) + (E.rand() * H | 0) * W; g[i0] += 1; let size = 0; const st = [i0];
           while (st.length) {
             const i = st.pop(); if (g[i] < 4) continue; g[i] -= 4; size++; if (g[i] >= 4) st.push(i);
             const x = i % W, y = i / W | 0;
@@ -214,7 +214,7 @@
       R.text(ctx, `λ ≈ ${E.fmt(lam)}  ·  ${regime}`, 6, h - 9, 10, { w: 700 });
       R.text(ctx, 'neurons ↓  time →', w - 6, h - 9, 8, { a: 'right' });
     },
-    actions: [{ label: 'KICK STATE', fn: n => { const rt = E.getRt(n); rt.h = rt.h.map(() => Math.random() - 0.5); } }],
+    actions: [{ label: 'KICK STATE', fn: n => { const rt = E.getRt(n); rt.h = rt.h.map(() => E.rand() - 0.5); } }],
   });
 
   // ================= RESERVOIR COMPUTER (echo state network) =================

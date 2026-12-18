@@ -56,10 +56,10 @@
       for (let d = -8; d <= 8; d++) ex[d + 8] = Math.exp(-d / T);
       for (let q = 0; q < k; q++) {
         for (let it = 0; it < N; it++) {
-          const i = Math.random() * N | 0, x = i % L, y = i / L | 0;
+          const i = E.rand() * N | 0, x = i % L, y = i / L | 0;
           const nb = s[y * L + (x + 1) % L] + s[y * L + (x - 1 + L) % L] + s[((y + 1) % L) * L + x] + s[((y - 1 + L) % L) * L + x];
           const dE = 2 * s[i] * (nb + hf);
-          if (dE <= 0 || Math.random() < (hf ? Math.exp(-dE / T) : ex[(dE | 0) + 8])) s[i] = -s[i];
+          if (dE <= 0 || E.rand() < (hf ? Math.exp(-dE / T) : ex[(dE | 0) + 8])) s[i] = -s[i];
         }
         rt.t++;
       }
@@ -90,7 +90,7 @@
         let ax = 0, ay = 0, cx = 0, cy = 0, sx = 0, sy = 0, c = 0;
         for (const o of B) { if (o === a) continue; let dx = o.x - a.x, dy = o.y - a.y; if (dx > W / 2) dx -= W; else if (dx < -W / 2) dx += W; if (dy > H / 2) dy -= H; else if (dy < -H / 2) dy += H; const d2 = dx * dx + dy * dy; if (d2 > r2) continue; c++; ax += o.vx; ay += o.vy; cx += dx; cy += dy; if (d2 < r2 * 0.25) { sx -= dx / (d2 + 1); sy -= dy / (d2 + 1); } }
         if (c) { a.nvx = a.vx + (p.align * (ax / c - a.vx) + p.cohesion * cx / c / rad + p.separation * sx * 6) * h * 4; a.nvy = a.vy + (p.align * (ay / c - a.vy) + p.cohesion * cy / c / rad + p.separation * sy * 6) * h * 4; } else { a.nvx = a.vx; a.nvy = a.vy; }
-        const ang = Math.atan2(a.nvy, a.nvx) + (Math.random() - 0.5) * p.noise; a.nvx = Math.cos(ang); a.nvy = Math.sin(ang);
+        const ang = Math.atan2(a.nvy, a.nvx) + (E.rand() - 0.5) * p.noise; a.nvx = Math.cos(ang); a.nvy = Math.sin(ang);
       }
       let mx = 0, my = 0;
       for (const a of B) { a.vx = a.nvx; a.vy = a.nvy; a.x = (a.x + a.vx * sp * h + W) % W; a.y = (a.y + a.vy * sp * h + H) % H; mx += a.vx; my += a.vy; }
@@ -169,7 +169,7 @@
       if (b >= 0) { rt.st[b] = 1; return 'done'; }
     },
     csv(n) { const rt = E.getRt(n); return [['t', 'S', 'I', 'R'], ...rt.hS.t.map((t, i) => [t, rt.hS.y[i], rt.hI.y[i], rt.hR.y[i]])]; },
-    actions: [{ label: 'INFECT 5', fn: n => { const rt = E.getRt(n); for (let k = 0; k < 5; k++) { const i = (Math.random() * rt.N) | 0; if (rt.st[i] === 0) rt.st[i] = 1; } } }],
+    actions: [{ label: 'INFECT 5', fn: n => { const rt = E.getRt(n); for (let k = 0; k < 5; k++) { const i = (E.rand() * rt.N) | 0; if (rt.st[i] === 0) rt.st[i] = 1; } } }],
   });
 
   // ================= KURAMOTO OSCILLATORS =================
@@ -264,10 +264,10 @@
     tick(n, rt, dt) {
       if (n.paused) return;
       const k = steps(n, rt, dt, 60), { N, Wt, s } = rt, T = +n.props.T;
-      for (let q = 0; q < k * Math.max(1, N / 10 | 0); q++) { const i = Math.random() * N | 0; let hsum = 0; for (let j = 0; j < N; j++) hsum += Wt[i * N + j] * s[j]; s[i] = T > 0 ? (Math.random() < 1 / (1 + Math.exp(-2 * hsum / T)) ? 1 : -1) : (hsum >= 0 ? 1 : -1); }
+      for (let q = 0; q < k * Math.max(1, N / 10 | 0); q++) { const i = E.rand() * N | 0; let hsum = 0; for (let j = 0; j < N; j++) hsum += Wt[i * N + j] * s[j]; s[i] = T > 0 ? (E.rand() < 1 / (1 + Math.exp(-2 * hsum / T)) ? 1 : -1) : (hsum >= 0 ? 1 : -1); }
       if (k) { rt.t++; rt.pats.forEach((p, a) => { let m = 0; for (let i = 0; i < N; i++) m += p[i] * s[i]; rt.ov[a].push(rt.t, m / N); }); let e = 0; for (let i = 0; i < N; i += 1) for (let j = 0; j < N; j += 1) e -= 0.5 * Wt[i * N + j] * s[i] * s[j]; rt.en.push(rt.t, e); }
     },
-    actions: [{ label: 'NEXT CUE', fn: n => { const rt = E.getRt(n); rt.cue = (rt.cue + 1) % rt.pats.length; const p = rt.pats[rt.cue]; for (let i = 0; i < rt.N; i++) rt.s[i] = Math.random() < +n.props.noise ? -p[i] : p[i]; } }],
+    actions: [{ label: 'NEXT CUE', fn: n => { const rt = E.getRt(n); rt.cue = (rt.cue + 1) % rt.pats.length; const p = rt.pats[rt.cue]; for (let i = 0; i < rt.N; i++) rt.s[i] = E.rand() < +n.props.noise ? -p[i] : p[i]; } }],
     badge: (n, rt) => { const m = rt.ov.map(q => q.y[q.y.length - 1] ?? 0), b = m.reduce((a, v, i) => Math.abs(v) > Math.abs(m[a]) ? i : a, 0); return 'm' + (b + 1) + ' ' + E.fmt(m[b]); },
     draw(ctx, n, rt, w, h) {
       const { W } = rt, side = Math.min(h - 8, w * 0.6); R.grayImage(Float32Array.from(rt.s, v => v > 0 ? 1 : 0), W, W, rt.cv);
