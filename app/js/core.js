@@ -1,0 +1,317 @@
+// EDDY core: document, registry, compiler, history buffers, undo. No storage of any kind.
+'use strict';
+const E = window.E = {};
+E.FONT = '"JetBrainsMono Nerd Font","JetBrains Mono",Menlo,monospace';
+E.doc = { v: 1, title: 'untitled', nodes: [], links: [], sim: { dt: 0.05, method: 'rk4', speed: 1 } };
+E.types = {};          // type registry
+E.rt = new Map();      // runtime state per node id (never serialized)
+E.sel = new Set();     // selected node ids
+E.selLink = null;      // selected link id
+E.cam = { x: 0, y: 0, z: 1 };
+E.playing = false;
+E.version = 0;         // bumps on any document change
+E.touch = () => { E.version++; };
+E.uid = p => (p || 'n') + Math.random().toString(36).slice(2, 8);
+E.byId = id => E.doc.nodes.find(n => n.id === id);
+E.linkById = id => E.doc.links.find(l => l.id === id);
+E.type = n => E.types[n.type];
+E.headless = /[?&]thumb=1/.test(location.search);
+E.reg = (name, def) => { def.name = name; E.types[name] = def; };
+// hidden for now (kept so saved docs still load): the AI / NN group
+E.HIDE = new Set(['rnn', 'esn', 'landscape', 'hopfield']);
+E.shown = t => !E.HIDE.has(t.name);
+E.shownTpl = t => t.group !== 'AI / NN' && t.name !== 'Associative memory';
+
+// ---------- categories: colour by utility ----------
+E.cat = { MODEL: '#d97706', DYNAMICS: '#2563eb', SYSTEMS: '#059669', 'AI / NN': '#7c3aed', VIEWS: '#db2777', OPERATORS: '#0e7490', NOTATION: '#64748b' };
+E.catNote = { MODEL: 'stocks, flows, causal concepts', DYNAMICS: 'equations that evolve', SYSTEMS: 'many interacting agents', 'AI / NN': 'learning and memory', OPERATORS: 'block-diagram signals: sum, gain, ∫, PID, relay, delay', VIEWS: 'instruments that read others', NOTATION: 'notes and figure frames' };
+E.colorOf = n => (n && n.accent) || E.cat[(E.type(n) || {}).group] || E.cat.NOTATION;
+
+// ---------- run state: every animated node has its own play / pause ----------
+E.animated = n => { const t = E.type(n); return !!t && (n.type === 'stock' || (!!t.tick && !t.sink)); };
+E.isRunning = n => n.type === 'stock' ? !E.doc.sim.sdPaused : !n.paused;
+E.togglePause = n => { if (n.type === 'stock') E.doc.sim.sdPaused = !E.doc.sim.sdPaused; else n.paused = !n.paused; E.touch(); };
+E.anyRunning = () => E.doc.nodes.some(n => E.animated(n) && E.isRunning(n));
+E.setAllRunning = on => { for (const n of E.doc.nodes) if (E.animated(n) && n.type !== 'stock') n.paused = !on; E.doc.sim.sdPaused = !on; E.touch(); };
+
+// ---------- undo (in memory only) ----------
+E.undoStack = []; E.redoStack = [];
+E.commit = () => {
+  const s = JSON.stringify(E.doc);
+  if (E.undoStack[E.undoStack.length - 1] === s) return;
+  E.undoStack.push(s); if (E.undoStack.length > 120) E.undoStack.shift();
+  E.redoStack.length = 0;
+};
+E.restore = s => {
+  E.doc = JSON.parse(s); E.rt.clear(); E.sel.clear(); E.selLink = null; E.sd.reset(); E.touch(); E.ui && E.ui.refresh();
+};
+E.undo = () => { if (E.undoStack.length < 2) return; E.redoStack.push(E.undoStack.pop()); E.restore(E.undoStack[E.undoStack.length - 1]); };
+E.redo = () => { if (!E.redoStack.length) return; const s = E.redoStack.pop(); E.undoStack.push(s); E.restore(s); };
+
+// ---------- nodes ----------
+E.defaults = type => {
+  const t = E.types[type], p = {};
+  for (const k in (t.props || {})) p[k] = t.props[k].def;
+  return p;
+};
+E.addNode = (type, x, y, props) => {
+  const t = E.types[type];
+  const n = { id: E.uid(), type, x: Math.round(x), y: Math.round(y), w: t.w, h: t.h, props: Object.assign(E.defaults(type), props || {}) };
+  if ('name' in n.props && !props?.name) n.props.name = E.freeName(t.label.toLowerCase());
+  E.doc.nodes.push(n); E.touch(); return n;
+};
+E.freeName = base => {
+  const used = new Set(E.doc.nodes.map(n => n.props.name));
+  if (!used.has(base)) return base;
+  let i = 2; while (used.has(base + i)) i++; return base + i;
+};
+E.delNodes = ids => {
+  const s = new Set(ids);
+  E.doc.nodes = E.doc.nodes.filter(n => !s.has(n.id));
+  E.doc.links = E.doc.links.filter(l => !s.has(l.from) && !s.has(l.to));
+  for (const n of E.doc.nodes) if (n.type === 'flow') { for (const k of ['from', 'to']) if (s.has(n.props[k])) n.props[k] = ''; }
+  ids.forEach(id => E.rt.delete(id)); E.touch();
+};
+E.linkKind = (a, b) => (E.type(b).sink ? 'data' : 'causal');
+E.addLink = (from, to) => {
+  if (from === to) return null;
+  const a = E.byId(from), b = E.byId(to); if (!a || !b) return null;
+  if (E.type(b).sink) {
+    const acc = E.type(b).accepts;
+    if (acc && !acc(a)) { E.ui.toast(`${b.type.toUpperCase()} does not take ${a.type.toUpperCase()}`); return null; }
+  }
+  if (E.type(a).sink) { E.ui.toast('views are endpoints; link from a source'); return null; }
+  if ((E.type(a).fc || E.type(b).fc || b.type === 'fc_watch') && !E.canLink(a, b)) { E.ui.toast(E.type(a).fc ? 'flowchart blocks link to flowchart blocks (Start also feeds Watch and Plot)' : 'flowchart blocks only take arrows from flowchart blocks'); return null; }
+  // a flow pointed at a stock becomes its inflow pipe
+  if (a.type === 'flow' && b.type === 'stock') { a.props.to = b.id; E.touch(); return 'pipe'; }
+  if (a.type === 'stock' && b.type === 'flow' && !b.props.from && E.ui.mods.alt) { b.props.from = a.id; E.touch(); return 'pipe'; }
+  if (E.doc.links.some(l => l.from === from && l.to === to)) return null;
+  const opp = E.doc.links.some(l => l.from === to && l.to === from);
+  const l = { id: E.uid('l'), from, to, sign: '+', delay: false, bend: opp ? 0.25 : 0.12 };
+  if (E.linkKind(a, b) === 'data') { l.sign = ''; l.bend = 0; }
+  if (E.type(a).fc && E.type(b).fc) { l.bend = opp ? 0.25 : 0; if (a.type === 'fc_decision' && E.doc.links.some(q => q.from === a.id && q.sign !== '-')) l.sign = '-'; }
+  E.doc.links.push(l); E.touch(); return l;
+};
+E.nameOf = n => n.label || n.props.name || n.props.title || E.type(n).label;
+E.inputs = n => E.doc.links.filter(l => l.to === n.id).map(l => E.byId(l.from)).filter(Boolean);
+E.getRt = n => {
+  let r = E.rt.get(n.id);
+  if (!r) { const t = E.type(n); r = t.init ? t.init(n) : {}; E.rt.set(n.id, r); }
+  return r;
+};
+E.resetNode = n => { E.rt.delete(n.id); };
+E.ident = s => String(s || '').trim().replace(/[^A-Za-z0-9_]+/g, '_').replace(/^(\d)/, '_$1') || '_';
+
+// ---------- expression compiler ----------
+const MATHN = ['abs', 'sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'atan2', 'sinh', 'cosh', 'tanh', 'exp', 'log', 'log2', 'log10', 'sqrt', 'cbrt', 'pow', 'min', 'max', 'floor', 'ceil', 'round', 'sign', 'hypot', 'random', 'PI'];
+const HELP = {
+  // graph function: table(x, x0, y0, x1, y1, ...) linear between points, flat beyond the ends
+  table: (x, ...p) => { const n = p.length >> 1; if (!n) return 0; if (x <= p[0]) return p[1]; for (let i = 1; i < n; i++) { const x1 = p[2 * i]; if (x <= x1) { const x0 = p[2 * i - 2], y0 = p[2 * i - 1], y1 = p[2 * i + 1]; return y0 + (y1 - y0) * (x - x0) / ((x1 - x0) || 1); } } return p[2 * n - 1]; },
+  step: (t, a) => (t >= a ? 1 : 0),
+  pulse: (t, a, w) => (t >= a && t < a + (w || 1) ? 1 : 0),
+  ramp: (t, a) => (t > a ? t - a : 0),
+  clamp: (x, a, b) => Math.min(b, Math.max(a, x)),
+  sigmoid: x => 1 / (1 + Math.exp(-x)),
+  relu: x => (x > 0 ? x : 0),
+  // biology: activating / repressing Hill functions, Michaelis–Menten rate, logistic, square wave
+  hill: (x, K, n) => { const xn = Math.pow(Math.max(x, 0), n ?? 1); return xn / (Math.pow(K, n ?? 1) + xn); },
+  hillr: (x, K, n) => 1 / (1 + Math.pow(Math.max(x, 0) / K, n ?? 1)),
+  mm: (S, Vmax, Km) => Vmax * S / (Km + S),
+  logistic: (x, r, K) => r * x * (1 - x / K),
+  square: (t, period, duty) => ((((t % period) + period) % period) < period * (duty ?? 0.5) ? 1 : 0),
+  gauss: () => { let u = 0, v = 0; while (!u) u = Math.random(); v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); },
+};
+E.HELPERS = Object.keys(HELP);
+// "0:0, 1:0.5, 2:1" -> [[0,0],[1,0.5],[2,1]] sorted by x
+E.parsePts = s => String(s || '').split(/[,;\n]+/).map(q => q.split(/[:\s]+/).filter(Boolean).map(E.evalConst || Number)).filter(q => q.length === 2 && q.every(Number.isFinite)).sort((a, b) => a[0] - b[0]);
+E.prep = s => String(s).replace(/\^/g, '**').replace(/π/g, 'PI').replace(/\bln\(/g, 'log(');
+// body: a JS function body (already prepared). argNames: identifiers bound by caller.
+E.mkfn = (argNames, body) => {
+  const used = new Set(argNames);
+  const pre = MATHN.filter(m => !used.has(m)).map(m => `${m}=Math.${m}`)
+    .concat(E.HELPERS.filter(h => !used.has(h)).map(h => `${h}=H.${h}`));
+  const src = `"use strict";const ${pre.join(',')};return function(${argNames.join(',')}){${body}}`;
+  return new Function('H', src)(HELP);
+};
+E.idents = s => (E.prep(s).match(/[A-Za-z_]\w*/g) || []);
+E.evalConst = s => { try { const v = E.mkfn([], `return (${E.prep(s)});`)(); return +v; } catch (e) { return NaN; } };
+
+// parse "dx/dt = ..." or "x' = ..." lines
+E.parseSys = text => {
+  const out = [];
+  for (const raw of String(text).split(/\n|;/)) {
+    const line = raw.replace(/#.*$/, '').trim(); if (!line) continue;
+    const m = line.match(/^d([A-Za-z_]\w*)\s*\/\s*dt\s*=\s*(.+)$/) || line.match(/^([A-Za-z_]\w*)\s*'\s*=\s*(.+)$/) || line.match(/^([A-Za-z_]\w*)_\{?n\+1\}?\s*=\s*(.+)$/);
+    if (!m) throw new Error('cannot read: ' + line);
+    out.push({ v: m[1], expr: m[2] });
+  }
+  if (!out.length) throw new Error('no equations');
+  return out;
+};
+// params: "r = 28 [0, 50]" one per line
+E.parseParams = text => {
+  const out = [];
+  for (const raw of String(text || '').split(/\n|;/)) {
+    const line = raw.replace(/#.*$/, '').trim(); if (!line) continue;
+    const m = line.match(/^([A-Za-z_]\w*)\s*=\s*([^\[]+?)\s*(?:\[\s*([^,\]]+)\s*,\s*([^\]]+)\])?$/);
+    if (!m) throw new Error('bad parameter: ' + line);
+    const v = E.evalConst(m[2]);
+    let lo = m[3] != null ? E.evalConst(m[3]) : Math.min(0, v * 2), hi = m[4] != null ? E.evalConst(m[4]) : Math.max(v * 2, 1);
+    out.push({ name: m[1], v, lo, hi });
+  }
+  return out;
+};
+E.writeParams = ps => ps.map(p => `${p.name} = ${+p.v.toPrecision(5)} [${+p.lo.toPrecision(4)}, ${+p.hi.toPrecision(4)}]`).join('\n');
+E.parseInit = (text, vars) => {
+  const o = {};
+  for (const part of String(text || '').split(/[,;\n]/)) {
+    const m = part.trim().match(/^([A-Za-z_]\w*)\s*=\s*(.+)$/); if (m) o[m[1]] = E.evalConst(m[2]);
+  }
+  return vars.map(v => (Number.isFinite(o[v]) ? o[v] : 0.1));
+};
+// compiled vector field: f(S, P, t) -> array
+E.compileSys = (eqs, params) => {
+  const vars = eqs.map(e => e.v), pn = params.map(p => p.name);
+  // private argument names so user variables called S or P (substrate, product, people) are free
+  const decl = vars.map((v, i) => `${v}=$S[${i}]`).concat(pn.map((p, i) => `${p}=$P[${i}]`));
+  const body = `{const ${decl.join(',')};return [${eqs.map(e => '(' + E.prep(e.expr) + ')').join(',')}];}`; // inner block: may shadow helper names
+  return E.mkfn(['$S', '$P', 't'], body);
+};
+E.rk4 = (f, x, P, t, h) => {
+  const n = x.length, a = f(x, P, t), x2 = new Array(n), x3 = new Array(n), x4 = new Array(n);
+  for (let i = 0; i < n; i++) x2[i] = x[i] + h / 2 * a[i];
+  const b = f(x2, P, t + h / 2);
+  for (let i = 0; i < n; i++) x3[i] = x[i] + h / 2 * b[i];
+  const c = f(x3, P, t + h / 2);
+  for (let i = 0; i < n; i++) x4[i] = x[i] + h * c[i];
+  const d = f(x4, P, t + h);
+  const o = new Array(n);
+  for (let i = 0; i < n; i++) o[i] = x[i] + h / 6 * (a[i] + 2 * b[i] + 2 * c[i] + d[i]);
+  return o;
+};
+E.euler = (f, x, P, t, h) => { const a = f(x, P, t); return x.map((v, i) => v + h * a[i]); };
+// numerical Jacobian of f at x
+E.jac = (f, x, P, t) => {
+  const n = x.length, f0 = f(x, P, t), J = [];
+  for (let i = 0; i < n; i++) J.push(new Array(n).fill(0));
+  for (let j = 0; j < n; j++) {
+    const h = 1e-6 * Math.max(1, Math.abs(x[j])), y = x.slice(); y[j] += h;
+    const f1 = f(y, P, t);
+    for (let i = 0; i < n; i++) J[i][j] = (f1[i] - f0[i]) / h;
+  }
+  return J;
+};
+// eigenvalues of a 2x2 or general small matrix (QR, real Schur, reading 2x2 blocks)
+E.eig = A => {
+  const n = A.length;
+  if (n === 1) return [[A[0][0], 0]];
+  if (n === 2) {
+    const tr = A[0][0] + A[1][1], det = A[0][0] * A[1][1] - A[0][1] * A[1][0], d = tr * tr / 4 - det;
+    return d >= 0 ? [[tr / 2 + Math.sqrt(d), 0], [tr / 2 - Math.sqrt(d), 0]] : [[tr / 2, Math.sqrt(-d)], [tr / 2, -Math.sqrt(-d)]];
+  }
+  let M = A.map(r => r.slice());
+  for (let it = 0; it < 200; it++) { // unshifted QR via Gram-Schmidt (small n only)
+    const Q = M.map(r => r.map(() => 0)), R = M.map(r => r.map(() => 0));
+    for (let j = 0; j < n; j++) {
+      const v = M.map(r => r[j]);
+      for (let k = 0; k < j; k++) { let d = 0; for (let i = 0; i < n; i++) d += Q[i][k] * M[i][j]; R[k][j] = d; for (let i = 0; i < n; i++) v[i] -= d * Q[i][k]; }
+      let nr = Math.hypot(...v) || 1e-300; R[j][j] = nr; for (let i = 0; i < n; i++) Q[i][j] = v[i] / nr;
+    }
+    const N = M.map(r => r.map(() => 0));
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { let s = 0; for (let k = 0; k < n; k++) s += R[i][k] * Q[k][j]; N[i][j] = s; }
+    M = N;
+  }
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    if (i < n - 1 && Math.abs(M[i + 1][i]) > 1e-6) {
+      const sub = E.eig([[M[i][i], M[i][i + 1]], [M[i + 1][i], M[i + 1][i + 1]]]); out.push(...sub); i++;
+    } else out.push([M[i][i], 0]);
+  }
+  return out;
+};
+E.classify = ev => {
+  const re = ev.map(e => e[0]), im = ev.some(e => Math.abs(e[1]) > 1e-9);
+  const pos = re.filter(r => r > 1e-9).length, neg = re.filter(r => r < -1e-9).length;
+  if (pos && neg) return 'saddle';
+  if (!pos && !neg) return im ? 'center' : 'non-hyperbolic';
+  return (neg ? 'stable ' : 'unstable ') + (im ? 'spiral' : 'node');
+};
+
+// ---------- history buffer: keeps whole run, halves resolution when full ----------
+class Hist {
+  constructor(cap = 4000) { this.cap = cap; this.t = []; this.y = []; this.stride = 1; this.k = 0; }
+  push(t, y) {
+    if (this.k++ % this.stride) return;
+    this.t.push(t); this.y.push(y);
+    if (this.t.length >= this.cap) { this.t = this.t.filter((_, i) => !(i & 1)); this.y = this.y.filter((_, i) => !(i & 1)); this.stride *= 2; }
+  }
+  clear() { this.t = []; this.y = []; this.stride = 1; this.k = 0; }
+  last() { return this.y[this.y.length - 1]; }
+}
+E.Hist = Hist;
+
+// ---------- numbers ----------
+E.fmt = v => {
+  if (v == null || Number.isNaN(v)) return '—';
+  if (!Number.isFinite(v)) return v > 0 ? '∞' : '−∞';
+  const a = Math.abs(v);
+  if (a !== 0 && (a < 1e-3 || a >= 1e5)) return v.toExponential(2).replace(/-/g, '−');
+  return (+v.toPrecision(4)).toString().replace('-', '−');
+};
+E.niceTicks = (lo, hi, n = 5) => {
+  if (!(hi > lo)) { hi = lo + 1; }
+  const span = hi - lo, step0 = span / n, mag = Math.pow(10, Math.floor(Math.log10(step0)));
+  const r = step0 / mag, step = (r < 1.5 ? 1 : r < 3 ? 2 : r < 7 ? 5 : 10) * mag;
+  const out = []; for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9 * step; v += step) out.push(+v.toPrecision(12));
+  return out;
+};
+E.rng = seed => { let s = (seed >>> 0) || 1; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); };
+E.gaussR = r => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); };
+
+// ---------- what a node can take in and send out ----------
+E.canLink = (a, b) => {
+  if (!a || !b || a === b) return false;
+  const ta = E.type(a), tb = E.type(b); if (!ta || !tb) return false;
+  if (ta.sink || ta.noLinks || tb.noLinks || tb.noIn) return false;
+  // flowcharts are their own language: blocks link to blocks; only Start feeds views
+  if (ta.fc || tb.fc) return ta.fc && (tb.fc || (a.type === 'fc_start' && tb.sink && (!tb.accepts || tb.accepts(a))));
+  if (b.type === 'fc_watch') return false;
+  if (tb.sink && tb.accepts) { try { return !!tb.accepts(a); } catch (e) { return false; } }
+  return true;
+};
+E.ioOf = n => {
+  const t = E.type(n), probe = name => ({ id: '__probe', type: name, props: E.defaults(name) });
+  const shown = Object.values(E.types).filter(q => E.shown(q));
+  const notation = t.group === 'NOTATION';
+  const takesFrom = t.sink ? shown.filter(q => !q.sink && q.group !== 'NOTATION' && E.canLink(probe(q.name), n)).map(q => q.label) : null;
+  const sendsTo = t.sink || notation ? [] : shown.filter(q => q.sink && !q.noLinks && E.canLink(n, probe(q.name))).map(q => q.label);
+  let inp = t.inDesc, out = t.outDesc;
+  if (!inp) {
+    if (t.noIn) inp = 'nothing (it is an origin)';
+    else if (t.sink) inp = 'one or more sources it can draw';
+    else if (n.type === 'param') inp = 'nothing: set by its slider (live while running)';
+    else if (n.type === 'stock') inp = 'flows piped into or out of it; nothing else changes it';
+    else if (E.sd.isEl(n)) inp = 'any named value, used by writing its name in the equation (the link documents the dependency)';
+    else if (notation) inp = 'anything (links are drawn, nothing is computed)';
+    else inp = 'nothing: it runs from its own settings (incoming links are ignored)';
+  }
+  if (!out) {
+    if (t.sink) out = 'nothing: a view is an endpoint';
+    else if (notation) out = 'nothing computed';
+    else if (E.sd.isEl(n)) out = 'its value, by name, to any equation, operator or view';
+    else { let s = []; try { s = (t.series && t.series(n) || []).map(q => q.name).filter(Boolean); } catch (e) {} out = s.length ? 'series: ' + s.slice(0, 6).join(', ') + (s.length > 6 ? ' …' : '') : 'its state, to compatible views'; if (t.samples) out += '; samples: ' + (typeof t.sampleName === 'function' ? t.sampleName(n) : t.sampleName || 'values'); }
+  }
+  return { inp, out, takesFrom, sendsTo };
+};
+
+// ---------- solo run: only this node and what feeds it keep ticking ----------
+E.solo = null;
+E.setSolo = n => {
+  if (!n) { E.solo = null; E.touch(); return; }
+  const keep = new Set([n.id]), q = [n];
+  while (q.length) { const m = q.pop(); for (const l of E.doc.links) if (l.to === m.id && !keep.has(l.from)) { keep.add(l.from); q.push(E.byId(l.from)); } }
+  // anything built from stocks and equations needs the whole stock-flow model to advance
+  const sd = [...keep].some(id => E.sd.isEl(E.byId(id) || {}));
+  if (sd) for (const m of E.doc.nodes) if (E.sd.isEl(m)) keep.add(m.id);
+  E.solo = { id: n.id, keep, sd }; E.touch();
+};
