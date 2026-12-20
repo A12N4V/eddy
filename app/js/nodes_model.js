@@ -22,7 +22,7 @@
   E.reg('flow', {
     label: 'Flow', group: 'MODEL', w: 120, h: 54, key: 'f',
     help: 'Rate moving material between stocks (☁ = outside the boundary). Link flow → stock to set its target.',
-    props: { name: { def: 'flow', kind: 'text' }, eq: { def: '0', kind: 'code', label: 'rate =' }, from: { def: '', kind: 'stock', label: 'from stock' }, to: { def: '', kind: 'stock', label: 'to stock' } },
+    props: { name: { def: 'flow', kind: 'text' }, eq: { def: '0', kind: 'code', label: 'rate =' }, from: { def: '', kind: 'stock', label: 'from stock' }, to: { def: '', kind: 'stock', label: 'to stock' }, unit: { def: '', kind: 'text', label: 'unit (optional, e.g. people/year)' } },
     series: n => sd.series(n),
     draw(ctx, n, rt, w, h) {
       // valve glyph
@@ -77,7 +77,7 @@
   E.reg('param', {
     label: 'Parameter', group: 'MODEL', w: 140, h: 44, key: 'p',
     help: 'Constant you can drag live. Drag inside the body to change it.',
-    props: { name: { def: 'k', kind: 'text' }, value: { def: 1, kind: 'num', live: true }, min: { def: 0, kind: 'num' }, max: { def: 2, kind: 'num' } },
+    props: { name: { def: 'k', kind: 'text' }, value: { def: 1, kind: 'num', live: true }, min: { def: 0, kind: 'num' }, max: { def: 2, kind: 'num' }, unit: { def: '', kind: 'text', label: 'unit (optional)' } },
     series: n => sd.series(n),
     draw(ctx, n, rt, w, h) {
       const p = n.props, f = Math.max(0, Math.min(1, (p.value - p.min) / ((p.max - p.min) || 1)));

@@ -2,7 +2,17 @@
 'use strict';
 const E = window.E = {};
 E.FONT = '"JetBrainsMono Nerd Font","JetBrains Mono",Menlo,monospace';
-E.doc = { v: 1, title: 'untitled', nodes: [], links: [], sim: { dt: 0.05, method: 'rk4', speed: 1 } };
+// file format: every saved document carries v; io.load runs the migrations from its v up to E.FORMAT
+E.FORMAT = 2;
+E.MIGRATIONS = {
+  1: d => d, // 1 → 2: same shape; speed now scales each node once (it was applied twice to some nodes) and ODE steps follow sim time
+};
+E.migrate = d => {
+  let v = Math.max(1, +d.v || 1); if (v > E.FORMAT) d.newer = true;
+  while (v < E.FORMAT) { d = (E.MIGRATIONS[v] || (x => x))(d) || d; v++; }
+  d.v = Math.max(v, E.FORMAT); return d;
+};
+E.doc = { v: E.FORMAT, title: 'untitled', nodes: [], links: [], sim: { dt: 0.05, method: 'rk4', speed: 1 } };
 E.types = {};          // type registry
 E.rt = new Map();      // runtime state per node id (never serialized)
 E.sel = new Set();     // selected node ids
@@ -18,9 +28,12 @@ E.type = n => E.types[n.type];
 E.headless = /[?&]thumb=1/.test(location.search);
 E.reg = (name, def) => { def.name = name; E.types[name] = def; };
 // hidden for now (kept so saved docs still load): the AI / NN group
-E.HIDE = new Set(['rnn', 'esn', 'landscape', 'hopfield']);
+// experimental: the AI / NN nodes and templates are kept out of the UI unless ?experimental is in the URL
+// (or localStorage eddy.experimental = 1). They still load, so saved files that use them keep working.
+E.EXPERIMENTAL = (() => { try { return /[?&]experimental\b/.test(location.search) || localStorage.getItem('eddy.experimental') === '1'; } catch (e) { return false; } })();
+E.HIDE = new Set(E.EXPERIMENTAL ? [] : ['rnn', 'esn', 'landscape', 'hopfield']);
 E.shown = t => !E.HIDE.has(t.name);
-E.shownTpl = t => t.group !== 'AI / NN' && t.name !== 'Associative memory';
+E.shownTpl = t => E.EXPERIMENTAL || (t.group !== 'AI / NN' && t.name !== 'Associative memory');
 
 // ---------- categories: colour by utility ----------
 E.cat = { MODEL: '#d97706', DYNAMICS: '#2563eb', SYSTEMS: '#059669', 'AI / NN': '#7c3aed', VIEWS: '#db2777', OPERATORS: '#0e7490', NOTATION: '#64748b' };

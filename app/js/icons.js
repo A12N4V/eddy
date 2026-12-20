@@ -3,6 +3,8 @@
   const E = window.E = window.E || {};
   const P = {
     play: '<path d="M5 3.5v9l7.5-4.5z" fill="currentColor" stroke="none"/>',
+    more: '<circle cx="3.5" cy="8" r="1.1" fill="currentColor"/><circle cx="8" cy="8" r="1.1" fill="currentColor"/><circle cx="12.5" cy="8" r="1.1" fill="currentColor"/>',
+    check: '<path d="M3 8.5l3.2 3L13 4.5"/>',
     pause: '<path d="M5 3.5v9M11 3.5v9" stroke-width="2.2"/>',
     reset: '<path d="M3 8a5 5 0 1 0 1.6-3.7"/><path d="M3 2.5v3h3"/>',
     step: '<path d="M4 3.5v9l6-4.5z" fill="currentColor" stroke="none"/><path d="M12.5 3.5v9" stroke-width="1.8"/>',

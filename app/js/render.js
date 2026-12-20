@@ -330,6 +330,10 @@
   R.drawScene = (ctx, opt = {}) => {
     const doc = E.doc, ex = !!opt.export, only = opt.only; // only: Set of node ids
     const vis = n => !only || only.has(n.id);
+    // cull: skip nodes wholly outside the viewport (world coords, with a margin for ports, labels and errors)
+    const vr = opt.view, inView = n => !vr || (n.x + n.w > vr.x0 - 60 && n.x < vr.x1 + 60 && n.y + n.h > vr.y0 - 40 && n.y < vr.y1 + 40);
+    // hovering a node fades the links that do not touch it, so its own links read through a tangle
+    const hv = !ex && opt.hover, touches = l => l.from === hv || l.to === hv, fadeL = hv && doc.links.some(touches);
     for (const n of doc.nodes) if (n.type === 'frame' && vis(n)) R.drawNode(ctx, n, { sel: !ex && E.sel.has(n.id), export: ex });
     // pipes
     for (const f of doc.nodes) if (f.type === 'flow' && vis(f)) { R.drawPipe(ctx, f, 'from', f.props.from); R.drawPipe(ctx, f, 'to', f.props.to); }
@@ -340,9 +344,13 @@
     const hiE = E.loops.hiEdges || new Set();
     for (const l of doc.links) {
       const a = E.byId(l.from), b = E.byId(l.to); if (!a || !b || !vis(a) || !vis(b)) continue;
+      if (vr && Math.max(a.x + a.w, b.x + b.w) < vr.x0 - 60 || vr && Math.min(a.x, b.x) > vr.x1 + 60 || vr && Math.max(a.y + a.h, b.y + b.h) < vr.y0 - 40 || vr && Math.min(a.y, b.y) > vr.y1 + 40) continue;
+      const fade = fadeL && !touches(l) && E.selLink !== l.id;
+      if (fade) { ctx.save(); ctx.globalAlpha *= 0.22; }
       R.drawLink(ctx, l, { sel: !ex && E.selLink === l.id, hi: hiE.has(l.from + '>' + l.to), export: ex });
+      if (fade) ctx.restore();
     }
-    for (const n of doc.nodes) if (n.type !== 'frame' && vis(n)) R.drawNode(ctx, n, { sel: !ex && E.sel.has(n.id), hover: !ex && opt.hover === n.id, hoverPlay: !ex && opt.hoverPlay === n.id, export: ex });
+    for (const n of doc.nodes) if (n.type !== 'frame' && vis(n) && inView(n)) R.drawNode(ctx, n, { sel: !ex && E.sel.has(n.id), hover: !ex && opt.hover === n.id, hoverPlay: !ex && opt.hoverPlay === n.id, export: ex });
     if (doc.sim.loopLabels !== false) E.loops.drawLabels(ctx, vis);
     E.signals.draw(ctx);
   };

@@ -8,7 +8,7 @@
   E.tplPrep = name => {
     const t = E.templates.find(x => x.name === name); if (!t) return false;
     const v = E.io.validate(t.build());
-    E.doc = { v: 1, title: v.title || t.name, nodes: v.nodes, links: v.links, sim: Object.assign({ dt: 0.05, method: 'rk4', speed: 1 }, v.sim || {}) };
+    E.doc = { v: E.FORMAT, title: v.title || t.name, nodes: v.nodes, links: v.links, sim: Object.assign({ dt: 0.05, method: 'rk4', speed: 1 }, v.sim || {}) };
     E.doc.sim.caption = false; E.doc.tpl = name;
     E.rt.clear(); E.sel.clear(); E.selLink = null; E.sd.reset(); E.signals.list = []; E.loops.sel = -1;
     E.setAllRunning(true); if (E.simReset) E.simReset(); E.touch();
@@ -165,8 +165,10 @@
     if (t.source) body.append(h('h4', {}, 'SOURCES'), h('p', { cls: 'gsrc' }, t.source));
     const parts = inside(t);
     if (parts.length) body.append(h('h4', {}, 'INSIDE'), h('div', { cls: 'conn gin' }, parts.map(p => h('span', { cls: 'pill' }, h('span', { cls: 'chip', style: 'background:' + E.colorOf(p.n) }), p.k + ' × ' + E.types[p.ty].label.toLowerCase()))));
-    const use = h('button', { cls: 'guse', on: { click: () => { G.open = null; E.io.loadTemplate(t); ui.toast('loaded “' + t.name + '” · ⌘Z to undo'); } } }, 'USE');
-    body.append(use, h('p', { cls: 'help', style: 'margin:6px 0 0;text-align:center' }, 'Replaces the canvas. Undo brings your model back.'));
+    const newTab = () => window.open(location.pathname + '#tpl=' + encodeURIComponent(t.name), '_blank', 'noopener');
+    const use = h('button', { cls: 'guse', on: { click: e => { if (e.metaKey || e.ctrlKey || e.shiftKey) return newTab(); G.open = null; E.io.loadTemplate(t); ui.toast('loaded “' + t.name + '” · ⌘Z to undo'); } } }, 'USE');
+    const tab = h('button', { cls: 'guse ghost', on: { click: newTab } }, 'OPEN IN NEW TAB');
+    body.append(use, tab, h('p', { cls: 'help', style: 'margin:6px 0 0;text-align:center' }, 'USE replaces the canvas (undo brings your model back; it is also autosaved). ⌘-click or the second button keeps this canvas and opens the model in a new tab.'));
     ins.append(body);
   };
 

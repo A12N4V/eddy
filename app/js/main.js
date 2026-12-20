@@ -192,6 +192,7 @@
     mods(e);
     if (typing()) { if (e.key === 'Escape') document.activeElement.blur(); return; }
     const k = e.key, cmd = e.metaKey || e.ctrlKey;
+    if (k === '/' && !cmd) { e.preventDefault(); if (E.ui.view !== 'add' || document.getElementById('app').classList.contains('noside')) E.ui.setView('add'); setTimeout(() => document.querySelector('#pal .filt input')?.focus(), 70); return; }
     if (k === ' ') { e.preventDefault(); if (!e.repeat) { const on = !E.anyRunning(); E.setAllRunning(on); E.ui.toast(on ? 'all running' : 'all paused'); E.ui.refresh(); } return; }
     if (cmd && k.toLowerCase() === 'b') { e.preventDefault(); E.ui.showSide(document.getElementById('app').classList.contains('noside')); return; }
     if (cmd && k.toLowerCase() === 'k') { e.preventDefault(); E.ui.openCmd(); return; }
@@ -279,26 +280,9 @@
   view.recStop = () => { if (!view.rec) return; const r = view.rec; view.rec = null; r.rec.stop(); E.ui.refresh(); };
 
   // ---------- loop ----------
-  let last = performance.now(), fpsA = 60, statT = 0, sdAcc = 0;
-  // one simulation step of wall time dt (also used headless by the gallery thumbnails)
-  E.simStep = dt => {
-    const sim = E.doc.sim, speed = +sim.speed || 1;
-    if (!sim.sdPaused && (!E.solo || E.solo.sd)) {
-      if (sim.T > 0 && E.sd.t >= sim.T) { sim.sdPaused = true; E.ui.refresh(); }
-      else {
-        try { E.sd.compile(); const h = +sim.dt > 0 ? +sim.dt : 0.05; sdAcc += dt * speed; let k = 0; while (sdAcc >= h && k++ < 400 && !sim.sdPaused) { E.sd.step(h); sdAcc -= h; } if (k >= 400) sdAcc = 0; if (E.sd.blowup && !E.sd.blowup.told) { E.sd.blowup.told = true; sdAcc = 0; E.ui.toast('paused: ' + E.sd.blowup.msg); E.ui.refresh(); } } catch (er) { console.warn(er); }
-      }
-    }
-    try { E.loops.update(); } catch (er) { console.warn(er); }
-    E.signals.tick(dt * speed);
-    for (const n of E.doc.nodes) {
-      const t = E.type(n); if (!t || !t.tick) continue;
-      if (n.paused && !t.sink) continue;
-      if (E.solo && !E.solo.keep.has(n.id)) continue;
-      try { const rt = E.getRt(n); if (!rt.err || n.type === 'ode' || n.type === 'map') t.tick(n, rt, dt * speed); } catch (er) { E.getRt(n).err = String(er.message || er).slice(0, 80); }
-    }
-  };
-  E.simReset = () => { sdAcc = 0; };
+  let last = performance.now(), fpsA = 60, statT = 0;
+  // the step itself lives in sd.js (E.simStep), shared with the MCP server; here only the user-facing side of a blowup
+  E.onBlowup = b => { E.ui.toast('paused: ' + b.msg); E.ui.refresh(); };
   const frame = now => {
     const dt = Math.min(0.05, (now - last) / 1000); last = now; fpsA = fpsA * 0.95 + (1 / Math.max(dt, 1e-3)) * 0.05;
     if (E.headless) return requestAnimationFrame(frame);
@@ -318,7 +302,7 @@
     drawGrid();
     ctx.setTransform(dpr * z, 0, 0, dpr * z, -E.cam.x * z * dpr, -E.cam.y * z * dpr);
     const mx = view.max && E.byId(view.max.id);
-    R.now = now; R.drawScene(ctx, { hover: view.hover, hoverPlay: view.hoverPlay, only: mx ? new Set([mx.id]) : null });
+    R.now = now; R.drawScene(ctx, { hover: view.hover, hoverPlay: view.hoverPlay, only: mx ? new Set([mx.id]) : null, view: mx ? null : { x0: E.cam.x, y0: E.cam.y, x1: E.cam.x + view.W / z, y1: E.cam.y + view.H / z } });
     if (E.solo && !mx) { ctx.save(); ctx.fillStyle = 'rgba(250,250,250,.72)'; for (const m of E.doc.nodes) if (!E.solo.keep.has(m.id) && m.type !== 'frame') ctx.fillRect(m.x - 2, m.y - 2, m.w + 4, m.h + 4); ctx.restore(); }
     if (view.rec) view.rec.draw();
     if (drag?.mode === 'link') {
@@ -360,6 +344,7 @@
     const h = new URLSearchParams(location.hash.slice(1)); let ok = false;
     try {
       if (h.get('load')) { const b = h.get('load').replace(/-/g, '+').replace(/_/g, '/'); E.io.load(JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b), c => c.charCodeAt(0))))); ok = true; }
+      else if (h.has('learn')) { setTimeout(() => E.guide.start(), 0); ok = true; }
       else if (h.get('tpl')) { const t = E.templates.find(x => x.name === h.get('tpl')); if (t) { E.io.loadTemplate(t); ok = true; } else E.ui.toast('no template ' + h.get('tpl')); }
     } catch (e) { E.ui.toast('could not open link: ' + e.message); }
     if (ok) { E.setAllRunning(h.get('run') === '1'); history.replaceState(null, '', location.pathname + location.search); }
@@ -368,8 +353,8 @@
   addEventListener('hashchange', fromHash);
   // autosave: every committed change is kept in this browser and the last session comes back on reload.
   // Opening a template or link counts as a fresh start, so only work that differs from what was opened is kept.
-  const AKEY = 'eddy.autosave.v1'; let aTimer = 0, aPend = null, aBase = null;
-  const aFlush = () => { clearTimeout(aTimer); if (aPend == null) return; try { if (aPend === aBase) localStorage.removeItem(AKEY); else localStorage.setItem(AKEY, JSON.stringify({ at: Date.now(), doc: aPend })); } catch (e) { /* storage full or blocked */ } aPend = null; };
+  const AKEY = 'eddy.autosave.v1'; let aTimer = 0, aPend = null, aBase = null, aMine = false; // aMine: this tab wrote the save, so it may clear it
+  const aFlush = () => { clearTimeout(aTimer); if (aPend == null) return; try { if (aPend === aBase) { if (aMine) localStorage.removeItem(AKEY); } else { localStorage.setItem(AKEY, JSON.stringify({ at: Date.now(), doc: aPend })); aMine = true; } } catch (e) { /* storage full or blocked */ } aPend = null; };
   const autosaveOn = () => { aBase = JSON.stringify(E.doc); E.autosave = s => { aPend = s; clearTimeout(aTimer); aTimer = setTimeout(aFlush, 800); }; };
   addEventListener('pagehide', aFlush); document.addEventListener('visibilitychange', () => { if (document.hidden) aFlush(); });
   const restoreSaved = () => {

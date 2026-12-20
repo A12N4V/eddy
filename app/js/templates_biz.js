@@ -65,26 +65,26 @@
   // ================= CASE STUDIES =================
   add('CASE STUDIES', 'Netflix: price shock and content flywheel', 'subscriptions, a 60% price rise, and content reinvestment', {
     desc: 'Subscribers sign up faster when the content library is more appealing, and revenue funds the library. In July 2011 Netflix split DVD and streaming, a 60% price rise for customers who wanted both. Churn here reacts to price relative to a reference price that customers slowly get used to, so the shock is sharp and then fades, while the content loop keeps compounding.',
-    look: 'The churn spike and dip in subscribers right after the hike at month 6, then recovery as the reference price catches up. Set content_share to 0.2 and growth stalls; at 0.6 the library and the base climb together.',
+    look: 'The dots are the record: growth to month 6, the Q3 2011 dip after the hike, then recovery as the reference price catches up. Over 10 years the base saturates near the 80M market; content_share mostly sets how big the library grows (0.2 gives about 5k, 0.6 about 16k). Raise market to let the flywheel drive subscribers too.',
     facts: ['Q3 2011: about 800k US subscribers lost after the price split', 'Content spending about $17B in 2024', '301.6M paid memberships at the end of 2024'],
-    source: 'Netflix shareholder letters (Q3 2011, Q4 2024). Model structure and parameters stylised.',
+    source: 'Netflix shareholder letters (Q3 2011, Q4 2024). Dots: reported US members, Q1 2011 to Q1 2012. Calibrated to them by grid search: market (80M), churn0 and price_sens; the rest is stylised.',
   }, () => {
     const { doc, N, L, F } = E.tplB();
     const S = N('stock', 300, 60, { name: 'subs', init: '22', unit: 'M' }), Lb = N('stock', 300, 330, { name: 'library', init: '600', unit: '$M' });
     const Rp = N('stock', 820, 330, { name: 'ref_price', init: '10', unit: '$' });
     const su = F(120, 72, 'signups', '(market - subs) * (0.002 + 0.03 * appeal) * pow(ref_price / price, 1.5)', '', S);
-    const cu = F(500, 72, 'cancels', 'subs * churn0 * (1 + 12 * max(0, price / ref_price - 1))', S, '');
+    const cu = F(500, 72, 'cancels', 'subs * churn0 * (1 + price_sens * max(0, price / ref_price - 1))', S, '');
     const iv = F(120, 342, 'invest', 'content_share * revenue', '', Lb), st = F(500, 342, 'stale', 'library / 30', Lb, '');
     const ad = F(660, 342, 'get_used', '(price - ref_price) / 8', '', Rp);
     const pr = N('var', 660, 200, { name: 'price', eq: 'base_price + hike * step(t, hike_at)', unit: '$' });
     const ap = N('var', 300, 200, { name: 'appeal', eq: 'library / (library + 2000)' });
     const rv = N('var', 500, 200, { name: 'revenue', eq: 'subs * price', unit: '$M/mo' });
-    const mk = P(N, 40, 180, 'market', 300, 50, 600), c0 = P(N, 660, 40, 'churn0', 0.012, 0.002, 0.05), cs = P(N, 40, 440, 'content_share', 0.45, 0, 0.9);
+    const mk = P(N, 40, 180, 'market', 80, 30, 600), c0 = P(N, 660, 40, 'churn0', 0.008, 0.002, 0.05), ps = P(N, 860, 40, 'price_sens', 4, 0, 15), cs = P(N, 40, 440, 'content_share', 0.45, 0, 0.9);
     const bp = P(N, 860, 120, 'base_price', 10, 5, 20), hk = P(N, 860, 200, 'hike', 6, 0, 12), ha = P(N, 1000, 200, 'hike_at', 6, 0, 60);
-    L(mk, su); L(ap, su); L(pr, su, '-'); L(Rp, su); L(c0, cu); L(S, cu, '+', { bend: -0.3 }); L(pr, cu); L(Rp, cu, '-');
+    L(mk, su); L(ap, su); L(pr, su, '-'); L(Rp, su); L(c0, cu); L(ps, cu); L(S, cu, '+', { bend: -0.3 }); L(pr, cu); L(Rp, cu, '-');
     L(S, rv); L(pr, rv); L(rv, iv); L(cs, iv); L(Lb, st, '+', { bend: -0.3 }); L(Lb, ap); L(bp, pr); L(hk, pr); L(ha, pr); L(pr, ad); L(Rp, ad, '-');
     N('symbol', 390, 240, { kind: 'reinforcing loop R', caption: 'content flywheel' }, 100, 80);
-    const p1 = vp(doc, N('plot', 1100, 40, { legend: true }, 360, 190), { title: 'Subscribers', yl: 'millions' }); L(S, p1);
+    const p1 = vp(doc, N('plot', 1100, 40, { legend: true, obs: 'reported US members | 3:23.6, 6:24.6, 9:23.8, 12:24.4, 15:26.1' }, 360, 190), { title: 'Subscribers', yl: 'millions' }); L(S, p1);
     const p2 = vp(doc, N('plot', 1100, 250, { legend: true }, 360, 160), { title: 'Price vs what customers are used to', yl: '$' }); L(pr, p2); L(Rp, p2);
     const p3 = vp(doc, N('plot', 1100, 430, { legend: true }, 360, 160), { title: 'Signups and cancels', yl: 'M / month' }); L(su, p3); L(cu, p3);
     note(N, 40, 540, '# NETFLIX 2011 ONWARDS (STYLISED)\nChurn rises with price / ref_price; ref_price adapts over ~8 months.\nRevenue → content → appeal → signups → revenue (R).\nMonths on the clock; month 0 = January 2011.', 600, 110);
@@ -120,12 +120,12 @@
 
   add('CASE STUDIES', 'Tesla and Wright’s law', 'learning curve, price cuts and reinvested profit', {
     desc: 'Wright’s law: unit cost falls by a fixed fraction every time cumulative production doubles. Here the battery pack follows a 20% learning rate and the rest of the car is fixed cost. Price is a markup on cost, demand rises as price falls, and profit is reinvested in factories. Production compounds through cost, not through time.',
-    look: 'The log plot of cumulative production bends upward while cost per car slides toward the fixed part. Set learning_rate to 0.05 and the ramp crawls; at 0.25 capacity becomes the bottleneck and the utilisation gate decides growth.',
+    look: 'The log plot of cumulative production bends upward while cost per car slides toward the fixed part. The dots are reported deliveries; the model tracks them within about a third. Set learning_rate to 0.05 and output stalls near 120k a year; at 0.25 it runs ahead of the record. Demand, not capacity, sets production once the ramp is under way.',
     facts: ['Battery packs: about $1,400/kWh (2010) to $139/kWh (2023), BNEF, real terms', 'Tesla deliveries: about 1.81M in 2023', 'Wright (1936): aircraft cost fell about 20% per doubling'],
-    source: 'T. P. Wright (1936), “Factors affecting the cost of airplanes”; BloombergNEF battery price survey (2023); Tesla quarterly reports. Model stylised.',
+    source: 'T. P. Wright (1936), “Factors affecting the cost of airplanes”; BloombergNEF battery price survey (2023); Tesla quarterly reports. Dots: reported deliveries 2012–2023. Calibrated by grid search on a log scale: markup, capex and starting capacity; the 20% learning rate and reinvest share are not fitted.',
   }, () => {
     const { doc, N, L, F } = E.tplB();
-    const Cm = N('stock', 300, 60, { name: 'cumulative', init: '3', unit: 'k cars' }), K = N('stock', 300, 330, { name: 'capacity', init: '20', unit: 'k/yr' });
+    const Cm = N('stock', 300, 60, { name: 'cumulative', init: '3', unit: 'k cars' }), K = N('stock', 300, 330, { name: 'capacity', init: '3', unit: 'k/yr' });
     const mk = F(120, 72, 'make', 'production', '', Cm);
     const bd = F(120, 342, 'build', 'reinvest * profit / capex * clamp((demand / capacity - 0.7) * 3, 0, 1)', '', K);
     const pk = N('var', 560, 60, { name: 'pack_cost', eq: '1400 * pow(cumulative / 3, -log2(1 / (1 - learning_rate)))', unit: '$/kWh' });
@@ -134,13 +134,13 @@
     const dm = N('var', 760, 260, { name: 'demand', eq: '4000 * pow(30 / price, 2.5)', unit: 'k/yr' });
     const pd = N('var', 560, 330, { name: 'production', eq: 'min(demand, capacity)', unit: 'k/yr' });
     const pf = N('var', 560, 430, { name: 'profit', eq: 'production * (price - car_cost)', unit: '$M/yr' });
-    const lr = P(N, 760, 40, 'learning_rate', 0.2, 0, 0.35), mu = P(N, 960, 160, 'markup', 0.25, 0, 0.6), ri = P(N, 40, 440, 'reinvest', 0.8, 0, 1), cx = P(N, 300, 470, 'capex', 40, 10, 100);
+    const lr = P(N, 760, 40, 'learning_rate', 0.2, 0, 0.35), mu = P(N, 960, 160, 'markup', 0.35, 0, 0.6), ri = P(N, 40, 440, 'reinvest', 0.8, 0, 1), cx = P(N, 300, 470, 'capex', 30, 10, 100);
     L(Cm, pk, '-'); L(lr, pk, '-'); L(pk, cc); L(cc, pr); L(mu, pr); L(pr, dm, '-'); L(dm, pd); L(K, pd); L(pd, mk); L(pd, pf); L(pr, pf); L(cc, pf, '-');
     L(pf, bd); L(ri, bd); L(cx, bd, '-'); L(dm, bd); L(K, bd, '-', { bend: 0.3 });
     N('symbol', 400, 200, { kind: 'reinforcing loop R', caption: 'learning' }, 100, 80);
     const p1 = vp(doc, N('plot', 1100, 40, { legend: true, logy: true }, 360, 190), { title: 'Cumulative cars (log)', yl: 'k cars' }); L(Cm, p1);
     const p2 = vp(doc, N('plot', 1100, 250, { legend: true }, 360, 170), { title: 'Cost and price per car', yl: 'k$' }); L(cc, p2); L(pr, p2);
-    const p3 = vp(doc, N('plot', 1100, 440, { legend: true }, 360, 170), { title: 'Production, demand, capacity', yl: 'k/yr' }); L(pd, p3); L(dm, p3); L(K, p3);
+    const p3 = vp(doc, N('plot', 1100, 440, { legend: true, obs: 'reported deliveries | 0.5:2.65, 1.5:22.5, 2.5:31.7, 3.5:50.6, 4.5:76.2, 5.5:103, 6.5:245, 7.5:368, 8.5:500, 9.5:936, 10.5:1314, 11.5:1809' }, 360, 170), { title: 'Production, demand, capacity', yl: 'k/yr' }); L(pd, p3); L(dm, p3); L(K, p3);
     note(N, 40, 560, '# WRIGHT’S LAW\ncost(n) = c₀ · (n / n₀)^(−b),  b = log₂(1 / (1 − learning rate))\n20% learning → b ≈ 0.32. Years on the clock; year 0 ≈ 2012.', 600, 96);
     doc.sim.dt = 0.02; doc.sim.T = 20; doc.sim.speed = 1; return doc;
   });
@@ -170,26 +170,28 @@
     desc: 'Silicon Valley Bank, March 2023. Most deposits were uninsured and the bond book carried large unrealised losses. After the March 8 announcement, fear spread through a concentrated, well-connected depositor base. Withdrawals drain liquid assets; the bank sells bonds at a haircut to pay them, which turns paper losses into real ones. A deposit guarantee stops the run by removing the reason to leave.',
     look: 'Liquid assets cross zero around day 1.5, between the March 9 run and the March 10 closure. Drag guarantee_at to 1 and the run stalls; lower uninsured to 0.3 and fear never builds a run. A larger haircut makes each sale cost more.',
     facts: ['About $42B withdrawn on March 9, 2023, with about $100B more queued for March 10', 'Roughly 94% of deposits uninsured at end of 2022', 'Closed and handed to the FDIC on March 10, 2023'],
-    source: 'Federal Reserve, Review of the Federal Reserve’s Supervision and Regulation of Silicon Valley Bank (April 2023); FDIC. Days on the clock; day 0 = March 8. Model stylised.',
+    source: 'Federal Reserve, Review of the Federal Reserve’s Supervision and Regulation of Silicon Valley Bank (April 2023); FDIC. Days on the clock; day 0 = March 8. Dots: $42B withdrawn March 9, $100B queued for March 10. Not fitted: fear contagion and haircut are set by hand.',
   }, () => {
     const { doc, N, L, F } = E.tplB();
     const Dep = N('stock', 300, 60, { name: 'deposits', init: '175', unit: '$B' }), Lq = N('stock', 300, 330, { name: 'liquid', init: '40', nonneg: false, unit: '$B' });
     const Bd = N('stock', 820, 330, { name: 'bonds', init: '90', unit: '$B' }), Fr = N('stock', 820, 60, { name: 'fear', init: '0.02' });
-    const wd = F(500, 72, 'withdraw', 'deposits * uninsured_now * fear', Dep, '');
+    const Fl = N('stock', 1000, 200, { name: 'failed', init: '0' });
+    const cl = F(1000, 120, 'closure', 'liquid < 0 ? (1 - failed) / dt : 0', '', Fl); // latches to 1 once liquid goes negative
+    const wd = F(500, 72, 'withdraw', 'failed > 0.1 ? 0 : deposits * uninsured_now * fear', Dep, '');
     const pay = F(500, 342, 'payouts', 'withdraw', Lq, '');
-    const sell = F(1000, 342, 'sell', 'liquid < 10 ? min(bonds, fire_cap) : 0', Bd, '');
+    const sell = F(1000, 342, 'sell', 'liquid < 10 && failed < 0.1 ? min(bonds, fire_cap) : 0', Bd, '');
     const proc = F(120, 342, 'proceeds', 'sell * (1 - haircut)', '', Lq);
     const sp = F(660, 72, 'spread', 'contagion * fear * (1 - fear) * (uninsured_now > 0.01 ? 1 : 0) - 2 * fear * (uninsured_now <= 0.01 ? 1 : 0)', '', Fr);
     const un = N('var', 560, 200, { name: 'uninsured_now', eq: 'uninsured * (1 - step(t, guarantee_at))' });
     const ui = P(N, 40, 180, 'uninsured', 0.94, 0, 1), ct = P(N, 820, 180, 'contagion', 3, 0, 8), ga = P(N, 560, 280, 'guarantee_at', 4, 0, 6);
     const fc = P(N, 1000, 440, 'fire_cap', 30, 0, 80), hc = P(N, 40, 440, 'haircut', 0.17, 0, 0.4);
     L(Dep, wd, '+', { bend: -0.3 }); L(un, wd); L(Fr, wd); L(wd, pay); L(Lq, sell, '-'); L(Bd, sell); L(fc, sell); L(sell, proc); L(hc, proc, '-');
-    L(ct, sp); L(Fr, sp, '+', { bend: 0.3 }); L(un, sp); L(ui, un); L(ga, un, '-');
+    L(Lq, cl, '+'); L(cl, wd, '-'); L(Fl, sell, '-'); L(ct, sp); L(Fr, sp, '+', { bend: 0.3 }); L(un, sp); L(ui, un); L(ga, un, '-');
     N('symbol', 640, 160, { kind: 'reinforcing loop R', caption: 'panic' }, 90, 80);
     const p1 = vp(doc, N('plot', 1160, 40, { legend: true }, 360, 200), { title: 'Deposits and liquid assets', yl: '$B' }); L(Dep, p1); L(Lq, p1);
-    const p2 = vp(doc, N('plot', 1160, 260, { legend: true }, 360, 160), { title: 'Withdrawals per day', yl: '$B/day' }); L(wd, p2);
-    const p3 = vp(doc, N('plot', 1160, 440, { legend: true }, 360, 160), { title: 'Fear (share of depositors running)' }); L(Fr, p3);
-    note(N, 40, 540, '# A RUN IS A LOOP\nwithdrawals = deposits · uninsured · fear;  fear grows logistically with contagion.\nWhen liquid < 10 the bank sells bonds at a haircut. liquid < 0 = failure.\nThe guarantee sets uninsured to 0 and fear decays.', 620, 110);
+    const p2 = vp(doc, N('plot', 1160, 260, { legend: true, obs: 'Mar 9 withdrawn, Mar 10 queued | 1.5:42, 2.5:100' }, 360, 160), { title: 'Withdrawals per day', yl: '$B/day' }); L(wd, p2);
+    const p3 = vp(doc, N('plot', 1160, 440, { legend: true }, 360, 160), { title: 'Fear (share running) and failure (0 or 1)' }); L(Fr, p3); L(Fl, p3);
+    note(N, 40, 540, '# A RUN IS A LOOP\nwithdrawals = deposits · uninsured · fear;  fear grows logistically with contagion.\nWhen liquid < 10 the bank sells bonds at a haircut. liquid < 0 = failure: the bank closes and withdrawals stop.\nThe guarantee sets uninsured to 0 and fear decays.', 620, 110);
     doc.sim.dt = 0.005; doc.sim.T = 7; doc.sim.speed = 0.5; return doc;
   });
 })();

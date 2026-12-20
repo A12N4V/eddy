@@ -7,7 +7,7 @@ import fs from 'fs'; import vm from 'vm'; import path from 'path'; import os fro
 
 const HERE = path.dirname(new URL(import.meta.url).pathname);
 const APP = path.resolve(HERE, '../app');
-const ORDER = ['core', 'icons', 'lib', 'render', 'sd', 'nodes_model', 'nodes_dyn', 'nodes_sys', 'nodes_view', 'nodes_cx', 'nodes_ops', 'nodes_cyb', 'nodes_fc', 'theory', 'theory_math', 'templates', 'templates_cyb', 'templates_fc', 'templates_biz', 'tpl_info'];
+const ORDER = ['core', 'icons', 'lib', 'render', 'sd', 'nodes_model', 'nodes_dyn', 'nodes_sys', 'nodes_view', 'nodes_cx', 'nodes_ops', 'nodes_cyb', 'nodes_fc', 'theory', 'theory_math', 'units', 'templates', 'templates_cyb', 'templates_fc', 'templates_biz', 'tpl_info'];
 const APP_URL = process.env.EDDY_URL || 'http://localhost:8766/';
 
 // ---------- engine: the app's scripts in a sandbox with just enough browser ----------
@@ -30,6 +30,7 @@ for (const f of ORDER) {
   catch (e) { loadErrors.push(f + ': ' + e.message); }
 }
 const E = box.E;
+E.fixedBudget = true; // work per frame by count, not by wall clock, so headless runs repeat exactly
 
 // ---------- helpers ----------
 const plain = v => JSON.parse(JSON.stringify(v ?? null));
@@ -43,6 +44,9 @@ const propSpec = type => Object.fromEntries(Object.entries(E.types[type].props |
 // same rules as the app's importer (ui.js io.validate) plus the link rules and an engine dry run
 const normalise = d => {
   if (!d || !Array.isArray(d.nodes)) throw new Error('not an EDDY document: it needs a nodes array');
+  if (d.nodes.length > 2000) throw new Error(`too many nodes (${d.nodes.length}): the limit is 2000`);
+  if (Array.isArray(d.links) && d.links.length > 8000) throw new Error(`too many links (${d.links.length}): the limit is 8000`);
+  d = E.migrate(Object.assign({}, d));
   const problems = [];
   const nodes = [];
   for (const n of d.nodes) {
@@ -61,31 +65,32 @@ const normalise = d => {
     links.push(Object.assign({ id: l.id || 'l' + links.length, sign: '+', bend: 0.12, delay: false }, l));
   }
   for (const n of nodes) if (n.type === 'flow') for (const k of ['from', 'to']) if (n.props[k] && !ids.has(n.props[k])) problems.push(`flow ${n.id}: props.${k} = "${n.props[k]}" is not a node id`);
-  const doc = { v: 1, title: d.title || 'untitled', nodes, links, sim: Object.assign({ dt: 0.05, method: 'rk4', speed: 1 }, d.sim || {}) };
+  const doc = { v: E.FORMAT, title: d.title || 'untitled', nodes, links, sim: Object.assign({ dt: 0.05, method: 'rk4', speed: 1 }, d.sim || {}) };
   return { doc, problems };
 };
 
-// the app's frame step (main.js E.simStep) without painting
-let sdAcc = 0;
-const step = dt => {
-  const sim = E.doc.sim, speed = +sim.speed || 1;
-  if (!sim.sdPaused && !(sim.T > 0 && E.sd.t >= sim.T)) {
-    E.sd.compile(); const h = +sim.dt > 0 ? +sim.dt : 0.05; sdAcc += dt * speed; let k = 0;
-    while (sdAcc >= h && k++ < 400 && !sim.sdPaused) { E.sd.step(h); sdAcc -= h; } if (k >= 400) sdAcc = 0;
-  }
-  try { E.loops.update(); } catch (e) { /* loop finder is cosmetic */ }
-  E.signals.tick(dt * speed);
-  for (const n of E.doc.nodes) {
-    const t = E.type(n); if (!t || !t.tick) continue;
-    try { const rt = E.getRt(n); if (!rt.err || n.type === 'ode' || n.type === 'map') t.tick(n, rt, dt * speed); }
-    catch (er) { E.getRt(n).err = String(er.message || er).slice(0, 120); }
-  }
-};
+// the app's own frame step (sd.js E.simStep), not a copy
+const step = dt => E.simStep(dt);
 const install = doc => {
-  E.doc = doc; E.rt.clear(); E.sel.clear(); E.selLink = null; E.sd.reset(); E.signals.list = []; E.loops.sel = -1; sdAcc = 0;
+  E.doc = doc; E.rt.clear(); E.sel.clear(); E.selLink = null; E.sd.reset(); E.signals.list = []; E.loops.sel = -1; E.simReset();
   E.setAllRunning(true); E.touch();
 };
 const thin = (t, y, k) => { const n = Math.min(t.length, y.length); if (n <= k) return { t: Array.from(t).slice(0, n), y: Array.from(y).slice(0, n) }; const o = { t: [], y: [] }; for (let i = 0; i < k; i++) { const j = Math.round(i * (n - 1) / (k - 1)); o.t.push(t[j]); o.y.push(y[j]); } return o; };
+// summary of a series so an agent need not read arrays: settled (the last 20% moves < 1% of the full range),
+// trend (slope over the last 30%, per unit of t) and period (mean spacing of upward mean crossings in the second half)
+const summary = (t, y) => {
+  const n = Math.min(t.length, y.length); if (n < 10) return {};
+  const fin = y.filter(Number.isFinite); if (fin.length < n) return { settled: false };
+  const lo = Math.min(...fin), hi = Math.max(...fin), R = hi - lo || Math.abs(hi) || 1;
+  const tail = y.slice(Math.floor(n * 0.8)), settled = (Math.max(...tail) - Math.min(...tail)) < 0.01 * R;
+  const a = Math.floor(n * 0.7), m = n - a; let st = 0, sy = 0, stt = 0, sty = 0;
+  for (let i = a; i < n; i++) { st += t[i]; sy += y[i]; stt += t[i] * t[i]; sty += t[i] * y[i]; }
+  const den = m * stt - st * st, trend = den ? (m * sty - st * sy) / den : 0;
+  const h = Math.floor(n / 2), mean = y.slice(h).reduce((s, v) => s + v, 0) / (n - h), up = [];
+  for (let i = h + 1; i < n; i++) if (y[i - 1] < mean && y[i] >= mean) up.push(t[i]);
+  const period = !settled && up.length >= 3 ? (up[up.length - 1] - up[0]) / (up.length - 1) : null;
+  return { settled, trend: r4(trend), period: period === null ? null : r4(period) };
+};
 const r4 = v => typeof v === 'number' && isFinite(v) ? +v.toPrecision(5) : v;
 const run = (doc, seconds, points, only) => {
   install(doc);
@@ -93,6 +98,7 @@ const run = (doc, seconds, points, only) => {
   let ran = 0; for (; ran < frames && Date.now() - t0 < 20000; ran++) { try { step(1 / 60); } catch (e) { return { error: 'engine: ' + e.message, ran }; } }
   const out = { wallSeconds: ran / 60, sdTime: r4(E.sd.t), errors: [], nodes: [] };
   if (E.sd.err) out.errors.push('stock & flow: ' + E.sd.err);
+  try { const u = E.units.check(); if (u.length) out.unitWarnings = u.map(x => x.msg); } catch (e) { /* units are optional */ }
   if (E.sd.blowup) out.errors.push('paused, unstable: ' + E.sd.blowup.msg);
   if (ran < frames) out.errors.push(`stopped after ${ran} of ${frames} frames (20 s compute budget)`);
   const want = only && only.length ? new Set(only.map(String)) : null;
@@ -107,6 +113,7 @@ const run = (doc, seconds, points, only) => {
     rec.series = ser.filter(s => !want || want.has(s.name) || want.has(name) || want.has(n.id)).map(s => {
       const y = Array.from(s.y || []), last = y[y.length - 1];
       const fin = y.filter(Number.isFinite), o = { name: s.name, last: r4(last), min: r4(fin.length ? Math.min(...fin) : NaN), max: r4(fin.length ? Math.max(...fin) : NaN), n: y.length };
+      Object.assign(o, summary(Array.from(s.t || y.map((_, i) => i)), y));
       if (points > 0) { const th = thin(s.t || y.map((_, i) => i), y, points); o.t = th.t.map(r4); o.y = th.y.map(r4); }
       return o;
     });
@@ -160,10 +167,10 @@ const TOOLS = [
     run: a => { const v = build(a); return { ok: !v.problems.length, problems: v.problems, ids: v.ids, doc: v.doc }; } },
   { name: 'eddy_validate', description: 'Check a document: schema, unknown types and props, link rules, then a short headless run that reports equation and runtime errors per node.', inputSchema: { type: 'object', properties: SRC },
     run: a => { const v = docFrom(a); const r = run(v.doc, 1, 0); const errs = v.problems.concat(r.error ? [r.error] : r.errors); return { ok: !errs.length, nodes: v.doc.nodes.length, links: v.doc.links.length, problems: errs }; } },
-  { name: 'eddy_simulate', description: 'Run a document headless for some seconds of app time (60 frames a second, same engine as the browser) and return every series-producing node with last/min/max and optionally sampled points. Use it to check that a model behaves before showing it.', inputSchema: { type: 'object', properties: Object.assign({ seconds: { type: 'number', description: 'app seconds to run (default 10, max 120)' }, points: { type: 'number', description: 'samples per series to return (default 0 = summary only, max 200)' }, only: { type: 'array', items: { type: 'string' }, description: 'series names, node names or ids to keep' } }, SRC) },
+  { name: 'eddy_simulate', description: 'Run a document headless for some seconds of app time (60 frames a second, same engine as the browser) and return every series-producing node with last/min/max, settled (stopped changing), trend (slope near the end) and period (null if not oscillating), and optionally sampled points. Use it to check that a model behaves before showing it.', inputSchema: { type: 'object', properties: Object.assign({ seconds: { type: 'number', description: 'app seconds to run (default 10, max 120)' }, points: { type: 'number', description: 'samples per series to return (default 0 = summary only, max 200)' }, only: { type: 'array', items: { type: 'string' }, description: 'series names, node names or ids to keep' } }, SRC) },
     run: a => { const v = docFrom(a); const r = run(v.doc, Math.min(120, Math.max(0.1, +a.seconds || 10)), Math.min(200, Math.max(0, +a.points || 0)), a.only); if (v.problems.length) r.problems = v.problems; return r; } },
   { name: 'eddy_save', description: 'Write a document to a .eddy.json file that EDDY imports (header Import button or drag and drop).', inputSchema: { type: 'object', properties: Object.assign({ out: { type: 'string', description: 'output path; .eddy.json is added if missing' } }, SRC), required: ['out'] },
-    run: a => { const v = docFrom(a); let p = path.resolve(a.out.replace(/^~/, os.homedir())); if (!/\.json$/.test(p)) p += '.eddy.json'; fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, JSON.stringify(Object.assign({ eddy: 1 }, v.doc), null, 1)); return { path: p, nodes: v.doc.nodes.length, links: v.doc.links.length, problems: v.problems }; } },
+    run: a => { const v = docFrom(a); let p = path.resolve(a.out.replace(/^~/, os.homedir())); if (!/\.json$/.test(p)) p += '.eddy.json'; fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, JSON.stringify(Object.assign({ eddy: 1 }, v.doc, { v: E.FORMAT }), null, 1)); return { path: p, nodes: v.doc.nodes.length, links: v.doc.links.length, problems: v.problems }; } },
   { name: 'eddy_open_url', description: 'A link that opens the document (or a template) in the EDDY app. The document travels in the URL hash, so nothing is uploaded. Set EDDY_URL if the app is not at http://localhost:8766/.', inputSchema: { type: 'object', properties: Object.assign({ run: { type: 'boolean', description: 'start running on open (default true)' } }, SRC) },
     run: a => { const go = a.run === false ? '' : '&run=1'; if (a.template && !a.spec && !a.doc && !a.path) { const t = findTpl(a.template); if (!t) throw new Error(`no template matching "${a.template}"`); return { url: APP_URL + '#tpl=' + encodeURIComponent(t.name) + go }; } const v = docFrom(a); const url = APP_URL + '#load=' + b64url(JSON.stringify(v.doc)) + go; return { url, chars: url.length, problems: v.problems, note: url.length > 60000 ? 'long URL: prefer eddy_save and import the file' : undefined }; } },
   { name: 'eddy_theory', description: 'Theory notes for one type, or the whole complexity map (which types sit in which theory area).', inputSchema: { type: 'object', properties: { type: { type: 'string' } } },

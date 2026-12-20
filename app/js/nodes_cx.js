@@ -343,7 +343,7 @@
     props: { window: { def: 400, kind: 'num', label: 'window N' }, bins: { def: 16, kind: 'num' }, order: { def: 4, kind: 'num', min: 3, max: 6, label: 'pattern order d' } },
     init: () => ({ H: [], P: [], last: 0 }),
     tick(n, rt) {
-      const s = E.inputs(n)[0]; if (!s) return; const t = E.type(s), now = performance.now(); if (now - rt.last < 120) return; rt.last = now;
+      const s = E.inputs(n)[0]; if (!s) return; const t = E.type(s), now = E.fixedBudget ? (rt.f = (rt.f || 0) + 1) * 1000 / 60 : performance.now(); if (now - rt.last < 120) return; rt.last = now;
       const v = (t.series ? (t.series(s)[0] || { y: [] }).y : t.samples(s)).slice(-Math.max(20, n.props.window | 0)).filter(Number.isFinite); if (v.length < 20) return;
       let lo = Infinity, hi = -Infinity; for (const x of v) { if (x < lo) lo = x; if (x > hi) hi = x; }
       const B = Math.max(2, n.props.bins | 0), c = new Array(B).fill(0); for (const x of v) c[hi > lo ? Math.min(B - 1, (x - lo) / (hi - lo) * B | 0) : 0]++;

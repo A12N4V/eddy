@@ -16,30 +16,37 @@
 
   // ---------- node library (left) ----------
   const GROUPS = ['MODEL', 'DYNAMICS', 'SYSTEMS', 'OPERATORS', 'FLOWCHART', 'AI / NN', 'VIEWS', 'NOTATION'];
-  const shut = new Set();
+  // groups start collapsed except MODEL and VIEWS; the choice is remembered
+  const shut = new Set((() => { try { const v = JSON.parse(localStorage.getItem('eddy.palShut')); if (Array.isArray(v)) return v; } catch (e) { /* default */ } return GROUPS.filter(g => g !== 'MODEL' && g !== 'VIEWS'); })());
+  const saveShut = () => { try { localStorage.setItem('eddy.palShut', JSON.stringify([...shut])); } catch (e) { /* ignore */ } };
+  const recents = (() => { try { return JSON.parse(localStorage.getItem('eddy.recent')) || []; } catch (e) { return []; } })();
+  const noteRecent = name => { const i = recents.indexOf(name); if (i >= 0) recents.splice(i, 1); recents.unshift(name); recents.length = Math.min(recents.length, 6); try { localStorage.setItem('eddy.recent', JSON.stringify(recents)); } catch (e) { /* ignore */ } };
   let palQ = '';
   const chip = g => h('span', { cls: 'chip', style: 'background:' + (E.cat[g] || E.cat.NOTATION) });
   ui.buildPalette = () => {
     const pal = $('#pal'); pal.innerHTML = '';
-    const q = h('input', { type: 'text', placeholder: 'Filter nodes', value: palQ, spellcheck: false, on: { input: e => { palQ = e.target.value.toLowerCase(); fill(); } } });
+    const q = h('input', { type: 'text', placeholder: 'Filter nodes  ( / )', 'aria-label': 'Filter nodes', value: palQ, spellcheck: false, on: { input: e => { palQ = e.target.value.toLowerCase(); fill(); }, keydown: e => { if (e.key === 'Enter') { const f = body.querySelector('.pi'); if (f) f.click(); } } } });
     pal.append(sideHead('add'), h('label', { cls: 'filt' }, iconEl('search', 12), q));
     const body = h('div'); pal.append(body);
     const fill = () => {
       body.innerHTML = '';
+      const pi = (t, g) => {
+        const it = h('div', { cls: 'pi', title: t.help || '', draggable: true }, h('span', { cls: 'glyph', style: 'color:' + E.cat[g] }, glyph(t.name)), t.label, t.key ? h('span', { cls: 'key' }, t.key.toUpperCase()) : '');
+        it.addEventListener('click', () => { noteRecent(t.name); ui.addAtCenter(t.name); });
+        it.addEventListener('dragstart', e => { noteRecent(t.name); e.dataTransfer.setData('text/eddy-type', t.name); e.dataTransfer.effectAllowed = 'copy'; });
+        return it;
+      };
+      const rec = palQ ? [] : recents.map(n => E.types[n]).filter(t => t && E.shown(t));
+      if (rec.length) { const inner = h('div'); for (const t of rec) inner.append(pi(t, t.group)); body.append(h('div', { cls: 'pg open' }, iconEl('undo', 10), 'RECENT'), h('div', { cls: 'pgl' }, inner)); }
       for (const g of GROUPS) {
         const ts = Object.values(E.types).filter(t => E.shown(t) && t.group === g && (!palQ || (t.label + ' ' + t.name + ' ' + (t.help || '')).toLowerCase().includes(palQ)));
         if (!ts.length) continue;
         const open = palQ || !shut.has(g);
         const head = h('div', { cls: 'pg' + (open ? ' open' : ''), title: E.catNote[g] || '' }), list = h('div', { cls: 'pgl' + (open ? '' : ' shut') }), inner = h('div');
         head.append(iconEl('chevron', 10), chip(g), g, h('span', { cls: 'n' }, String(ts.length))); list.append(inner);
-        head.onclick = () => { shut.has(g) ? shut.delete(g) : shut.add(g); head.classList.toggle('open'); list.classList.toggle('shut'); };
+        head.onclick = () => { shut.has(g) ? shut.delete(g) : shut.add(g); saveShut(); head.classList.toggle('open'); list.classList.toggle('shut'); };
         body.append(head, list);
-        for (const t of ts) {
-          const it = h('div', { cls: 'pi', title: t.help || '', draggable: true }, h('span', { cls: 'glyph', style: 'color:' + E.cat[g] }, glyph(t.name)), t.label, t.key ? h('span', { cls: 'key' }, t.key.toUpperCase()) : '');
-          it.addEventListener('click', () => ui.addAtCenter(t.name));
-          it.addEventListener('dragstart', e => { e.dataTransfer.setData('text/eddy-type', t.name); e.dataTransfer.effectAllowed = 'copy'; });
-          inner.append(it);
-        }
+        for (const t of ts) inner.append(pi(t, g));
       }
     };
     fill();
@@ -68,7 +75,7 @@
       return h('div', { cls: 'fld' }, h('span', {}, lab), th, h('div', { cls: 'vrow', style: 'padding:4px 0 0' },
         h('button', { cls: 'lk', on: { click: () => E.pickImage(n) } }, 'choose…'),
         v ? h('button', { cls: 'lk', on: { click: () => { setProp(n, k, '', def); ui.refresh(); } } }, 'clear') : null,
-        v ? h('span', { cls: 'dim', style: 'margin-left:auto;font-size:9.5px' }, Math.round(v.length * 0.75 / 1024) + ' KB') : null));
+        v ? h('span', { cls: 'dim', style: 'margin-left:auto;font-size: 11px' }, Math.round(v.length * 0.75 / 1024) + ' KB') : null));
     }
     if (def.kind === 'sel') {
       const opts = typeof def.opts === 'function' ? def.opts() : def.opts;
@@ -339,10 +346,22 @@
     ins.append(h('div', { cls: 'ih' }, h('span', { cls: 'ttl' }, 'MODEL'), h('span', { cls: 'id' }, `${d.nodes.length} nodes · ${d.links.length} links`)));
     ins.append(field('title', h('input', { type: 'text', value: d.title, on: { input: e => { d.title = e.target.value; $('#title').value = d.title; commitSoon(); } } })));
     ins.append(h('div', { cls: 'ih sub' }, 'SIMULATION', h('span', { cls: 'id' }, E.anyRunning() ? 'running' : 'paused')));
-    const num = (lab, key, min) => field(lab, h('input', { type: 'number', value: s[key] ?? 0, step: 'any', on: { input: e => { const v = parseFloat(e.target.value); if (Number.isFinite(v) && v >= min) { s[key] = v; commitSoon(); } } } }));
+    const num = (lab, key, min, def = 0) => field(lab, h('input', { type: 'number', value: s[key] ?? def, step: 'any', on: { input: e => { const v = parseFloat(e.target.value); if (Number.isFinite(v) && v >= min) { s[key] = v; commitSoon(); } } } }));
     const sel = (lab, key, opts, cast) => field(lab, h('select', { on: { change: e => { s[key] = cast(e.target.value); E.commit(); } } }, opts.map(o => h('option', { value: o, selected: String(o) === String(s[key]) }, String(o)))));
     ins.append(h('div', { cls: 'two' }, num('step dt', 'dt', 1e-6), sel('method', 'method', ['euler', 'rk4'], String)));
     ins.append(h('div', { cls: 'two' }, sel('speed', 'speed', [0.25, 0.5, 1, 2, 4, 8], Number), num('stop at t (0 = never)', 'T', 0)));
+    ins.append(h('div', { cls: 'two' }, num('random seed', 'seed', -1e9, 1), field('accuracy', btn('CHECK dt', () => {
+      const r = E.sd.dtCheck(); if (!r) return ui.toast('no stocks to check');
+      ui.toast(r.ok ? `dt = ${r.h} looks fine: halving it changes ${r.nm} by ${(r.rel * 100).toFixed(2)}% over t = ${r.T}`
+        : `dt = ${r.h} is too large: halving it changes ${r.nm} by ${Number.isFinite(r.rel) ? (r.rel * 100).toFixed(1) + '%' : 'everything (it blows up)'}. Try dt = ${+(r.h / 2).toPrecision(2)}${s.method !== 'rk4' ? ' or RK4' : ''}.`);
+    }, '', 'check'))));
+    ins.append(h('div', { cls: 'two' }, field('time unit', h('input', { type: 'text', value: s.timeUnit || '', placeholder: 'e.g. year', spellcheck: false, on: { change: e => { s.timeUnit = e.target.value.trim(); if (!s.timeUnit) delete s.timeUnit; E.commit(); } } })),
+      field('units', btn('CHECK units', () => {
+        const r = E.units.check();
+        if (!E.doc.nodes.some(n => n.props && n.props.unit)) return ui.toast('no units set: give stocks, flows and parameters a unit to check them');
+        if (!r.length) return ui.toast('units are consistent');
+        E.sel.clear(); E.sel.add(r[0].id); ui.refresh(); ui.toast(r[0].msg + (r.length > 1 ? ` (and ${r.length - 1} more)` : ''));
+      }, '', 'check'))));
     ins.append(h('div', { cls: 'btns' }, btn(E.anyRunning() ? 'PAUSE ALL' : 'RUN ALL', () => { E.setAllRunning(!E.anyRunning()); ui.refresh(); }, 'pri', E.anyRunning() ? 'pause' : 'play'), btn('RESTART', () => E.view.resetAll(), '', 'reset'), btn('CLEAR', () => { io.load({ nodes: [], links: [], title: 'untitled' }); ui.toast('cleared · ⌘Z to undo'); }, 'warn', 'trash')));
     ins.append(h('div', { cls: 'ih sub' }, 'DISPLAY'));
     ins.append(h('label', { cls: 'fld chk' }, h('input', { type: 'checkbox', checked: s.implicit !== false, on: { change: e => { s.implicit = e.target.checked; E.commit(); } } }), h('span', {}, 'equation links')));
@@ -418,7 +437,8 @@
       const rel = TH.concepts.filter(c => c.nodes.includes(n.type));
       if (rel.length) box.append(h('h4', {}, 'SHOWS'), h('div', { cls: 'conn', style: 'margin:0' }, rel.map(c => h('span', { cls: 'pill', on: { click: () => { E.sel.clear(); ui.refresh(); } } }, h('span', { cls: 'chip', style: 'background:' + E.cat[c.col] }), c.name))));
       if (x.ref) box.append(h('h4', {}, 'READ'), h('p', { cls: 'ref' }, x.ref));
-      if (x.math && E.tex) { const m = h('div', { cls: 'tex' }); m.innerHTML = E.tex(x.math); box.append(h('h4', {}, 'MATH FORMULATION'), m); }
+      if (x.math && E.tex) { const m = h('div', { cls: 'tex' }); m.innerHTML = E.tex(x.math); box.append(h('h4', {}, 'MATH FORMULATION'), m);
+        if (['stock', 'flow', 'var', 'delay', 'ode'].includes(n.type)) { const sm = E.doc.sim, h0 = n.type === 'ode' ? +n.props.dt || 0.01 : +sm.dt || 0.05; box.append(h('p', { cls: 'cap' }, `In this model: Δt = ${h0}, ${n.type === 'ode' ? 'RK4' : (sm.method || 'euler').toUpperCase()}.` + (n.type === 'stock' ? ' A non-negative stock never goes below 0: when its outflows would empty it within a step, they are scaled down together, and the receiving stocks get only what actually left.' : ''))); } }
       ins.append(box);
       return;
     }
@@ -495,6 +515,17 @@
     m.append(close, list); close.focus();
   };
 
+  // ---------- overflow menu: header actions hidden at narrow widths ----------
+  ui.moreMenu = btnEl => {
+    const m = $('#menu'); m.innerHTML = ''; const r = btnEl.getBoundingClientRect();
+    m.style.left = Math.max(8, Math.min(r.right - 220, innerWidth - 228)) + 'px'; m.style.top = r.bottom + 4 + 'px'; m.style.bottom = 'auto'; m.style.maxHeight = ''; m.style.width = '220px'; m.classList.add('on');
+    const list = h('div', { cls: 'ml', role: 'menu' });
+    for (const [id, lab, k] of [['undo', 'Undo', '⌘Z'], ['redo', 'Redo', '⌘⇧Z'], ['imp', 'Import JSON', '⌘O'], ['exp', 'Export JSON', '⌘S'], ['pngv', 'PNG of the view', '⌘E']])
+      list.append(h('div', { cls: 'mi', role: 'menuitem', on: { mousedown: e => { e.preventDefault(); ui.closeMenu(); m.style.width = ''; $('#' + id).click(); } } }, lab, h('span', { cls: 'mg' }, k)));
+    const close = h('input', { type: 'text', cls: 'ghost', 'aria-label': 'close menu', on: { blur: () => setTimeout(() => { ui.closeMenu(); m.style.width = ''; }, 120), keydown: e => { if (e.key === 'Escape') ui.closeMenu(); } } });
+    m.append(close, list); close.focus();
+  };
+
   // ---------- help ----------
   ui.toggleHelp = on => { const el = $('#help'); el.classList.toggle('on', on ?? !el.classList.contains('on')); $('#hlp')?.classList.toggle('on', el.classList.contains('on')); };
 
@@ -507,9 +538,10 @@
     if (!a.href.startsWith('data:')) setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };
   const slug = s => String(s || 'eddy').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'eddy';
-  io.exportJSON = () => { io.download(slug(E.doc.title) + '.eddy.json', JSON.stringify(Object.assign({ eddy: 1 }, E.doc), null, 1), 'application/json'); ui.toast('exported JSON'); };
+  io.exportJSON = () => { io.download(slug(E.doc.title) + '.eddy.json', JSON.stringify(Object.assign({ eddy: 1 }, E.doc, { v: E.FORMAT }), null, 1), 'application/json'); ui.toast('exported JSON'); };
   io.validate = d => {
     if (!d || !Array.isArray(d.nodes)) throw new Error('not an EDDY file (no nodes)');
+    d = E.migrate(d); if (d.newer) setTimeout(() => ui.toast('this file was made by a newer EDDY: some parts may not load'), 1200);
     const nodes = d.nodes.filter(n => n && E.types[n.type] && n.id), skipped = d.nodes.length - nodes.length;
     for (const n of nodes) { const t = E.types[n.type]; n.props = Object.assign(E.defaults(n.type), n.props || {}); n.w = +n.w || t.w; n.h = +n.h || t.h; n.x = +n.x || 0; n.y = +n.y || 0; }
     const ids = new Set(nodes.map(n => n.id));
@@ -519,7 +551,7 @@
   io.load = (d, name) => {
     const v = io.validate(d);
     E.commit();
-    E.doc = { v: 1, title: v.title || name || 'imported', nodes: v.nodes, links: v.links, sim: Object.assign({ dt: 0.05, method: 'rk4', speed: 1 }, v.sim || {}) };
+    E.doc = { v: E.FORMAT, title: v.title || name || 'imported', nodes: v.nodes, links: v.links, sim: Object.assign({ dt: 0.05, method: 'rk4', speed: 1 }, v.sim || {}) };
     E.rt.clear(); E.sel.clear(); E.selLink = null; E.sd.reset(); E.signals.list = []; E.loops.sel = -1; E.touch(); E.commit();
     $('#title').value = E.doc.title; ui.syncHeader(); ui.refresh(); E.view.fit();
     ui.toast(`loaded ${v.nodes.length} nodes` + (v.skipped ? ` (${v.skipped} unknown skipped)` : ''));
@@ -536,7 +568,7 @@
   };
   io.selJSON = () => {
     const ids = new Set(E.sel); for (const id of [...ids]) { const n = E.byId(id); if (n && n.type === 'frame') E.view.inFrame(n).forEach(x => ids.add(x)); }
-    return { eddy: 1, nodes: E.doc.nodes.filter(n => ids.has(n.id)), links: E.doc.links.filter(l => ids.has(l.from) && ids.has(l.to)) };
+    return { eddy: 1, v: E.FORMAT, nodes: E.doc.nodes.filter(n => ids.has(n.id)), links: E.doc.links.filter(l => ids.has(l.from) && ids.has(l.to)) };
   };
   io.copySel = () => { if (!E.sel.size) return; const s = JSON.stringify(io.selJSON()); navigator.clipboard?.writeText(s).then(() => ui.toast('copied ' + E.sel.size + ' nodes as JSON'), () => ui.toast('clipboard blocked')); };
   io.readFile = file => {
@@ -618,6 +650,8 @@
     $('#title').oninput = e => { E.doc.title = e.target.value; commitSoon(); };
     $('#tpl').onclick = () => { E.gallery.open = null; ui.setView('templates'); };
     $('#imp').onclick = () => $('#file').click();
+    $('#more').onclick = e => ui.moreMenu(e.currentTarget);
+    $('#learn').onclick = () => { ui.toggleHelp(false); E.guide.start(); };
     $('#file').onchange = e => { const f = e.target.files[0]; if (f) io.readFile(f); e.target.value = ''; };
     $('#exp').onclick = io.exportJSON;
     $('#pngv').onclick = io.pngAuto;

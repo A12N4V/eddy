@@ -60,7 +60,14 @@
     'Polarisation: bounded confidence': ['Agents average opinions only with those already close to them (Deffuant–Weisbuch). A wide confidence bound gives consensus, a narrow one splits society into camps.', 'The opinion histogram splitting into peaks.'],
     'Daisyworld': ['Lovelock and Watson’s Daisyworld: black and white daisies change the planet’s albedo, and together hold the temperature near their optimum while the sun brightens.', 'The temperature plateau while daisies live.'],
     'Ice–albedo tipping point': ['An energy-balance climate with ice that reflects sunlight. Two stable climates coexist, and the switch between them shows hysteresis.', 'Sweep the forcing up and back down: the jumps happen at different places.'],
+    'Bubble sort': [null, 'Watch the token circle the inner loop: each pass carries the largest remaining value to the end, so the passes get shorter. The comparison count grows as n².'],
+    'Binary search': [null, 'Each probe halves the interval. Count the probes: never more than ⌈log₂ n⌉, however large the array.'],
+    'Euclid’s algorithm': [null, 'The pair shrinks fast: two steps at least halve the larger number. Try consecutive Fibonacci numbers for the slowest case.'],
+    'Newton’s method for √S': [null, 'On the log plot the error falls in ever steeper steps: correct digits roughly double each iteration once x is close.'],
+    'TCP congestion control (AIMD)': [null, 'The window climbs linearly and halves on each loss: a sawtooth. Two flows sharing a link drift toward an equal share.'],
+    'Transformer (GPT-2 small)': [null, 'Run it: the counter adds the parameters block by block. Most sit in the MLPs and the embedding, not in attention.'],
+    'Convolutional net (LeNet-5)': [null, 'Follow the shapes: each conv and pool trades spatial size for channels. The fully connected layers hold most of the parameters.'],
     'Blank canvas': ['An empty canvas to build your own model.', 'Press A or the + button to add nodes.'],
   };
-  for (const t of E.templates) { const d = D[t.name]; if (d) { if (!t.desc) t.desc = d[0]; if (!t.look) t.look = d[1]; } }
+  for (const t of E.templates) { const d = D[t.name]; if (d) { if (!t.desc && d[0]) t.desc = d[0]; if (!t.look) t.look = d[1]; } }
 })();

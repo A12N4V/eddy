@@ -32,7 +32,7 @@
     help: 'Time series of everything linked into it. Each series gets its own dash style (print-safe B&W).',
     accepts: s => !!E.type(s).series,
     title: n => srcTitle('PLOT', n),
-    props: { vars: { def: '', kind: 'text', label: 'only these series (blank = all)' }, window: { def: 0, kind: 'num', label: 'time window (0 = all)' }, logy: { def: false, kind: 'bool', label: 'log y' }, ylim: { def: 'auto', kind: 'text', label: 'y range  (auto or lo, hi)' }, legend: { def: true, kind: 'bool' } },
+    props: { vars: { def: '', kind: 'text', label: 'only these series (blank = all)' }, window: { def: 0, kind: 'num', label: 'time window (0 = all)' }, logy: { def: false, kind: 'bool', label: 'log y' }, ylim: { def: 'auto', kind: 'text', label: 'y range  (auto or lo, hi)' }, legend: { def: true, kind: 'bool' }, obs: { def: '', kind: 'text', label: 'observed data, drawn as dots  (label | t:v, t:v, …)' } },
     data(n) {
       const want = String(n.props.vars || '').split(/[,\s]+/).filter(Boolean);
       let S = allSeries(n).filter(s => !want.length || want.some(w => s.name === w || s.name.endsWith('.' + w)));
@@ -43,14 +43,25 @@
     draw(ctx, n, rt, w, h) {
       const S = E.types.plot.data(n);
       if (!S.length || !S.some(s => s.t.length)) return hint(ctx, w, h, 'link sources here (drag from a ○ handle)');
-      const xr = R.range(S.map(s => s.t), 0), yl = parseRange(n.props.ylim, 2);
-      let yr = yl || R.range(S.map(s => n.props.logy ? s.y.filter(v => v > 0) : s.y));
+      const O = E.types.plot.obs(n), Ot = O ? [O.t] : [], Oy = O ? [n.props.logy ? O.y.filter(v => v > 0) : O.y] : [];
+      const xr = R.range(S.map(s => s.t).concat(Ot), 0), yl = parseRange(n.props.ylim, 2);
+      let yr = yl || R.range(S.map(s => n.props.logy ? s.y.filter(v => v > 0) : s.y).concat(Oy));
       if (n.props.logy && !yl) yr = [Math.max(yr[0], 1e-9), yr[1]];
       const A = R.axes(ctx, w, h, xr, yr, { logy: n.props.logy, xl: 't' });
       ctx.save(); ctx.beginPath(); ctx.rect(A.m.l, A.m.t, A.pw, A.ph); ctx.clip(); ctx.lineWidth = 1.3;
       S.forEach((s, i) => { R.serie(ctx, i); R.poly(ctx, s.t, s.y, A.X, A.Y); });
+      if (O) { ctx.setLineDash([]); ctx.fillStyle = '#c2410c'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; for (let i = 0; i < O.t.length; i++) { ctx.beginPath(); ctx.arc(A.X(O.t[i]), A.Y(O.y[i]), 3.2, 0, 7); ctx.fill(); ctx.stroke(); } }
       ctx.restore();
       if (n.props.legend) R.legend(ctx, S.slice(0, 8), A);
+      if (O) { ctx.fillStyle = '#c2410c'; ctx.beginPath(); ctx.arc(A.m.l + 8, A.m.t + A.ph - 8, 3, 0, 7); ctx.fill(); R.text(ctx, O.label, A.m.l + 15, A.m.t + A.ph - 5, 9, { c: '#c2410c', w: 600 }); }
+    },
+    // observed data: "label | t:v, t:v". Plain points, never simulated, so they show how far the model is from the record
+    obs(n) {
+      const s = String(n.props.obs || '').trim(); if (!s) return null;
+      const [lab, pts] = s.includes('|') ? s.split('|') : ['data', s];
+      const t = [], y = [];
+      for (const p of pts.split(',')) { const m = p.split(':').map(Number); if (m.length === 2 && m.every(Number.isFinite)) { t.push(m[0]); y.push(m[1]); } }
+      return t.length ? { label: lab.trim() || 'data', t, y } : null;
     },
     actions: [{ label: 'CSV', fn: n => {
       const S = E.types.plot.data(n); if (!S.length) return;
@@ -210,8 +221,9 @@
     tick(n, rt) {
       const S = firstSys(n); if (!S) return; const c = E.types.bifur.setup(n, rt, S); if (!c) return;
       if (c.key !== rt.key) { Object.assign(rt, { cols: [], lyap: [], i: 0, key: c.key, x: S.rt.x0.slice(), ylo: Infinity, yhi: -Infinity }); }
-      rt.c = c; const N = Math.max(10, Math.min(1200, n.props.cols | 0)), t0 = performance.now();
-      while (rt.i < N && performance.now() - t0 < 8) {
+      // 8 ms of columns a frame in the app; a fixed 6 a frame headless (E.fixedBudget), so two runs give the same picture
+      rt.c = c; const N = Math.max(10, Math.min(1200, n.props.cols | 0)), t0 = performance.now(), i0 = rt.i;
+      while (rt.i < N && (E.fixedBudget ? rt.i - i0 < 6 : performance.now() - t0 < 8)) {
         const r = c.lo + (c.hi - c.lo) * rt.i / (N - 1), P = S.P.slice(); P[c.pi] = r;
         let x = rt.x.slice(), pts = [], ly = 0, bad = false;
         if (S.discrete) {
@@ -474,7 +486,7 @@
         const over = S.pn ? { [S.pn._nm]: x } : null, seed = S.ens || n.props.seeds === 'vary' ? i + 1 : 0;
         const r = E.sd.run(over, S.T, [S.out], seed)[S.out];
         R2.xs.push(x); R2.runs.push(r);
-        if (performance.now() - t0 > 900) break; // keep the UI responsive
+        if (!E.fixedBudget && performance.now() - t0 > 900) break; // keep the UI responsive
       }
       return R2;
     },

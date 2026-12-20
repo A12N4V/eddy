@@ -241,6 +241,20 @@
     }
     return res;
   };
+  // accuracy check: rerun from t = 0 with dt and dt/2 and compare every stock. A big gap means dt is too large.
+  sd.dtCheck = (T) => {
+    sd.compile(); const stocks = sd.nodes.filter(n => n.type === 'stock' && n._nm).map(n => n._nm); if (!stocks.length) return null;
+    const s = E.doc.sim, h0 = +s.dt > 0 ? +s.dt : 0.05; T = T || Math.max(10, Math.min(200, sd.t || 20));
+    const run = h => { s.dt = h; try { return sd.run(null, T, stocks, 0, 200000); } finally { s.dt = h0; } };
+    const a = run(h0), b = run(h0 / 2); let worst = { nm: null, rel: 0 };
+    for (const nm of stocks) {
+      const ya = a[nm].y, yb = b[nm].y, va = ya[ya.length - 1], vb = yb[yb.length - 1];
+      let sc = 0; for (const v of yb) if (Number.isFinite(v)) sc = Math.max(sc, Math.abs(v)); sc = sc || 1;
+      const rel = Number.isFinite(va) && Number.isFinite(vb) ? Math.abs(va - vb) / sc : Infinity;
+      if (rel > worst.rel || worst.nm === null) worst = { nm, rel };
+    }
+    return { T, h: h0, ...worst, ok: worst.rel < 0.01 };
+  };
   sd.series = n => { const h = sd.hist[n._nm]; return h ? [{ name: n._nm, t: h.t, y: h.y }] : []; };
 
   // ---------- loops ----------
@@ -359,6 +373,33 @@
       ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, 7); ctx.fill(); ctx.stroke();
       E.R.text(ctx, g.s > 0 ? '+' : '−', p[0], p[1] + 0.5, 9, { w: 700, a: 'center', b: 'middle', c: g.s > 0 ? '#fff' : '#000' });
       ctx.restore();
+    }
+  };
+
+  // ---------- one step of wall time dt for the whole document ----------
+  // Shared by the app's frame loop, the gallery thumbnails and the MCP server, so all three run the same engine.
+  // SD integrates with fixed h from an accumulator; every other node gets dt (already scaled by speed) in its tick.
+  let sdAcc = 0;
+  E.simReset = () => { sdAcc = 0; };
+  E.simStep = dt => {
+    const sim = E.doc.sim, speed = +sim.speed || 1;
+    if (!sim.sdPaused && (!E.solo || E.solo.sd)) {
+      if (sim.T > 0 && E.sd.t >= sim.T) { sim.sdPaused = true; E.ui && E.ui.refresh && E.ui.refresh(); }
+      else {
+        try {
+          E.sd.compile(); const h = +sim.dt > 0 ? +sim.dt : 0.05; sdAcc += dt * speed; let k = 0;
+          while (sdAcc >= h && k++ < 400 && !sim.sdPaused) { E.sd.step(h); sdAcc -= h; } if (k >= 400) sdAcc = 0;
+          if (E.sd.blowup && !E.sd.blowup.told) { E.sd.blowup.told = true; sdAcc = 0; if (E.onBlowup) E.onBlowup(E.sd.blowup); }
+        } catch (er) { console.warn(er); }
+      }
+    }
+    try { E.loops.update(); } catch (er) { /* loop finder is cosmetic */ }
+    E.signals.tick(dt * speed);
+    for (const n of E.doc.nodes) {
+      const t = E.type(n); if (!t || !t.tick) continue;
+      if (n.paused && !t.sink) continue;
+      if (E.solo && !E.solo.keep.has(n.id)) continue;
+      try { const rt = E.getRt(n); if (!rt.err || n.type === 'ode' || n.type === 'map') t.tick(n, rt, dt * speed); } catch (er) { E.getRt(n).err = String(er.message || er).slice(0, 120); }
     }
   };
 })();

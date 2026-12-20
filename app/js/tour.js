@@ -54,15 +54,14 @@
     ['Thermostat: relay vs PID', 'Bang-bang control chatters; PID settles.'],
     ['Bubble sort', 'Flowcharts run: a token walks the chart and the array sorts.'],
     ['Transformer (GPT-2 small)', 'Architectures as flowcharts: attention, MLP and residual adds.'],
-    ['Reservoir computer forecasts Lorenz', 'A random recurrent network learns to forecast chaos.'],
-  ].filter(([n]) => E.templates.some(t => t.name === n));
+  ].filter(([n]) => E.templates.some(t => t.name === n && E.shownTpl(t))); // never route the tour to a hidden template
 
   // ---------- overlay ----------
   const build = () => {
     ov = document.createElement('div'); ov.id = 'tour';
-    ov.innerHTML = `<div class="hole"></div><div class="tcard"><div class="tk"></div><div class="tt"></div><div class="td"></div><div class="tbar"><i></i></div><div class="tb2"><button data-a="prev">←</button><button data-a="pause">pause</button><button data-a="next">next →</button><span></span><button data-a="restore" class="rs">back to my model</button><button data-a="stop">end tour</button></div></div>`;
+    ov.innerHTML = `<div class="hole"></div><div class="tcard"><div class="tk"></div><div class="tt"></div><div class="td"></div><div class="tbar"><i></i></div><div class="tb2"><button data-a="prev">←</button><button data-a="pause">pause</button><button data-a="next">next →</button><span></span><button data-a="learn" class="rs">build one yourself</button><button data-a="restore" class="rs">back to my model</button><button data-a="stop">end tour</button></div></div>`;
     document.body.append(ov); hole = ov.querySelector('.hole'); card = ov.querySelector('.tcard');
-    ov.querySelector('.tb2').onclick = e => { const a = e.target.dataset.a; if (a === 'stop') T.stop(); if (a === 'restore') T.stop(false, true); if (a === 'next') go(step + 1); if (a === 'prev') go(step - 1); if (a === 'pause') togglePause(); };
+    ov.querySelector('.tb2').onclick = e => { const a = e.target.dataset.a; if (a === 'stop') T.stop(); if (a === 'learn') { T.stop(true); E.guide.start(); } if (a === 'restore') T.stop(false, true); if (a === 'next') go(step + 1); if (a === 'prev') go(step - 1); if (a === 'pause') togglePause(); };
   };
   const place = (r, pad = [6, 6, 6, 6]) => {
     if (!r) { hole.style.cssText = 'left:50%;top:50%;width:0;height:0'; card.style.left = (innerWidth / 2 - 170) + 'px'; card.style.top = (innerHeight / 2 - 80) + 'px'; return; }
@@ -79,20 +78,33 @@
     card.querySelector('.tb2 span').textContent = `${Math.min(step + 1, steps.length)} / ${steps.length}`;
   };
 
+  // ---------- readiness: wait until an element's box stops moving (side bar transitions, fit, layout) ----------
+  const settle = (getEl, max = 900) => new Promise(res => {
+    let last = null, same = 0, done = false; const t0 = performance.now();
+    const end = () => { if (!done) { done = true; res(); } }; setTimeout(end, max + 50); // rAF can stall in a hidden tab
+    const f = () => {
+      if (done) return; const el = getEl(), r = el && el.getBoundingClientRect();
+      const k = r ? [r.left, r.top, r.width, r.height].map(Math.round).join() : null;
+      same = k && k === last ? same + 1 : 0; last = k;
+      if (same >= 3 || performance.now() - t0 > max) end(); else requestAnimationFrame(f);
+    };
+    requestAnimationFrame(f);
+  });
+
   // ---------- steps ----------
   let tok = 0;
   const run = async s => {
     const my = ++tok; const live = () => T.on && my === tok;
     clearTimeout(timer); cancelAnimationFrame(raf); ov.classList.remove('final', 'dim0');
     if (s.kind === 'ui') {
-      s.pre?.(); await new Promise(r => setTimeout(r, s.pre ? 260 : 30)); if (!live()) return;
+      s.pre?.(); await settle(() => s.node ? $('#wrap') : $(s.at)); await settle(() => $('#wrap')); if (!live()) return;
       let r = null;
       if (s.node) { const n = firstNode(s.node); if (n) { r = nodeRect(n); } }
       else { const el = $(s.at); if (el) { if (s.scroll) el.querySelector(s.scroll)?.scrollIntoView({ block: 'center' }); r = el.getBoundingClientRect(); } }
       ov.classList.toggle('dim0', false);
       text('THE INTERFACE', s.t, s.d, s.dur); place(r, s.pad);
     } else if (s.kind === 'model') {
-      view('templates'); E.gallery.open = null; load(s.name); ui.showSide(false); await new Promise(r => setTimeout(r, 80)); if (!live()) return; E.view.fit?.();
+      view('templates'); E.gallery.open = null; load(s.name); ui.showSide(false); await settle(() => $('#wrap')); if (!live()) return; E.view.fit?.();
       text('MODELS · ' + (E.templates.find(t => t.name === s.name)?.group || ''), s.name, s.d, s.dur);
       ov.classList.add('dim0'); place(null); card.style.left = '24px'; card.style.top = (innerHeight - card.offsetHeight - 24) + 'px';
     } else if (s.kind === 'final') { return finale(); }
@@ -115,7 +127,7 @@
     ov.classList.add('final'); place(null);
     text('YOUR TURN', 'A blank canvas', 'Every model in the tour started here. Add a node, link two, press play.', 7200);
     card.querySelector('.tb2').classList.add('end');
-    await new Promise(r => setTimeout(r, 420)); if (!T.on || my0 !== tok) return; // let the side bar finish closing
+    await settle(() => $('#wrap'), 1200); if (!T.on || my0 !== tok) return; // let the side bar finish closing
     const host = $('#wrap'); let cvs = host.querySelector('canvas.gol'); if (!cvs) { cvs = document.createElement('canvas'); cvs.className = 'gol'; host.append(cvs); }
     const wrap = { width: host.clientWidth, height: host.clientHeight };
     const dpr = Math.min(2, devicePixelRatio || 1); cvs.width = wrap.width * dpr; cvs.height = wrap.height * dpr;
