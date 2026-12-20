@@ -147,7 +147,22 @@
       v !== 'add' ? ib('plus', 'Add nodes', () => ui.setView('add')) : null, ib('panelL', 'Hide side bar  ⌘B', () => ui.showSide(false)));
   };
   let selKey = '';
+  // screen-reader mirror of the canvas: every node, its kind, and which are selected
+  const a11y = () => {
+    const box = document.getElementById('a11y'); if (!box) return;
+    const name = n => { const t = E.types[n.type] || {}; return n.label || (t.title ? t.title(n) : (t.label || n.type) + (n.props.name ? ' ' + n.props.name : '')); };
+    const sel = [...E.sel].map(E.byId).filter(Boolean);
+    const sig = E.doc.nodes.length + '|' + E.doc.links.length + '|' + sel.map(n => n.id).join();
+    if (box.dataset.sig === sig) return; box.dataset.sig = sig;
+    const live = document.getElementById('a11ysel'); if (live) live.textContent = sel.length ? 'Selected ' + sel.map(name).join(', ') : '';
+    box.textContent = '';
+    const head = document.createElement('p'); head.textContent = `${E.doc.title || 'untitled'}: ${E.doc.nodes.length} nodes, ${E.doc.links.length} links. ` + (sel.length ? 'Selected: ' + sel.map(name).join(', ') + '.' : 'Nothing selected.'); box.append(head);
+    const ul = document.createElement('ul');
+    for (const n of E.doc.nodes) { const li = document.createElement('li'); const tp = E.types[n.type]; li.textContent = name(n) + (tp && tp.label && !n.label ? '' : ' (' + ((tp && tp.label) || n.type) + ')') + (E.sel.has(n.id) ? ', selected' : ''); ul.append(li); }
+    box.append(ul);
+  };
   ui.refresh = () => {
+    try { a11y(); } catch (e) { }
     const sel = [...E.sel].map(E.byId).filter(Boolean), key = [...E.sel].join() + '|' + (E.selLink || '');
     if (key !== selKey) { selKey = key; if (ui.view === 'add' && (sel.length || E.selLink) && !ui.keepView) { ui.view = 'inspect'; $('#side').dataset.view = 'inspect'; ui.syncHeader(); } }
     ui.keepView = false;

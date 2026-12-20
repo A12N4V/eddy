@@ -24,7 +24,10 @@
   const zoomAt = view.zoomAt = (sx, sy, f) => { const [wx, wy] = toWorld(sx, sy); E.cam.z = Math.max(0.15, Math.min(4, E.cam.z * f)); E.cam.x = wx - sx / E.cam.z; E.cam.y = wy - sy / E.cam.z; };
   view.fit = (nodes) => {
     nodes = nodes || E.doc.nodes; if (!nodes.length) { E.cam = { x: -view.W / 2, y: -view.H / 2, z: 1 }; return; }
-    const b = R.bounds(nodes), pad = 50, z = Math.max(0.2, Math.min(1.5, Math.min(view.W / (b.w + pad * 2), view.H / (b.h + pad * 2))));
+    const b = R.bounds(nodes), pad = Math.max(40, Math.min(90, Math.min(view.W, view.H) * 0.07));
+    let z = Math.max(0.2, Math.min(1.5, Math.min(view.W / (b.w + pad * 2), view.H / (b.h + pad * 2))));
+    // a small model should be readable: never shrink a few nodes below 100% if they fit at 100% with a thin margin
+    if (nodes.length <= 8 && z < 1 && b.w + 24 <= view.W && b.h + 24 <= view.H) z = 1;
     E.cam = { z, x: b.x + b.w / 2 - view.W / 2 / z, y: b.y + b.h / 2 - view.H / 2 / z };
   };
   view.inFrame = f => E.doc.nodes.filter(n => n !== f && n.type !== 'frame' && n.x >= f.x && n.y >= f.y && n.x + n.w <= f.x + f.w && n.y + n.h <= f.y + f.h).map(n => n.id);
@@ -217,6 +220,15 @@
       }
     }
     if (k === '?') return E.ui.toggleHelp();
+    if ((k === ']' || k === '[') && E.doc.nodes.length) { // keyboard walk through nodes, in reading order
+      const L = [...E.doc.nodes].sort((a, b) => (a.y - b.y) || (a.x - b.x)), cur = L.findIndex(n => E.sel.has(n.id));
+      const n = L[(cur < 0 ? (k === ']' ? 0 : L.length - 1) : cur + (k === ']' ? 1 : -1) + L.length) % L.length];
+      E.sel.clear(); E.sel.add(n.id); E.selLink = null;
+      const z = E.cam.z, r = { x: E.cam.x, y: E.cam.y, w: view.W / z, h: view.H / z };
+      if (n.x < r.x || n.y < r.y || n.x + n.w > r.x + r.w || n.y + n.h > r.y + r.h) E.cam = { z, x: n.x + n.w / 2 - r.w / 2, y: n.y + n.h / 2 - r.h / 2 };
+      e.preventDefault(); E.ui.refresh(); return;
+    }
+    if (k === 'Enter' && E.sel.size && document.activeElement === cv) { E.ui.showSide(true); const f = document.querySelector('#insp input, #insp select, #insp button'); if (f) f.focus(); e.preventDefault(); return; }
     if (k === 'f' || k === 'F') return view.fit(E.sel.size ? [...E.sel].map(E.byId) : null);
     if (k === 'G' || (k === 'g' && E.sel.size)) return view.frameSel();
     if (k === 'R' && e.shiftKey) return view.resetAll();
@@ -371,7 +383,11 @@
   if (E.headless) { view.fit(); E.commit(); }
   else if (fromHash()) { /* opened from a link */ }
   else if (restoreSaved()) { /* last session */ }
-  else if (start) { E.io.loadTemplate(start); E.setAllRunning(true); } else { view.fit(); E.commit(); }
+  else if (start) {
+    // warm up past the transient before the first paint, so the opening screen shows the attractor
+    E.io.loadTemplate(start); E.setAllRunning(true);
+    const t0 = performance.now(); for (let i = 0; i < 600 && performance.now() - t0 < 250; i++) E.simStep(1 / 60);
+  } else { view.fit(); E.commit(); }
   new ResizeObserver(() => { resize(); if (performance.now() < 4000) view.fit(); }).observe(document.getElementById('wrap'));
   if (!E.headless) autosaveOn();
   E.ui.refresh(); view.ready = true;

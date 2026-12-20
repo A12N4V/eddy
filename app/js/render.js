@@ -33,10 +33,10 @@
     }
     g.putImageData(im, 0, 0); return c;
   };
-  R.grayImage = (vals, W, H, c) => {
+  R.grayImage = (vals, W, H, c, clear) => { // clear: ink on transparent, so it sits on the node in either theme
     c = c || document.createElement('canvas'); if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
     const g = c.getContext('2d'), im = g.createImageData(W, H);
-    for (let i = 0; i < W * H; i++) { const v = 255 - Math.max(0, Math.min(255, vals[i] * 255)) | 0, k = i * 4; im.data[k] = im.data[k + 1] = im.data[k + 2] = v; im.data[k + 3] = 255; }
+    for (let i = 0; i < W * H; i++) { const v = 255 - Math.max(0, Math.min(255, vals[i] * 255)) | 0, k = i * 4; if (clear) { im.data[k] = im.data[k + 1] = im.data[k + 2] = 17; im.data[k + 3] = 255 - v; } else { im.data[k] = im.data[k + 1] = im.data[k + 2] = v; im.data[k + 3] = 255; } }
     g.putImageData(im, 0, 0); return c;
   };
 
@@ -115,7 +115,7 @@
     ctx.stroke(); ctx.setLineDash([]);
     // flowing particles while the source runs
     if (!st.implicit && !st.export && R.now && R.flowing(a)) {
-      path(); ctx.strokeStyle = col; ctx.lineWidth = g.port ? 3.2 : 2.6; ctx.setLineDash([0.1, 13]); ctx.lineDashOffset = -R.now / (data ? 40 : 28); ctx.stroke(); ctx.setLineDash([]);
+      path(); ctx.strokeStyle = col; ctx.lineWidth = g.port ? 3.2 : 2.6; ctx.setLineDash([0.1, 13]); ctx.lineDashOffset = E.reduced ? 0 : -R.now / (data ? 40 : 28); ctx.stroke(); ctx.setLineDash([]);
     }
     ctx.strokeStyle = col;
     if (!g.port) {

@@ -34,6 +34,9 @@ E.togglePause = n => { if (n.type === 'stock') E.doc.sim.sdPaused = !E.doc.sim.s
 E.anyRunning = () => E.doc.nodes.some(n => E.animated(n) && E.isRunning(n));
 E.setAllRunning = on => { for (const n of E.doc.nodes) if (E.animated(n) && n.type !== 'stock') n.paused = !on; E.doc.sim.sdPaused = !on; E.touch(); };
 
+// prefers-reduced-motion: tours, previews and link dashes hold still
+E.reduced = false;
+try { const mq = matchMedia('(prefers-reduced-motion: reduce)'); E.reduced = mq.matches; mq.addEventListener('change', () => { E.reduced = mq.matches; }); } catch (e) { }
 // ---------- undo (in memory only) ----------
 E.undoStack = []; E.redoStack = [];
 E.commit = () => {

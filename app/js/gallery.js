@@ -38,8 +38,20 @@
   const hash = s => { let x = 5381; for (let i = 0; i < s.length; i++) x = (x * 33 + s.charCodeAt(i)) | 0; return (x >>> 0).toString(36); };
   const key = t => 'eddy.thumb.' + THUMB_V + '.' + hash(t.name + t.build.toString());
   const mem = new Map();
-  const cached = t => { const k = key(t); if (mem.has(k)) return mem.get(k); let v = null; try { v = localStorage.getItem(k); } catch (e) { } if (v) mem.set(k, v); return v; };
-  const store = (t, url) => { const k = key(t); mem.set(k, url); try { localStorage.setItem(k, url); } catch (e) { /* full: keep in memory only */ } };
+  // thumbnails live in IndexedDB (not localStorage, which they used to fill): loaded once into memory,
+  // and entries for templates or versions that no longer exist are deleted on boot
+  const cached = t => mem.get(key(t)) || null;
+  let db = null;
+  const idb = () => new Promise(res => { try { const r = indexedDB.open('eddy', 1); r.onupgradeneeded = () => r.result.createObjectStore('thumbs'); r.onsuccess = () => res(r.result); r.onerror = () => res(null); } catch (e) { res(null); } });
+  const tx = (mode, f) => { if (!db) return; try { f(db.transaction('thumbs', mode).objectStore('thumbs')); } catch (e) { } };
+  const store = (t, url) => { const k = key(t); mem.set(k, url); if (url) tx('readwrite', o => o.put(url, k)); };
+  const loaded = (async () => {
+    const live = new Set((E.templates || []).map(key));
+    try { for (const k of Object.keys(localStorage)) if (k.startsWith('eddy.thumb.')) { const v = localStorage.getItem(k); if (live.has(k) && v) mem.set(k, v); localStorage.removeItem(k); } } catch (e) { }
+    db = await idb(); if (!db) return;
+    await new Promise(res => tx('readonly', o => { const r = o.openCursor(); r.onsuccess = () => { const c = r.result; if (!c) return res(); if (live.has(c.key)) { if (!mem.has(c.key)) mem.set(c.key, c.value); } else c.delete && tx('readwrite', w => w.delete(c.key)); c.continue(); }; r.onerror = () => res(); }));
+    for (const [k, v] of mem) if (v) tx('readwrite', o => o.put(v, k));
+  })();
 
   let frame = null, ready = null;
   const engine = () => ready || (ready = new Promise((res, rej) => {
@@ -56,9 +68,10 @@
   const pump = async () => {
     if (busy || !queue.length) return; busy = true;
     try {
+      await loaded;
       const W = await engine();
       while (queue.length) {
-        const t = queue.shift(); if (cached(t)) continue;
+        const t = queue.shift(); if (cached(t)) { for (const im of document.querySelectorAll('img[data-tpl]')) if (im.dataset.tpl === t.name) { im.src = cached(t); im.parentNode.classList.remove('wait'); } continue; }
         try {
           W.E.tplPrep(t.name); W.E.tplAdvance(t.group === 'ALGORITHMS' || t.group === 'ARCHITECTURES' ? 900 : 480, 380);
           const c = W.E.tplShot(TW, TH, true), o = document.createElement('canvas'); o.width = TW; o.height = TH;
@@ -118,7 +131,7 @@
   };
   const live = async (t, cv) => {
     let W; try { W = await engine(); } catch (e) { return; }
-    liveName = t.name; let last = 0, frames = 0;
+    liveName = t.name; let last = 0, frames = 0; if (E.reduced && G.paused === undefined) G.paused = true;
     const loop = now => {
       if (!cv.isConnected || G.open !== t) { if (liveName === t.name) liveName = null; return; }
       if (now - last > 50 && !busy) {

@@ -3,7 +3,7 @@
 (() => {
   const R = E.R, TAU = Math.PI * 2;
   const hint = (ctx, w, h, s) => { R.text(ctx, s, w / 2, h / 2, 9, { a: 'center', b: 'middle', c: '#888' }); };
-  const steps = (n, rt, dt, cap = 60) => { rt.acc = (rt.acc || 0) + dt * (+n.props.rate || 10) * E.doc.sim.speed; let k = 0; while (rt.acc >= 1 && k < cap) { rt.acc -= 1; k++; } if (k >= cap) rt.acc = 0; return k; };
+  const steps = (n, rt, dt, cap = 60) => { rt.acc = (rt.acc || 0) + dt * (+n.props.rate || 10); let k = 0; while (rt.acc >= 1 && k < cap) { rt.acc -= 1; k++; } if (k >= cap) rt.acc = 0; return k; };
   const fitImg = (ctx, cv, W, H, w, h) => { ctx.imageSmoothingEnabled = false; const s = Math.min(w / W, h / H), dw = W * s, dh = H * s; ctx.drawImage(cv, (w - dw) / 2, (h - dh) / 2, dw, dh); ctx.imageSmoothingEnabled = true; return { s, ox: (w - dw) / 2, oy: (h - dh) / 2 }; };
   const cellAt = (n, rt, x, y) => { const w = n.w, h = n.h - R.TB, s = Math.min(w / rt.W, h / rt.H), ox = (w - rt.W * s) / 2, oy = (h - rt.H * s) / 2; const cx = (x - ox) / s | 0, cy = (y - R.TB - oy) / s | 0; return cx >= 0 && cy >= 0 && cx < rt.W && cy < rt.H ? [cx, cy] : null; };
 
@@ -85,7 +85,7 @@
     series: n => { const rt = E.getRt(n); return [{ name: 'polarisation φ', t: rt.phi.t, y: rt.phi.y }]; },
     tick(n, rt, dt) {
       if (n.paused) return;
-      const p = n.props, W = rt.W = n.w, H = rt.H = n.h - R.TB, B = rt.b, rad = +p.radius, r2 = rad * rad, sp = 60, h = Math.min(0.05, dt) * E.doc.sim.speed;
+      const p = n.props, W = rt.W = n.w, H = rt.H = n.h - R.TB, B = rt.b, rad = +p.radius, r2 = rad * rad, sp = 60, h = Math.min(0.05 * E.doc.sim.speed, dt);
       for (const a of B) {
         let ax = 0, ay = 0, cx = 0, cy = 0, sx = 0, sy = 0, c = 0;
         for (const o of B) { if (o === a) continue; let dx = o.x - a.x, dy = o.y - a.y; if (dx > W / 2) dx -= W; else if (dx < -W / 2) dx += W; if (dy > H / 2) dy -= H; else if (dy < -H / 2) dy += H; const d2 = dx * dx + dy * dy; if (d2 > r2) continue; c++; ax += o.vx; ay += o.vy; cx += dx; cy += dy; if (d2 < r2 * 0.25) { sx -= dx / (d2 + 1); sy -= dy / (d2 + 1); } }
@@ -125,7 +125,7 @@
     series(n) { const rt = E.getRt(n); return [{ name: 'S', t: rt.hS.t, y: rt.hS.y }, { name: 'I', t: rt.hI.t, y: rt.hI.y }, { name: 'R', t: rt.hR.t, y: rt.hR.y }]; },
     tick(n, rt, dt) {
       if (n.paused) return;
-      const p = n.props, h = 0.1; rt.acc += dt * (+p.rate || 10) * E.doc.sim.speed; let k = 0;
+      const p = n.props, h = 0.1; rt.acc += dt * (+p.rate || 10); let k = 0;
       const { N, x, y, st, home, r } = rt, rad = Math.max(0.002, +p.radius), G = Math.max(1, Math.min(60, Math.floor(1 / rad))), cell = new Int32Array(N), head = new Int32Array(G * G);
       while (rt.acc >= h && k++ < 40) {
         rt.acc -= h; rt.t += h;
@@ -181,7 +181,7 @@
     series: n => { const rt = E.getRt(n); return [{ name: 'coherence r', t: rt.r.t, y: rt.r.y }]; },
     tick(n, rt, dt) {
       if (n.paused) return;
-      const { th, w0, N } = rt, K = +n.props.K, g = +n.props.spread, h = Math.min(0.05, dt) * E.doc.sim.speed * 2;
+      const { th, w0, N } = rt, K = +n.props.K, g = +n.props.spread, h = Math.min(0.05 * E.doc.sim.speed, dt) * 2;
       let C = 0, S = 0; for (let i = 0; i < N; i++) { C += Math.cos(th[i]); S += Math.sin(th[i]); } C /= N; S /= N;
       const r = Math.hypot(C, S), psi = Math.atan2(S, C);
       for (let i = 0; i < N; i++) th[i] = (th[i] + (Math.max(-20, Math.min(20, w0[i] * g)) + K * r * Math.sin(psi - th[i])) * h) % TAU;
@@ -213,7 +213,7 @@
     series: n => { const rt = E.getRt(n); return rt.h.map((q, i) => ({ name: 'x' + (i + 1), t: q.t, y: q.y })); },
     tick(n, rt, dt) {
       if (n.paused) return;
-      const { A, k, x } = rt, h = Math.min(0.05, dt) * E.doc.sim.speed, e = n.props.game === 'rock-paper-scissors' ? +n.props.eps : 0;
+      const { A, k, x } = rt, h = Math.min(0.05 * E.doc.sim.speed, dt), e = n.props.game === 'rock-paper-scissors' ? +n.props.eps : 0;
       for (let s = 0; s < 4; s++) {
         const f = A.map((r, i) => r.reduce((a, v, j) => a + (v + (i === j ? e : 0)) * x[j], 0)), fb = f.reduce((a, v, i) => a + v * x[i], 0);
         let sum = 0; for (let i = 0; i < k; i++) { x[i] = Math.max(1e-9, x[i] + h / 4 * x[i] * (f[i] - fb)); sum += x[i]; } for (let i = 0; i < k; i++) x[i] /= sum;

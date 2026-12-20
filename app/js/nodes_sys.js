@@ -66,7 +66,7 @@
         rt.heat *= 0.995;
       }
       if (n.paused) return;
-      const p = n.props, h = Math.min(0.1, dt) * E.doc.sim.speed, s = rt.s, r = rt.r;
+      const p = n.props, h = Math.min(0.1 * E.doc.sim.speed, dt), s = rt.s, r = rt.r;
       if (p.dyn === 'sis') {
         const nx = new Float64Array(N);
         for (let i = 0; i < N; i++) {
@@ -132,7 +132,7 @@
     series(n) { const rt = E.getRt(n); return [{ name: n.props.mode === 'sandpile' ? 'avalanche s' : 'density', t: rt.hist.t, y: rt.hist.y }]; },
     tick(n, rt, dt) {
       if (n.paused) return;
-      rt.acc += dt * (+n.props.rate || 10) * E.doc.sim.speed; let k = 0;
+      rt.acc += dt * (+n.props.rate || 10); let k = 0;
       const { W, H, g } = rt, mode = n.props.mode;
       while (rt.acc >= 1 && k++ < 200) {
         rt.acc -= 1; rt.t++;
@@ -191,7 +191,7 @@
     series(n) { const rt = E.getRt(n); return [{ name: 'λ (Lyapunov)', t: rt.hl.t, y: rt.hl.y }, { name: 'mean |h|', t: rt.hm.t, y: rt.hm.y }, ...rt.hn.map((q, i) => ({ name: 'h' + (i + 1), t: q.t, y: q.y }))]; },
     tick(n, rt, dt) {
       if (n.paused) return;
-      rt.acc += dt * (+n.props.rate || 10) * E.doc.sim.speed; let k = 0;
+      rt.acc += dt * (+n.props.rate || 10); let k = 0;
       const { N, W } = rt, g = +n.props.g;
       const step = h => { const o = new Float64Array(N); for (let i = 0; i < N; i++) { let s = 0; const r = i * N; for (let j = 0; j < N; j++) s += W[r + j] * h[j]; o[i] = Math.tanh(g * s); } return o; };
       while (rt.acc >= 1 && k++ < 50) {
@@ -310,7 +310,7 @@
     },
     tick(n, rt, dt) {
       if (n.paused || !rt.f || rt.dead) return;
-      rt.acc += dt * (+n.props.rate || 10) * E.doc.sim.speed; let k = 0; const T = E.types.landscape, p = n.props, lr = +p.lr, b = +p.beta;
+      rt.acc += dt * (+n.props.rate || 10); let k = 0; const T = E.types.landscape, p = n.props, lr = +p.lr, b = +p.beta;
       while (rt.acc >= 1 && k++ < 200) {
         rt.acc -= 1; rt.t++;
         const g = T.grad(rt.f, rt.p[0], rt.p[1]);

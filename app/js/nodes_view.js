@@ -69,9 +69,10 @@
     title: n => srcTitle('PHASE', n),
     props: { xv: { def: '', kind: 'text', label: 'x variable' }, yv: { def: '', kind: 'text', label: 'y variable' }, range: { def: 'auto', kind: 'text', label: 'range  (auto or x0, x1, y0, y1)' }, field: { def: true, kind: 'bool', label: 'vector field' }, nullclines: { def: true, kind: 'bool' }, fixed: { def: true, kind: 'bool', label: 'fixed points' }, trail: { def: 3000, kind: 'num', label: 'trail length' } },
     init: () => ({ seeds: [], key: '', rng: null, fp: [] }),
-    tick(n, rt) {
+    tick(n, rt, dt) {
       const S = firstSys(n); if (!S || !rt.seeds.length) return;
-      const h = +S.n.props.dt || 0.01, k = S.discrete ? 1 : Math.max(1, 6 * E.doc.sim.speed | 0);
+      rt.acc = Math.min(400, (rt.acc || 0) + (dt || 1 / 60) * 60 * (S.discrete ? 1 : 6));
+      const h = +S.n.props.dt || 0.01, k = Math.floor(rt.acc); rt.acc -= k; if (!k) return;
       for (const sd of rt.seeds) {
         if (sd.pts.length > 2500) continue;
         for (let i = 0; i < k; i++) {
@@ -434,7 +435,7 @@
         const pts = S.map((s, si) => { const y = s.y.slice(-N * ev).filter((_, i) => i % ev === 0), r = R.settle(rt, 'r' + si, R.range([y], 0)); return y.map(v => (v - r[0]) / ((r[1] - r[0]) || 1)); });
         const M = Math.min(...pts.map(p => p.length)), e2 = (+n.props.eps) ** 2 * S.length, vals = new Float32Array(M * M); let rr = 0;
         for (let i = 0; i < M; i++) for (let j = 0; j < M; j++) { let d = 0; for (const p of pts) d += (p[i] - p[j]) ** 2; const on = d < e2 ? 1 : 0; vals[(M - 1 - j) * M + i] = on; rr += on; }
-        rt.img = R.grayImage(vals, M, M, rt.cv); rt.M = M; rt.vals = vals; rt.rr = rr / (M * M);
+        rt.img = R.grayImage(vals, M, M, rt.cv, true); rt.M = M; rt.vals = vals; rt.rr = rr / (M * M);
       }
       const s = Math.min(w - 12, h - 24), ox = (w - s) / 2;
       ctx.imageSmoothingEnabled = false; ctx.drawImage(rt.img, ox, 4, s, s); ctx.imageSmoothingEnabled = true; ctx.lineWidth = 1; ctx.strokeRect(ox, 4, s, s);

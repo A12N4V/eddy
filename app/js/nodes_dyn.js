@@ -59,13 +59,15 @@
     help: 'Continuous system ẋ = f(x; θ), RK4. Wire it to PHASE, PLOT, POTENTIAL or BIFURCATION.',
     props: Object.assign({ model: { def: 'custom', kind: 'sel', opts: () => ['custom', ...Object.keys(E.ODE_LIB)], label: 'model library', apply: (n, v) => { const m = E.ODE_LIB[v]; if (!m) return; Object.assign(n.props, { eqs: m.eqs, params: m.params, init: m.init, dt: m.dt || n.props.dt }); } } },
       sysProps('dx/dt = s*(y - x)\ndy/dt = x*(r - z) - y\ndz/dt = x*y - b*z', 's = 10 [0, 20]\nr = 28 [0, 60]\nb = 2.667 [0, 5]', 'x=1, y=1, z=1'), {
-      dt: { def: 0.01, kind: 'num', label: 'dt' }, spf: { def: 4, kind: 'num', label: 'steps per frame', live: true },
+      dt: { def: 0.01, kind: 'num', label: 'dt' }, spf: { def: 4, kind: 'num', label: 'steps per 1/60 s', live: true },
     }),
     init: n => build(n, false),
     series: n => seriesOf(n, E.getRt(n)),
-    tick(n, rt) {
+    tick(n, rt, dt) {
       syncParams(n, rt); if (!rt.f) return;
-      const h = +n.props.dt || 0.01, k = Math.max(1, Math.min(200, (+n.props.spf || 1) * E.doc.sim.speed | 0));
+      // shared clock: spf steps per 1/60 s of (speed-scaled) wall time, so 120 Hz screens and slow speeds behave
+      rt.acc = Math.min(400, (rt.acc || 0) + (dt || 1 / 60) * 60 * Math.max(0.01, +n.props.spf || 1));
+      const h = +n.props.dt || 0.01, k = Math.floor(rt.acc); rt.acc -= k;
       for (let i = 0; i < k; i++) {
         rt.x = E.doc.sim.method === 'euler' ? E.euler(rt.f, rt.x, rt.P, rt.t, h) : E.rk4(rt.f, rt.x, rt.P, rt.t, h); rt.t += h;
         if (rt.x.some(v => !Number.isFinite(v) || Math.abs(v) > 1e12)) { rt.err = 'diverged at t=' + E.fmt(rt.t) + ' (reset ⟲)'; rt.f = null; return; }
@@ -87,7 +89,7 @@
     series: n => seriesOf(n, E.getRt(n)),
     tick(n, rt, dt) {
       syncParams(n, rt); if (!rt.f) return;
-      rt.acc += dt * (+n.props.rate || 10) * E.doc.sim.speed;
+      rt.acc += dt * (+n.props.rate || 10);
       let k = 0;
       while (rt.acc >= 1 && k++ < 500) {
         rt.acc -= 1; rt.x = rt.f(rt.x, rt.P, rt.t); rt.t += 1;
@@ -139,7 +141,7 @@
     tick(n, rt, dt) {
       if (n.paused || !rt.rx) return;
       if (n.props.params !== rt.pkey) { try { const ps = E.parseParams(n.props.params); if (ps.length === rt.P.length) { rt.P = ps; rt.pv = ps.map(p => p.v); } } catch (e) { /* keep last */ } rt.pkey = n.props.params; }
-      const T = rt.t + Math.min(0.1, dt) * (+n.props.rate || 10) * E.doc.sim.speed, M = rt.rx.length, a = new Float64Array(M), pv = rt.pv;
+      const T = rt.t + Math.min(0.1 * E.doc.sim.speed, dt) * (+n.props.rate || 10), M = rt.rx.length, a = new Float64Array(M), pv = rt.pv;
       let budget = 200000;
       rt.runs.forEach((u, k) => {
         while (u.t < T && budget-- > 0) {

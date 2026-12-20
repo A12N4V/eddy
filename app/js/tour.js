@@ -133,6 +133,7 @@
       g.fillStyle = soft; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (tgt[y * W + x] && age > .55) g.fillRect(x * cell + cell / 2 - .6, y * cell + cell / 2 - .6, 1.2, 1.2);
       g.fillStyle = ink; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (s[y * W + x]) g.fillRect(x * cell + .5, y * cell + .5, cell - 1, cell - 1);
     };
+    if (E.reduced) { s.set(tgt); draw(1); ov.classList.add('done'); return; }
     const t0 = performance.now(), D1 = 3200, D2 = 3600; let last = 0, gen = 0;
     const my = tok; const loop = now => {
       if (!T.on || my !== tok) return;

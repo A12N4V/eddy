@@ -262,6 +262,9 @@
   .gin { margin: 0 0 4px !important; flex-wrap: wrap; }
   .guse { display: block; width: 100%; margin-top: 20px; padding: 10px; border-radius: 7px; background: var(--ink); color: var(--bg); font-weight: 700; letter-spacing: .14em; font-size: 11px; transition: transform .12s var(--ease), opacity .12s; }
   .guse:hover { opacity: .88; } .guse:active { transform: scale(.98); }
+  .sr { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  #cv:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; scroll-behavior: auto !important; } }
 </style>
 </head>
 <body>
@@ -299,7 +302,8 @@
   </nav>
   <aside id="side" class="card" data-view="inspect"><nav id="pal"></nav><div id="insp"></div></aside>
   <div id="sgrip" title="drag to resize · double-click to reset"></div>
-  <main id="wrap" class="card"><canvas id="cv"></canvas>
+  <main id="wrap" class="card"><canvas id="cv" tabindex="0" role="application" aria-roledescription="model canvas" aria-label="Model canvas. Press ] and [ to move between nodes, Enter to inspect, F to fit, Space to play or pause." aria-describedby="a11y"></canvas>
+    <div id="a11y" class="sr"></div><p id="a11ysel" class="sr" aria-live="polite"></p>
     <div class="dock"><span class="t" id="tval"></span><button class="tb" id="zout" data-tip="Zoom out" data-k="−" data-i="zoomOut"></button><button class="tb z" id="zval" data-tip="Zoom to 100%" data-k="0">100%</button><button class="tb" id="zin" data-tip="Zoom in" data-k="+" data-i="zoomIn"></button><button class="tb" id="fitb" data-tip="Fit everything" data-k="F" data-i="fit"></button><button class="tb" id="hlp" data-tip="Shortcuts" data-k="?" data-i="help"></button></div></main>
 </div>
 <div id="toast"></div>
@@ -348,29 +352,29 @@
     </div>
   </div>
 </div></div>
-<script src="js/core.js?v=23"></script>
+<script src="js/core.js?v=24"></script>
 <script src="js/icons.js?v=22"></script>
 <script src="js/lib.js?v=22"></script>
-<script src="js/render.js?v=22"></script>
+<script src="js/render.js?v=23"></script>
 <script src="js/sd.js?v=23"></script>
 <script src="js/nodes_model.js?v=22"></script>
-<script src="js/nodes_dyn.js?v=22"></script>
-<script src="js/nodes_sys.js?v=23"></script>
-<script src="js/nodes_view.js?v=22"></script>
-<script src="js/nodes_cx.js?v=23"></script>
+<script src="js/nodes_dyn.js?v=23"></script>
+<script src="js/nodes_sys.js?v=24"></script>
+<script src="js/nodes_view.js?v=23"></script>
+<script src="js/nodes_cx.js?v=24"></script>
 <script src="js/nodes_ops.js?v=22"></script>
 <script src="js/nodes_cyb.js?v=23"></script>
 <script src="js/nodes_fc.js?v=24"></script>
 <script src="js/theory.js?v=24"></script>
 <script src="js/theory_math.js?v=1"></script>
-<script src="js/ui.js?v=23"></script>
+<script src="js/ui.js?v=24"></script>
 <script src="js/templates.js?v=22"></script>
 <script src="js/templates_cyb.js?v=22"></script>
 <script src="js/templates_fc.js?v=23"></script>
 <script src="js/templates_biz.js?v=4"></script>
 <script src="js/tpl_info.js?v=22"></script>
-<script src="js/gallery.js?v=24"></script>
-<script src="js/tour.js?v=3"></script>
-<script src="js/main.js?v=24"></script>
+<script src="js/gallery.js?v=25"></script>
+<script src="js/tour.js?v=4"></script>
+<script src="js/main.js?v=25"></script>
 </body>
 </html>
