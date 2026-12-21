@@ -3,31 +3,113 @@
 // run them headless, save them as .eddy.json and open them in the app.
 // No dependencies: it speaks MCP (JSON-RPC 2.0 over stdio, one message per line) and runs the app's own
 // engine scripts in a Node vm, so what it simulates is exactly what the browser simulates.
-import fs from 'fs'; import vm from 'vm'; import path from 'path'; import os from 'os';
+import fs from 'fs';
+import vm from 'vm';
+import path from 'path';
+import os from 'os';
 
 const HERE = path.dirname(new URL(import.meta.url).pathname);
 const APP = path.resolve(HERE, '../app');
-const ORDER = ['core', 'icons', 'lib', 'render', 'sd', 'nodes_model', 'nodes_dyn', 'nodes_sys', 'nodes_view', 'nodes_cx', 'nodes_ops', 'nodes_cyb', 'nodes_fc', 'theory', 'theory_math', 'units', 'templates', 'templates_cyb', 'templates_fc', 'templates_biz', 'tpl_info'];
+const ORDER = [
+  'core',
+  'icons',
+  'lib',
+  'render',
+  'sd',
+  'nodes_model',
+  'nodes_dyn',
+  'nodes_sys',
+  'nodes_view',
+  'nodes_cx',
+  'nodes_ops',
+  'nodes_cyb',
+  'nodes_fc',
+  'theory',
+  'theory_math',
+  'units',
+  'templates',
+  'templates_cyb',
+  'templates_fc',
+  'templates_biz',
+  'tpl_info'
+];
 const APP_URL = process.env.EDDY_URL || 'http://localhost:8766/';
 
 // ---------- engine: the app's scripts in a sandbox with just enough browser ----------
 const noop = () => {};
-const ctx2d = new Proxy({}, { get: (t, k) => k === 'measureText' ? () => ({ width: 5 }) : k === 'getImageData' || k === 'createImageData' ? () => ({ data: new Uint8ClampedArray(4) }) : (k in t ? t[k] : noop), set: (t, k, v) => (t[k] = v, true) });
-const el = () => ({ getContext: () => ctx2d, style: {}, classList: { add: noop, remove: noop, toggle: noop, contains: () => false }, addEventListener: noop, append: noop, appendChild: noop, setAttribute: noop, querySelector: () => null, querySelectorAll: () => [], dataset: {}, width: 0, height: 0 });
+const ctx2d = new Proxy(
+  {},
+  {
+    get: (t, k) =>
+      k === 'measureText'
+        ? () => ({ width: 5 })
+        : k === 'getImageData' || k === 'createImageData'
+          ? () => ({ data: new Uint8ClampedArray(4) })
+          : k in t
+            ? t[k]
+            : noop,
+    set: (t, k, v) => ((t[k] = v), true)
+  }
+);
+const el = () => ({
+  getContext: () => ctx2d,
+  style: {},
+  classList: { add: noop, remove: noop, toggle: noop, contains: () => false },
+  addEventListener: noop,
+  append: noop,
+  appendChild: noop,
+  setAttribute: noop,
+  querySelector: () => null,
+  querySelectorAll: () => [],
+  dataset: {},
+  width: 0,
+  height: 0
+});
 const box = {
-  console: { log: noop, warn: noop, error: noop, info: noop }, Math, Date, JSON, setTimeout, clearTimeout,
-  performance: { now: () => Number(process.hrtime.bigint() / 1000n) / 1000 }, requestAnimationFrame: noop, devicePixelRatio: 1,
-  innerWidth: 1400, innerHeight: 900, addEventListener: noop, matchMedia: () => ({ matches: false, addEventListener: noop }),
-  localStorage: { getItem: () => null, setItem: noop, removeItem: noop }, location: { hash: '', search: '', href: 'http://localhost/' }, history: { replaceState: noop },
-  document: { createElement: el, getElementById: el, querySelector: () => el(), querySelectorAll: () => [], documentElement: el(), body: el(), addEventListener: noop, fonts: { ready: Promise.resolve() } },
-  navigator: {}, Image: function () {}, Path2D: function () {}, OffscreenCanvas: function () { return el(); }
+  console: { log: noop, warn: noop, error: noop, info: noop },
+  Math,
+  Date,
+  JSON,
+  setTimeout,
+  clearTimeout,
+  performance: { now: () => Number(process.hrtime.bigint() / 1000n) / 1000 },
+  requestAnimationFrame: noop,
+  devicePixelRatio: 1,
+  innerWidth: 1400,
+  innerHeight: 900,
+  addEventListener: noop,
+  matchMedia: () => ({ matches: false, addEventListener: noop }),
+  localStorage: { getItem: () => null, setItem: noop, removeItem: noop },
+  location: { hash: '', search: '', href: 'http://localhost/' },
+  history: { replaceState: noop },
+  document: {
+    createElement: el,
+    getElementById: el,
+    querySelector: () => el(),
+    querySelectorAll: () => [],
+    documentElement: el(),
+    body: el(),
+    addEventListener: noop,
+    fonts: { ready: Promise.resolve() }
+  },
+  navigator: {},
+  Image: function () {},
+  Path2D: function () {},
+  OffscreenCanvas: function () {
+    return el();
+  }
 };
-box.window = box; box.globalThis = box; box.self = box;
+box.window = box;
+box.globalThis = box;
+box.self = box;
 vm.createContext(box);
 const loadErrors = [];
 for (const f of ORDER) {
-  try { vm.runInContext(fs.readFileSync(path.join(APP, 'js', f + '.js'), 'utf8'), box, { filename: f + '.js' }); }
-  catch (e) { loadErrors.push(f + ': ' + e.message); }
+  try {
+    vm.runInContext(fs.readFileSync(path.join(APP, 'js', f + '.js'), 'utf8'), box, { filename: f + '.js' });
+  } catch (e) {
+    loadErrors.push(f + ': ' + e.message);
+  }
 }
 const E = box.E;
 E.fixedBudget = true; // work per frame by count, not by wall clock, so headless runs repeat exactly
@@ -38,85 +120,195 @@ const findTpl = name => {
   const q = String(name || '').toLowerCase();
   return E.templates.find(t => t.name.toLowerCase() === q) || E.templates.find(t => t.name.toLowerCase().includes(q));
 };
-const theoryOf = type => { const x = (E.theory.types || {})[type]; return x ? { idea: x.idea, eq: x.eq, read: x.read, try: x.try, ref: x.ref, math: x.math } : null; };
-const propSpec = type => Object.fromEntries(Object.entries(E.types[type].props || {}).map(([k, p]) => [k, Object.fromEntries(Object.entries(p).filter(([, v]) => typeof v !== 'function'))]));
+const theoryOf = type => {
+  const x = (E.theory.types || {})[type];
+  return x ? { idea: x.idea, eq: x.eq, read: x.read, try: x.try, ref: x.ref, math: x.math } : null;
+};
+const propSpec = type =>
+  Object.fromEntries(
+    Object.entries(E.types[type].props || {}).map(([k, p]) => [
+      k,
+      Object.fromEntries(Object.entries(p).filter(([, v]) => typeof v !== 'function'))
+    ])
+  );
 
 // same rules as the app's importer (ui.js io.validate) plus the link rules and an engine dry run
 const normalise = d => {
   if (!d || !Array.isArray(d.nodes)) throw new Error('not an EDDY document: it needs a nodes array');
   if (d.nodes.length > 2000) throw new Error(`too many nodes (${d.nodes.length}): the limit is 2000`);
-  if (Array.isArray(d.links) && d.links.length > 8000) throw new Error(`too many links (${d.links.length}): the limit is 8000`);
+  if (Array.isArray(d.links) && d.links.length > 8000)
+    throw new Error(`too many links (${d.links.length}): the limit is 8000`);
   d = E.migrate(Object.assign({}, d));
   const problems = [];
   const nodes = [];
   for (const n of d.nodes) {
-    if (!n || !n.id) { problems.push('a node has no id'); continue; }
-    if (!E.types[n.type]) { problems.push(`node ${n.id}: unknown type "${n.type}" (see eddy_list_types)`); continue; }
-    const t = E.types[n.type], props = Object.assign(E.defaults(n.type), n.props || {});
-    for (const k of Object.keys(n.props || {})) if (!(k in (t.props || {})) && !['name', 'text'].includes(k)) problems.push(`node ${n.id} (${n.type}): prop "${k}" is not one of ${Object.keys(t.props || {}).join(', ') || 'none'}`);
+    if (!n || !n.id) {
+      problems.push('a node has no id');
+      continue;
+    }
+    if (!E.types[n.type]) {
+      problems.push(`node ${n.id}: unknown type "${n.type}" (see eddy_list_types)`);
+      continue;
+    }
+    const t = E.types[n.type],
+      props = Object.assign(E.defaults(n.type), n.props || {});
+    for (const k of Object.keys(n.props || {}))
+      if (!(k in (t.props || {})) && !['name', 'text'].includes(k))
+        problems.push(
+          `node ${n.id} (${n.type}): prop "${k}" is not one of ${Object.keys(t.props || {}).join(', ') || 'none'}`
+        );
     nodes.push({ id: String(n.id), type: n.type, x: +n.x || 0, y: +n.y || 0, w: +n.w || t.w, h: +n.h || t.h, props });
   }
   const ids = new Map(nodes.map(n => [n.id, n]));
   const links = [];
   for (const l of d.links || []) {
-    const a = ids.get(l && l.from), b = ids.get(l && l.to);
-    if (!a || !b) { problems.push(`link ${l && l.from} → ${l && l.to}: missing endpoint`); continue; }
-    if (!E.canLink(a, b)) problems.push(`link ${a.id} (${a.type}) → ${b.id} (${b.type}) is not allowed by EDDY's link rules`);
+    const a = ids.get(l && l.from),
+      b = ids.get(l && l.to);
+    if (!a || !b) {
+      problems.push(`link ${l && l.from} → ${l && l.to}: missing endpoint`);
+      continue;
+    }
+    if (!E.canLink(a, b))
+      problems.push(`link ${a.id} (${a.type}) → ${b.id} (${b.type}) is not allowed by EDDY's link rules`);
     links.push(Object.assign({ id: l.id || 'l' + links.length, sign: '+', bend: 0.12, delay: false }, l));
   }
-  for (const n of nodes) if (n.type === 'flow') for (const k of ['from', 'to']) if (n.props[k] && !ids.has(n.props[k])) problems.push(`flow ${n.id}: props.${k} = "${n.props[k]}" is not a node id`);
-  const doc = { v: E.FORMAT, title: d.title || 'untitled', nodes, links, sim: Object.assign({ dt: 0.05, method: 'rk4', speed: 1 }, d.sim || {}) };
+  for (const n of nodes)
+    if (n.type === 'flow')
+      for (const k of ['from', 'to'])
+        if (n.props[k] && !ids.has(n.props[k]))
+          problems.push(`flow ${n.id}: props.${k} = "${n.props[k]}" is not a node id`);
+  const doc = {
+    v: E.FORMAT,
+    title: d.title || 'untitled',
+    nodes,
+    links,
+    sim: Object.assign({ dt: 0.05, method: 'rk4', speed: 1 }, d.sim || {})
+  };
   return { doc, problems };
 };
 
 // the app's own frame step (sd.js E.simStep), not a copy
 const step = dt => E.simStep(dt);
 const install = doc => {
-  E.doc = doc; E.rt.clear(); E.sel.clear(); E.selLink = null; E.sd.reset(); E.signals.list = []; E.loops.sel = -1; E.simReset();
-  E.setAllRunning(true); E.touch();
+  E.doc = doc;
+  E.rt.clear();
+  E.sel.clear();
+  E.selLink = null;
+  E.sd.reset();
+  E.signals.list = [];
+  E.loops.sel = -1;
+  E.simReset();
+  E.setAllRunning(true);
+  E.touch();
 };
-const thin = (t, y, k) => { const n = Math.min(t.length, y.length); if (n <= k) return { t: Array.from(t).slice(0, n), y: Array.from(y).slice(0, n) }; const o = { t: [], y: [] }; for (let i = 0; i < k; i++) { const j = Math.round(i * (n - 1) / (k - 1)); o.t.push(t[j]); o.y.push(y[j]); } return o; };
+const thin = (t, y, k) => {
+  const n = Math.min(t.length, y.length);
+  if (n <= k) return { t: Array.from(t).slice(0, n), y: Array.from(y).slice(0, n) };
+  const o = { t: [], y: [] };
+  for (let i = 0; i < k; i++) {
+    const j = Math.round((i * (n - 1)) / (k - 1));
+    o.t.push(t[j]);
+    o.y.push(y[j]);
+  }
+  return o;
+};
 // summary of a series so an agent need not read arrays: settled (the last 20% moves < 1% of the full range),
 // trend (slope over the last 30%, per unit of t) and period (mean spacing of upward mean crossings in the second half)
 const summary = (t, y) => {
-  const n = Math.min(t.length, y.length); if (n < 10) return {};
-  const fin = y.filter(Number.isFinite); if (fin.length < n) return { settled: false };
-  const lo = Math.min(...fin), hi = Math.max(...fin), R = hi - lo || Math.abs(hi) || 1;
-  const tail = y.slice(Math.floor(n * 0.8)), settled = (Math.max(...tail) - Math.min(...tail)) < 0.01 * R;
-  const a = Math.floor(n * 0.7), m = n - a; let st = 0, sy = 0, stt = 0, sty = 0;
-  for (let i = a; i < n; i++) { st += t[i]; sy += y[i]; stt += t[i] * t[i]; sty += t[i] * y[i]; }
-  const den = m * stt - st * st, trend = den ? (m * sty - st * sy) / den : 0;
-  const h = Math.floor(n / 2), mean = y.slice(h).reduce((s, v) => s + v, 0) / (n - h), up = [];
+  const n = Math.min(t.length, y.length);
+  if (n < 10) return {};
+  const fin = y.filter(Number.isFinite);
+  if (fin.length < n) return { settled: false };
+  const lo = Math.min(...fin),
+    hi = Math.max(...fin),
+    R = hi - lo || Math.abs(hi) || 1;
+  const tail = y.slice(Math.floor(n * 0.8)),
+    settled = Math.max(...tail) - Math.min(...tail) < 0.01 * R;
+  const a = Math.floor(n * 0.7),
+    m = n - a;
+  let st = 0,
+    sy = 0,
+    stt = 0,
+    sty = 0;
+  for (let i = a; i < n; i++) {
+    st += t[i];
+    sy += y[i];
+    stt += t[i] * t[i];
+    sty += t[i] * y[i];
+  }
+  const den = m * stt - st * st,
+    trend = den ? (m * sty - st * sy) / den : 0;
+  const h = Math.floor(n / 2),
+    mean = y.slice(h).reduce((s, v) => s + v, 0) / (n - h),
+    up = [];
   for (let i = h + 1; i < n; i++) if (y[i - 1] < mean && y[i] >= mean) up.push(t[i]);
   const period = !settled && up.length >= 3 ? (up[up.length - 1] - up[0]) / (up.length - 1) : null;
   return { settled, trend: r4(trend), period: period === null ? null : r4(period) };
 };
-const r4 = v => typeof v === 'number' && isFinite(v) ? +v.toPrecision(5) : v;
+const r4 = v => (typeof v === 'number' && isFinite(v) ? +v.toPrecision(5) : v);
 const run = (doc, seconds, points, only) => {
   install(doc);
-  const frames = Math.max(1, Math.round(seconds * 60)), t0 = Date.now();
-  let ran = 0; for (; ran < frames && Date.now() - t0 < 20000; ran++) { try { step(1 / 60); } catch (e) { return { error: 'engine: ' + e.message, ran }; } }
+  const frames = Math.max(1, Math.round(seconds * 60)),
+    t0 = Date.now();
+  let ran = 0;
+  for (; ran < frames && Date.now() - t0 < 20000; ran++) {
+    try {
+      step(1 / 60);
+    } catch (e) {
+      return { error: 'engine: ' + e.message, ran };
+    }
+  }
   const out = { wallSeconds: ran / 60, sdTime: r4(E.sd.t), errors: [], nodes: [] };
   if (E.sd.err) out.errors.push('stock & flow: ' + E.sd.err);
-  try { const u = E.units.check(); if (u.length) out.unitWarnings = u.map(x => x.msg); } catch (e) { /* units are optional */ }
+  try {
+    const u = E.units.check();
+    if (u.length) out.unitWarnings = u.map(x => x.msg);
+  } catch (e) {
+    /* units are optional */
+  }
   if (E.sd.blowup) out.errors.push('paused, unstable: ' + E.sd.blowup.msg);
   if (ran < frames) out.errors.push(`stopped after ${ran} of ${frames} frames (20 s compute budget)`);
   const want = only && only.length ? new Set(only.map(String)) : null;
   for (const n of E.doc.nodes) {
-    const t = E.type(n), rt = E.getRt(n), name = n.props.name || '';
+    const t = E.type(n),
+      rt = E.getRt(n),
+      name = n.props.name || '';
     if (rt.err) out.errors.push(`${n.id} (${n.type}${name ? ' ' + name : ''}): ${rt.err}`);
     if (!t.series) continue;
-    let ser; try { ser = t.series(n) || []; } catch (e) { continue; }
+    let ser;
+    try {
+      ser = t.series(n) || [];
+    } catch (e) {
+      continue;
+    }
     if (!ser.length) continue;
     const rec = { id: n.id, type: n.type, name, badge: '' };
-    try { rec.badge = t.badge ? t.badge(n, rt) || '' : ''; } catch (e) { /* ignore */ }
-    rec.series = ser.filter(s => !want || want.has(s.name) || want.has(name) || want.has(n.id)).map(s => {
-      const y = Array.from(s.y || []), last = y[y.length - 1];
-      const fin = y.filter(Number.isFinite), o = { name: s.name, last: r4(last), min: r4(fin.length ? Math.min(...fin) : NaN), max: r4(fin.length ? Math.max(...fin) : NaN), n: y.length };
-      Object.assign(o, summary(Array.from(s.t || y.map((_, i) => i)), y));
-      if (points > 0) { const th = thin(s.t || y.map((_, i) => i), y, points); o.t = th.t.map(r4); o.y = th.y.map(r4); }
-      return o;
-    });
+    try {
+      rec.badge = t.badge ? t.badge(n, rt) || '' : '';
+    } catch (e) {
+      /* ignore */
+    }
+    rec.series = ser
+      .filter(s => !want || want.has(s.name) || want.has(name) || want.has(n.id))
+      .map(s => {
+        const y = Array.from(s.y || []),
+          last = y[y.length - 1];
+        const fin = y.filter(Number.isFinite),
+          o = {
+            name: s.name,
+            last: r4(last),
+            min: r4(fin.length ? Math.min(...fin) : NaN),
+            max: r4(fin.length ? Math.max(...fin) : NaN),
+            n: y.length
+          };
+        Object.assign(o, summary(Array.from(s.t || y.map((_, i) => i)), y));
+        if (points > 0) {
+          const th = thin(s.t || y.map((_, i) => i), y, points);
+          o.t = th.t.map(r4);
+          o.y = th.y.map(r4);
+        }
+        return o;
+      });
     if (rec.series.length) out.nodes.push(rec);
   }
   return out;
@@ -124,72 +316,310 @@ const run = (doc, seconds, points, only) => {
 
 // compact builder: nodes by key, links by key, automatic grid layout for nodes without x/y
 const build = spec => {
-  const nodes = [], keyToId = {}, problems = [];
-  let col = 0, row = 0;
+  const nodes = [],
+    keyToId = {},
+    problems = [];
+  let col = 0,
+    row = 0;
   for (const [i, s] of (spec.nodes || []).entries()) {
     const key = s.key || s.id || s.props?.name || 'n' + i;
-    if (!E.types[s.type]) { problems.push(`node ${key}: unknown type "${s.type}"`); continue; }
-    const t = E.types[s.type], id = 'n' + (i + 1).toString(36) + '_' + String(key).replace(/[^\w]/g, '').slice(0, 12);
+    if (!E.types[s.type]) {
+      problems.push(`node ${key}: unknown type "${s.type}"`);
+      continue;
+    }
+    const t = E.types[s.type],
+      id = 'n' + (i + 1).toString(36) + '_' + String(key).replace(/[^\w]/g, '').slice(0, 12);
     keyToId[key] = id;
-    let x = s.x, y = s.y;
-    if (x == null || y == null) { x = 40 + col * 300; y = 40 + row * 240; if (++col >= 4) { col = 0; row++; } }
+    let x = s.x,
+      y = s.y;
+    if (x == null || y == null) {
+      x = 40 + col * 300;
+      y = 40 + row * 240;
+      if (++col >= 4) {
+        col = 0;
+        row++;
+      }
+    }
     nodes.push({ id, type: s.type, x, y, w: s.w || t.w, h: s.h || t.h, props: Object.assign({}, s.props || {}) });
   }
   const ref = k => keyToId[k] || k;
-  for (const n of nodes) if (n.type === 'flow') for (const k of ['from', 'to']) if (n.props[k]) n.props[k] = ref(n.props[k]);
-  const links = (spec.links || []).map((l, i) => Object.assign({}, l, { id: 'l' + i, from: ref(l.from), to: ref(l.to) }));
+  for (const n of nodes)
+    if (n.type === 'flow') for (const k of ['from', 'to']) if (n.props[k]) n.props[k] = ref(n.props[k]);
+  const links = (spec.links || []).map((l, i) =>
+    Object.assign({}, l, { id: 'l' + i, from: ref(l.from), to: ref(l.to) })
+  );
   const v = normalise({ title: spec.title, sim: spec.sim, nodes, links });
-  v.problems.unshift(...problems); v.ids = keyToId;
+  v.problems.unshift(...problems);
+  v.ids = keyToId;
   return v;
 };
 
 const docFrom = a => {
-  if (a.template) { const t = findTpl(a.template); if (!t) throw new Error(`no template matching "${a.template}" (see eddy_list_templates)`); const d = t.build(); d.title = d.title || t.name; return normalise(plain(d)); }
+  if (a.template) {
+    const t = findTpl(a.template);
+    if (!t) throw new Error(`no template matching "${a.template}" (see eddy_list_templates)`);
+    const d = t.build();
+    d.title = d.title || t.name;
+    return normalise(plain(d));
+  }
   if (a.spec) return build(a.spec);
   if (a.doc) return normalise(typeof a.doc === 'string' ? JSON.parse(a.doc) : plain(a.doc));
   if (a.path) return normalise(JSON.parse(fs.readFileSync(path.resolve(a.path.replace(/^~/, os.homedir())), 'utf8')));
   throw new Error('give one of: template, spec, doc, path');
 };
-const b64url = s => Buffer.from(s, 'utf8').toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const b64url = s =>
+  Buffer.from(s, 'utf8').toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
 // ---------- tools ----------
-const SRC = { template: { type: 'string', description: 'template name (exact or substring)' }, spec: { type: 'object', description: 'compact spec, as eddy_build takes' }, doc: { type: ['object', 'string'], description: 'a full EDDY document {title, nodes, links, sim}' }, path: { type: 'string', description: 'path to a .eddy.json file' } };
+const SRC = {
+  template: { type: 'string', description: 'template name (exact or substring)' },
+  spec: { type: 'object', description: 'compact spec, as eddy_build takes' },
+  doc: { type: ['object', 'string'], description: 'a full EDDY document {title, nodes, links, sim}' },
+  path: { type: 'string', description: 'path to a .eddy.json file' }
+};
 const TOOLS = [
-  { name: 'eddy_list_types', description: 'List EDDY node types (the blocks you can put on the canvas), grouped by category, with a one-line help each. Start here.', inputSchema: { type: 'object', properties: { group: { type: 'string', description: 'only this category, e.g. MODEL, DYNAMICS, SYSTEMS, AI / NN, VIEWS, OPERATORS, NOTATION, FLOWCHART' } } },
-    run: a => { const out = {}; for (const [k, t] of Object.entries(E.types)) { if (!E.shown(t) || (a.group && t.group !== a.group)) continue; (out[t.group] ||= []).push(`${k}: ${(t.help || t.label || '').split('. ')[0]}`); } return { groups: E.cat, types: out }; } },
-  { name: 'eddy_describe_type', description: 'Everything about one node type: props with defaults, ranges and choices, what it takes in and sends out, size, and the theory notes (idea, equation, math formulation).', inputSchema: { type: 'object', properties: { type: { type: 'string' } }, required: ['type'] },
-    run: a => { const t = E.types[a.type]; if (!t) throw new Error(`unknown type "${a.type}"`); return { type: a.type, label: t.label, group: t.group, help: t.help, size: [t.w, t.h], sink: !!t.sink, flowchart: !!t.fc, inputs: t.inDesc || '', outputs: t.outDesc || (t.series ? 'series' : ''), props: propSpec(a.type), theory: theoryOf(a.type) }; } },
-  { name: 'eddy_list_templates', description: 'List the worked models that ship with EDDY (stock & flow, dynamics, complexity, cybernetics, biology, business case studies, flowcharts, algorithms, neural architectures).', inputSchema: { type: 'object', properties: { group: { type: 'string' }, query: { type: 'string', description: 'filter by words in name or note' } } },
-    run: a => E.templates.filter(t => (!a.group || t.group === a.group) && (!a.query || (t.name + ' ' + (t.note || '') + ' ' + (t.desc || '')).toLowerCase().includes(a.query.toLowerCase()))).map(t => ({ group: t.group, name: t.name, note: t.note || '' })) },
-  { name: 'eddy_get_template', description: 'One template as a full EDDY document plus its description. Use it as a worked example of how a model is wired before building your own.', inputSchema: { type: 'object', properties: { name: { type: 'string' }, withDoc: { type: 'boolean', description: 'include the document (default true)' } }, required: ['name'] },
-    run: a => { const t = findTpl(a.name); if (!t) throw new Error(`no template matching "${a.name}"`); const o = { group: t.group, name: t.name, note: t.note, desc: t.desc || '', look: t.look || '', facts: t.facts || null, source: t.source || '' }; if (a.withDoc !== false) o.doc = normalise(plain(t.build())).doc; return o; } },
-  { name: 'eddy_build', description: 'Build an EDDY document from a compact spec. Nodes: [{key, type, props, x?, y?, w?, h?}] (no x/y = automatic grid). Links: [{from: key, to: key, sign?: "+"|"-", delay?: bool}]. Flow props from/to may name stock keys. Returns the document and any problems (unknown types or props, links EDDY would refuse).', inputSchema: { type: 'object', properties: { title: { type: 'string' }, nodes: { type: 'array', items: { type: 'object' } }, links: { type: 'array', items: { type: 'object' } }, sim: { type: 'object', description: '{dt, method: rk4|euler, speed, T}' } }, required: ['nodes'] },
-    run: a => { const v = build(a); return { ok: !v.problems.length, problems: v.problems, ids: v.ids, doc: v.doc }; } },
-  { name: 'eddy_validate', description: 'Check a document: schema, unknown types and props, link rules, then a short headless run that reports equation and runtime errors per node.', inputSchema: { type: 'object', properties: SRC },
-    run: a => { const v = docFrom(a); const r = run(v.doc, 1, 0); const errs = v.problems.concat(r.error ? [r.error] : r.errors); return { ok: !errs.length, nodes: v.doc.nodes.length, links: v.doc.links.length, problems: errs }; } },
-  { name: 'eddy_simulate', description: 'Run a document headless for some seconds of app time (60 frames a second, same engine as the browser) and return every series-producing node with last/min/max, settled (stopped changing), trend (slope near the end) and period (null if not oscillating), and optionally sampled points. Use it to check that a model behaves before showing it.', inputSchema: { type: 'object', properties: Object.assign({ seconds: { type: 'number', description: 'app seconds to run (default 10, max 120)' }, points: { type: 'number', description: 'samples per series to return (default 0 = summary only, max 200)' }, only: { type: 'array', items: { type: 'string' }, description: 'series names, node names or ids to keep' } }, SRC) },
-    run: a => { const v = docFrom(a); const r = run(v.doc, Math.min(120, Math.max(0.1, +a.seconds || 10)), Math.min(200, Math.max(0, +a.points || 0)), a.only); if (v.problems.length) r.problems = v.problems; return r; } },
-  { name: 'eddy_save', description: 'Write a document to a .eddy.json file that EDDY imports (header Import button or drag and drop).', inputSchema: { type: 'object', properties: Object.assign({ out: { type: 'string', description: 'output path; .eddy.json is added if missing' } }, SRC), required: ['out'] },
-    run: a => { const v = docFrom(a); let p = path.resolve(a.out.replace(/^~/, os.homedir())); if (!/\.json$/.test(p)) p += '.eddy.json'; fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, JSON.stringify(Object.assign({ eddy: 1 }, v.doc, { v: E.FORMAT }), null, 1)); return { path: p, nodes: v.doc.nodes.length, links: v.doc.links.length, problems: v.problems }; } },
-  { name: 'eddy_open_url', description: 'A link that opens the document (or a template) in the EDDY app. The document travels in the URL hash, so nothing is uploaded. Set EDDY_URL if the app is not at http://localhost:8766/.', inputSchema: { type: 'object', properties: Object.assign({ run: { type: 'boolean', description: 'start running on open (default true)' } }, SRC) },
-    run: a => { const go = a.run === false ? '' : '&run=1'; if (a.template && !a.spec && !a.doc && !a.path) { const t = findTpl(a.template); if (!t) throw new Error(`no template matching "${a.template}"`); return { url: APP_URL + '#tpl=' + encodeURIComponent(t.name) + go }; } const v = docFrom(a); const url = APP_URL + '#load=' + b64url(JSON.stringify(v.doc)) + go; return { url, chars: url.length, problems: v.problems, note: url.length > 60000 ? 'long URL: prefer eddy_save and import the file' : undefined }; } },
-  { name: 'eddy_theory', description: 'Theory notes for one type, or the whole complexity map (which types sit in which theory area).', inputSchema: { type: 'object', properties: { type: { type: 'string' } } },
-    run: a => a.type ? theoryOf(a.type) || { none: true } : Object.fromEntries(Object.keys(E.theory.types).map(k => [k, E.theory.types[k].idea])) }
+  {
+    name: 'eddy_list_types',
+    description:
+      'List EDDY node types (the blocks you can put on the canvas), grouped by category, with a one-line help each. Start here.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        group: {
+          type: 'string',
+          description:
+            'only this category, e.g. MODEL, DYNAMICS, SYSTEMS, AI / NN, VIEWS, OPERATORS, NOTATION, FLOWCHART'
+        }
+      }
+    },
+    run: a => {
+      const out = {};
+      for (const [k, t] of Object.entries(E.types)) {
+        if (!E.shown(t) || (a.group && t.group !== a.group)) continue;
+        (out[t.group] ||= []).push(`${k}: ${(t.help || t.label || '').split('. ')[0]}`);
+      }
+      return { groups: E.cat, types: out };
+    }
+  },
+  {
+    name: 'eddy_describe_type',
+    description:
+      'Everything about one node type: props with defaults, ranges and choices, what it takes in and sends out, size, and the theory notes (idea, equation, math formulation).',
+    inputSchema: { type: 'object', properties: { type: { type: 'string' } }, required: ['type'] },
+    run: a => {
+      const t = E.types[a.type];
+      if (!t) throw new Error(`unknown type "${a.type}"`);
+      return {
+        type: a.type,
+        label: t.label,
+        group: t.group,
+        help: t.help,
+        size: [t.w, t.h],
+        sink: !!t.sink,
+        flowchart: !!t.fc,
+        inputs: t.inDesc || '',
+        outputs: t.outDesc || (t.series ? 'series' : ''),
+        props: propSpec(a.type),
+        theory: theoryOf(a.type)
+      };
+    }
+  },
+  {
+    name: 'eddy_list_templates',
+    description:
+      'List the worked models that ship with EDDY (stock & flow, dynamics, complexity, cybernetics, biology, business case studies, flowcharts, algorithms, neural architectures).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        group: { type: 'string' },
+        query: { type: 'string', description: 'filter by words in name or note' }
+      }
+    },
+    run: a =>
+      E.templates
+        .filter(
+          t =>
+            (!a.group || t.group === a.group) &&
+            (!a.query ||
+              (t.name + ' ' + (t.note || '') + ' ' + (t.desc || '')).toLowerCase().includes(a.query.toLowerCase()))
+        )
+        .map(t => ({ group: t.group, name: t.name, note: t.note || '' }))
+  },
+  {
+    name: 'eddy_get_template',
+    description:
+      'One template as a full EDDY document plus its description. Use it as a worked example of how a model is wired before building your own.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        name: { type: 'string' },
+        withDoc: { type: 'boolean', description: 'include the document (default true)' }
+      },
+      required: ['name']
+    },
+    run: a => {
+      const t = findTpl(a.name);
+      if (!t) throw new Error(`no template matching "${a.name}"`);
+      const o = {
+        group: t.group,
+        name: t.name,
+        note: t.note,
+        desc: t.desc || '',
+        look: t.look || '',
+        facts: t.facts || null,
+        source: t.source || ''
+      };
+      if (a.withDoc !== false) o.doc = normalise(plain(t.build())).doc;
+      return o;
+    }
+  },
+  {
+    name: 'eddy_build',
+    description:
+      'Build an EDDY document from a compact spec. Nodes: [{key, type, props, x?, y?, w?, h?}] (no x/y = automatic grid). Links: [{from: key, to: key, sign?: "+"|"-", delay?: bool}]. Flow props from/to may name stock keys. Returns the document and any problems (unknown types or props, links EDDY would refuse).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        title: { type: 'string' },
+        nodes: { type: 'array', items: { type: 'object' } },
+        links: { type: 'array', items: { type: 'object' } },
+        sim: { type: 'object', description: '{dt, method: rk4|euler, speed, T}' }
+      },
+      required: ['nodes']
+    },
+    run: a => {
+      const v = build(a);
+      return { ok: !v.problems.length, problems: v.problems, ids: v.ids, doc: v.doc };
+    }
+  },
+  {
+    name: 'eddy_validate',
+    description:
+      'Check a document: schema, unknown types and props, link rules, then a short headless run that reports equation and runtime errors per node.',
+    inputSchema: { type: 'object', properties: SRC },
+    run: a => {
+      const v = docFrom(a);
+      const r = run(v.doc, 1, 0);
+      const errs = v.problems.concat(r.error ? [r.error] : r.errors);
+      return { ok: !errs.length, nodes: v.doc.nodes.length, links: v.doc.links.length, problems: errs };
+    }
+  },
+  {
+    name: 'eddy_simulate',
+    description:
+      'Run a document headless for some seconds of app time (60 frames a second, same engine as the browser) and return every series-producing node with last/min/max, settled (stopped changing), trend (slope near the end) and period (null if not oscillating), and optionally sampled points. Use it to check that a model behaves before showing it.',
+    inputSchema: {
+      type: 'object',
+      properties: Object.assign(
+        {
+          seconds: { type: 'number', description: 'app seconds to run (default 10, max 120)' },
+          points: { type: 'number', description: 'samples per series to return (default 0 = summary only, max 200)' },
+          only: { type: 'array', items: { type: 'string' }, description: 'series names, node names or ids to keep' }
+        },
+        SRC
+      )
+    },
+    run: a => {
+      const v = docFrom(a);
+      const r = run(
+        v.doc,
+        Math.min(120, Math.max(0.1, +a.seconds || 10)),
+        Math.min(200, Math.max(0, +a.points || 0)),
+        a.only
+      );
+      if (v.problems.length) r.problems = v.problems;
+      return r;
+    }
+  },
+  {
+    name: 'eddy_save',
+    description: 'Write a document to a .eddy.json file that EDDY imports (header Import button or drag and drop).',
+    inputSchema: {
+      type: 'object',
+      properties: Object.assign(
+        { out: { type: 'string', description: 'output path; .eddy.json is added if missing' } },
+        SRC
+      ),
+      required: ['out']
+    },
+    run: a => {
+      const v = docFrom(a);
+      let p = path.resolve(a.out.replace(/^~/, os.homedir()));
+      if (!/\.json$/.test(p)) p += '.eddy.json';
+      fs.mkdirSync(path.dirname(p), { recursive: true });
+      fs.writeFileSync(p, JSON.stringify(Object.assign({ eddy: 1 }, v.doc, { v: E.FORMAT }), null, 1));
+      return { path: p, nodes: v.doc.nodes.length, links: v.doc.links.length, problems: v.problems };
+    }
+  },
+  {
+    name: 'eddy_open_url',
+    description:
+      'A link that opens the document (or a template) in the EDDY app. The document travels in the URL hash, so nothing is uploaded. Set EDDY_URL if the app is not at http://localhost:8766/.',
+    inputSchema: {
+      type: 'object',
+      properties: Object.assign({ run: { type: 'boolean', description: 'start running on open (default true)' } }, SRC)
+    },
+    run: a => {
+      const go = a.run === false ? '' : '&run=1';
+      if (a.template && !a.spec && !a.doc && !a.path) {
+        const t = findTpl(a.template);
+        if (!t) throw new Error(`no template matching "${a.template}"`);
+        return { url: APP_URL + '#tpl=' + encodeURIComponent(t.name) + go };
+      }
+      const v = docFrom(a);
+      const url = APP_URL + '#load=' + b64url(JSON.stringify(v.doc)) + go;
+      return {
+        url,
+        chars: url.length,
+        problems: v.problems,
+        note: url.length > 60000 ? 'long URL: prefer eddy_save and import the file' : undefined
+      };
+    }
+  },
+  {
+    name: 'eddy_theory',
+    description: 'Theory notes for one type, or the whole complexity map (which types sit in which theory area).',
+    inputSchema: { type: 'object', properties: { type: { type: 'string' } } },
+    run: a =>
+      a.type
+        ? theoryOf(a.type) || { none: true }
+        : Object.fromEntries(Object.keys(E.theory.types).map(k => [k, E.theory.types[k].idea]))
+  }
 ];
 
 // ---------- JSON-RPC over stdio ----------
 const send = m => process.stdout.write(JSON.stringify(m) + '\n');
 const handle = msg => {
   const { id, method, params } = msg;
-  if (method === 'initialize') return send({ jsonrpc: '2.0', id, result: { protocolVersion: params?.protocolVersion || '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'eddy', version: '1.0.0' }, instructions: 'EDDY is a canvas workbench for complex systems, cybernetics, flowcharts and neural architectures. Learn the blocks with eddy_list_types and eddy_describe_type, copy wiring from eddy_get_template, build with eddy_build, check with eddy_validate and eddy_simulate, then hand the user eddy_open_url or an eddy_save file.' + (loadErrors.length ? ' Engine load warnings: ' + loadErrors.join('; ') : '') } });
+  if (method === 'initialize')
+    return send({
+      jsonrpc: '2.0',
+      id,
+      result: {
+        protocolVersion: params?.protocolVersion || '2025-06-18',
+        capabilities: { tools: {} },
+        serverInfo: { name: 'eddy', version: '1.0.0' },
+        instructions:
+          'EDDY is a canvas workbench for complex systems, cybernetics, flowcharts and neural architectures. Learn the blocks with eddy_list_types and eddy_describe_type, copy wiring from eddy_get_template, build with eddy_build, check with eddy_validate and eddy_simulate, then hand the user eddy_open_url or an eddy_save file.' +
+          (loadErrors.length ? ' Engine load warnings: ' + loadErrors.join('; ') : '')
+      }
+    });
   if (method === 'notifications/initialized' || (method || '').startsWith('notifications/')) return;
   if (method === 'ping') return send({ jsonrpc: '2.0', id, result: {} });
   if (method === 'tools/list') return send({ jsonrpc: '2.0', id, result: { tools: TOOLS.map(({ run, ...t }) => t) } });
   if (method === 'tools/call') {
     const tool = TOOLS.find(t => t.name === params?.name);
     if (!tool) return send({ jsonrpc: '2.0', id, error: { code: -32602, message: 'unknown tool ' + params?.name } });
-    try { const r = tool.run(params.arguments || {}); return send({ jsonrpc: '2.0', id, result: { content: [{ type: 'text', text: JSON.stringify(r, null, 1) }] } }); }
-    catch (e) { return send({ jsonrpc: '2.0', id, result: { isError: true, content: [{ type: 'text', text: String(e.message || e) }] } }); }
+    try {
+      const r = tool.run(params.arguments || {});
+      return send({ jsonrpc: '2.0', id, result: { content: [{ type: 'text', text: JSON.stringify(r, null, 1) }] } });
+    } catch (e) {
+      return send({
+        jsonrpc: '2.0',
+        id,
+        result: { isError: true, content: [{ type: 'text', text: String(e.message || e) }] }
+      });
+    }
   }
   if (id != null) send({ jsonrpc: '2.0', id, error: { code: -32601, message: 'method not found: ' + method } });
 };
@@ -197,7 +627,20 @@ export { E, TOOLS, run, build, docFrom, loadErrors };
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname);
 let buf = '';
 if (isMain) {
-process.stdin.setEncoding('utf8');
-process.stdin.on('data', d => { buf += d; let i; while ((i = buf.indexOf('\n')) >= 0) { const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (!line) continue; try { handle(JSON.parse(line)); } catch (e) { send({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'parse error' } }); } } });
-process.stdin.on('end', () => process.exit(0));
+  process.stdin.setEncoding('utf8');
+  process.stdin.on('data', d => {
+    buf += d;
+    let i;
+    while ((i = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, i).trim();
+      buf = buf.slice(i + 1);
+      if (!line) continue;
+      try {
+        handle(JSON.parse(line));
+      } catch (e) {
+        send({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'parse error' } });
+      }
+    }
+  });
+  process.stdin.on('end', () => process.exit(0));
 }

@@ -5,13 +5,29 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-const app = join(dirname(fileURLToPath(import.meta.url)), '..', 'app'), idx = join(app, 'index.html');
-const html = readFileSync(idx, 'utf8'); let stale = 0;
+const app = join(dirname(fileURLToPath(import.meta.url)), '..', 'app'),
+  idx = join(app, 'index.html');
+const html = readFileSync(idx, 'utf8');
+let stale = 0;
 const out = html.replace(/(src|href)="([^"?]+\.(?:js|css))(?:\?v=[^"]*)?"/g, (m, attr, path) => {
-  let buf; try { buf = readFileSync(join(app, path)); } catch (e) { return m; }
-  const v = createHash('sha256').update(buf).digest('hex').slice(0, 8), next = `${attr}="${path}?v=${v}"`;
+  let buf;
+  try {
+    buf = readFileSync(join(app, path));
+  } catch (e) {
+    return m;
+  }
+  const v = createHash('sha256').update(buf).digest('hex').slice(0, 8),
+    next = `${attr}="${path}?v=${v}"`;
   if (next !== m) stale++;
   return next;
 });
-if (process.argv.includes('--check')) { if (stale) { console.error(`${stale} stale ?v= stamp(s): run node scripts/bust.mjs`); process.exit(1); } console.log('stamps up to date'); }
-else { if (out !== html) writeFileSync(idx, out); console.log(stale ? `restamped ${stale} file(s)` : 'stamps up to date'); }
+if (process.argv.includes('--check')) {
+  if (stale) {
+    console.error(`${stale} stale ?v= stamp(s): run node scripts/bust.mjs`);
+    process.exit(1);
+  }
+  console.log('stamps up to date');
+} else {
+  if (out !== html) writeFileSync(idx, out);
+  console.log(stale ? `restamped ${stale} file(s)` : 'stamps up to date');
+}
