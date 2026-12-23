@@ -548,6 +548,120 @@
     };
   };
 
+  // ---------- strength ----------
+  // How much, not how many: every element of the stock-and-flow model is nudged 2% up and down in offline runs from
+  // t = 0 to T. The effect on another element is its average change over the run, in % of its average size, per 1% of
+  // nudge. A parameter or a starting value is changed itself; a flow, variable, table or delay has its output scaled.
+  const NUDGE = 0.02;
+  let strong = null;
+  const strengthKey = T => {
+    E.sd.compile();
+    const { dt, method, seed } = E.doc.sim;
+    return JSON.stringify([T, dt, method, seed, E.doc.nodes.filter(E.sd.isEl).map(n => [n.id, n.type, n.props])]);
+  };
+  const nudged = (n, f, y0) => {
+    const nm = n._nm,
+      p = n.props;
+    if (n.type === 'param')
+      return { over: { [nm]: +p.value ? +p.value * f : (f - 1) * (Math.abs(p.max - p.min) || 1) } };
+    if (n.type === 'stock') return Number.isFinite(y0) && y0 ? { over: { [nm]: y0 * f } } : null;
+    if (n.type === 'lookup')
+      return {
+        eqs: {
+          [nm]: E.parsePts(p.pts)
+            .map(([x, y]) => x + ':' + y * f)
+            .join(',')
+        }
+      };
+    if (n.type === 'noise') return null;
+    return { eqs: { [nm]: `(${p[FIELD[n.type]] || 0})*${f}` } };
+  };
+  // the job for this model and T; the same one is returned until the model changes. step(ms) as in S.ensemble
+  S.strength = (T = 50) => {
+    const key = strengthKey(T);
+    if (strong && strong.key === key && strong.doc === E.doc) return strong;
+    const els = (E.sd.nodes || []).filter(n => n._nm && !E.getRt(n).err),
+      names = els.map(n => n._nm),
+      N = els.length,
+      eff = new Map(); // from id → Map(to id → {size, sign})
+    let k = 0,
+      size = null,
+      base = null;
+    const job = (strong = {
+      key,
+      doc: E.doc,
+      T,
+      total: N,
+      ids: new Set(els.map(n => n.id)),
+      eff,
+      get done() {
+        return k;
+      },
+      step(ms = 10) {
+        const t0 = performance.now();
+        if (!N) return true;
+        if (!base) {
+          base = E.sd.run(null, T, names, 0, 20000);
+          size = names.map(nm => {
+            const y = base[nm].y.filter(Number.isFinite);
+            return y.reduce((s, v) => s + Math.abs(v), 0) / (y.length || 1);
+          });
+        }
+        while (k < N) {
+          const n = els[k++],
+            r = [1 + NUDGE, 1 - NUDGE].map(f => {
+              const sc = nudged(n, f, base[n._nm].y[0]);
+              return sc && S.within(sc, (u, err) => (err ? null : E.sd.run(u.over, T, names, 0, 20000)));
+            }),
+            to = new Map();
+          if (r[0] && r[1])
+            els.forEach((m, j) => {
+              if (m === n || !(size[j] > 0)) return;
+              const a = r[0][m._nm].y,
+                b = r[1][m._nm].y;
+              let sum = 0,
+                abs = 0,
+                c = 0;
+              for (let i = 0; i < a.length; i++) {
+                const d = (a[i] - b[i]) / 2;
+                if (!Number.isFinite(d)) continue;
+                sum += d;
+                abs += Math.abs(d);
+                c++;
+              }
+              const e = abs / (c || 1) / size[j] / NUDGE;
+              // a change that is mostly one way has a sign; one that swings both ways does not
+              if (e > 1e-6) to.set(m.id, { size: e, sign: Math.abs(sum) > abs / 2 ? Math.sign(sum) : 0 });
+            });
+          eff.set(n.id, r[0] && r[1] ? to : null);
+          if (performance.now() - t0 >= ms) break;
+        }
+        return k >= N;
+      },
+      // average effect on, and from, the other elements; null for an element that cannot be nudged
+      out: id => (eff.get(id) ? [...eff.get(id).values()].reduce((s, v) => s + v.size, 0) / Math.max(1, N - 1) : null),
+      in: id => [...eff.values()].reduce((s, m) => s + ((m && m.get(id)?.size) || 0), 0) / Math.max(1, N - 1),
+      // strongest first
+      effects: id => [...(eff.get(id) || [])].map(([to, v]) => ({ id: to, ...v })).sort((a, b) => b.size - a.size),
+      causes: id =>
+        [...eff]
+          .flatMap(([from, m]) => (m && m.has(id) ? [{ id: from, ...m.get(id) }] : []))
+          .sort((a, b) => b.size - a.size)
+    });
+    return job;
+  };
+  S.strengthRows = J => [
+    ['from', 'to', 'effect_pct_per_pct', 'sign'],
+    ...[...J.eff.keys()].flatMap(id =>
+      J.effects(id).map(e => [
+        q(E.nameOf(E.byId(id))),
+        q(E.nameOf(E.byId(e.id))),
+        +e.size.toPrecision(4),
+        ['-', 'mixed', '+'][e.sign + 1]
+      ])
+    )
+  ];
+
   // ---------- Graph kinds ----------
   const empty = (ctx, n, w, h, s) => {
     R.axCache.delete(n);
@@ -657,52 +771,83 @@
     w: 380,
     h: 280,
     sink: true,
-    help: 'Every element placed by how much of the system it reaches (up) and how much of the system reaches it (right). Top left: drivers, the levers to pull. Top right: relays, powerful but unstable. Bottom right: outcomes, the things to measure. Needs no link.',
+    help: 'Every element placed by its influence on the rest of the system (up) and its dependence on it (right). Top left: drivers, the levers to pull. Top right: relays, powerful but unstable. Bottom right: outcomes, the things to measure. Strength nudges each element of a stock-and-flow model in test runs and measures the average change in the others, in % per 1%; reach counts the elements a change can get to. Auto uses strength when the whole map can be run. Needs no link.',
     noIn: true,
     inDesc: 'nothing: it reads the whole model',
     title: () => 'INFLUENCE MAP',
-    props: {},
+    props: {
+      by: { def: 'auto', kind: 'sel', opts: ['auto', 'strength', 'reach'], label: 'measure' },
+      T: { def: 50, kind: 'num', min: 0.1, label: 'run to time (strength)' }
+    },
     init: () => ({}),
-    axes: () => ['dependence: elements that reach it', 'influence: elements it reaches'],
-    csv: () => [
-      ['name', 'dependence', 'influence', 'loops', 'role'],
-      ...S.analyse().rows.map(r => [q(r.name), r.reachIn, r.reachOut, r.loops, r.role])
-    ],
-    draw(ctx, n, rt, w, h) {
+    axes: n =>
+      E.kinds.influence.places(n).J
+        ? ['dependence: % change per 1% change in the others', 'influence: % change in the others per 1%']
+        : ['dependence: elements that reach it', 'influence: elements it reaches'],
+    // where each element sits, by strength or by reach
+    places(n, all = false) {
       const A = S.analyse(),
-        rows = A.rows.filter(r => r.role !== 'isolated');
+        rows = A.rows.filter(r => r.role !== 'isolated'),
+        by = n.props.by || 'auto',
+        T = Math.max(0.1, +n.props.T || 50),
+        run = rows.filter(r => E.sd.isEl(r.n));
+      const reach = { rows: rows.map(r => ({ r, x: r.reachIn, y: r.reachOut, role: r.role })), mx: A.mi, my: A.mo };
+      if (by === 'reach' || run.length < 2 || (by === 'auto' && run.length < rows.length)) return reach;
+      const J = S.strength(T);
+      if (!J.step(all || E.fixedBudget ? Infinity : 10)) return { ...reach, J, wait: true };
+      const P = rows.flatMap(r => (J.ids.has(r.id) ? [{ r, x: J.in(r.id), y: J.out(r.id) ?? 0 }] : [])),
+        mean = k => P.reduce((s, p) => s + p[k], 0) / (P.length || 1),
+        mx = mean('x'),
+        my = mean('y');
+      for (const p of P) p.role = p.y >= my ? (p.x >= mx ? 'relay' : 'driver') : p.x >= mx ? 'outcome' : 'local';
+      return { rows: P, mx, my, J, left: rows.length - P.length };
+    },
+    csv(n) {
+      const D = E.kinds.influence.places(n, true);
+      return [
+        ['name', D.J ? 'dependence_strength' : 'dependence', D.J ? 'influence_strength' : 'influence', 'loops', 'role'],
+        ...D.rows.map(p => [q(p.r.name), +p.x.toPrecision(5), +p.y.toPrecision(5), p.r.loops, p.role])
+      ];
+    },
+    draw(ctx, n, rt, w, h) {
+      const D = E.kinds.influence.places(n),
+        rows = D.rows;
       if (rows.length < 2) return empty(ctx, n, w, h, 'Add and link at least two model elements.');
-      const mx = Math.max(1, ...rows.map(r => r.reachIn)),
-        my = Math.max(1, ...rows.map(r => r.reachOut)),
-        X = R.axes(ctx, w, h, [-mx * 0.08, mx * 1.18], [-my * 0.1, my * 1.12], { xl: 'dependence', yl: 'influence' });
+      if (D.wait) return empty(ctx, n, w, h, `Measuring strength: ${D.J.done} of ${D.J.total}`);
+      const mx = Math.max(...rows.map(r => r.x)) || 1,
+        my = Math.max(...rows.map(r => r.y)) || 1,
+        X = R.axes(ctx, w, h, [-mx * 0.08, mx * 1.18], [-my * 0.1, my * 1.12], {
+          xl: D.J ? 'dependence, % per 1%' : 'dependence, elements',
+          yl: D.J ? 'influence, % per 1%' : 'influence, elements'
+        });
       ctx.setLineDash([3, 3]);
       ctx.strokeStyle = 'rgba(0,0,0,0.35)';
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.moveTo(X.X(A.mi), X.m.t);
-      ctx.lineTo(X.X(A.mi), X.m.t + X.ph);
-      ctx.moveTo(X.m.l, X.Y(A.mo));
-      ctx.lineTo(X.m.l + X.pw, X.Y(A.mo));
+      ctx.moveTo(X.X(D.mx), X.m.t);
+      ctx.lineTo(X.X(D.mx), X.m.t + X.ph);
+      ctx.moveTo(X.m.l, X.Y(D.my));
+      ctx.lineTo(X.m.l + X.pw, X.Y(D.my));
       ctx.stroke();
       ctx.setLineDash([]);
       // elements at the same place share one dot and a combined label
       const at = new Map();
-      for (const r of rows) {
-        const k = r.reachIn + ',' + r.reachOut;
-        at.has(k) ? at.get(k).push(r) : at.set(k, [r]);
+      for (const p of rows) {
+        const k = Math.round(X.X(p.x) / 2) + ',' + Math.round(X.Y(p.y) / 2);
+        at.has(k) ? at.get(k).push(p) : at.set(k, [p]);
       }
       const col = R.colorOn(n),
         used = [];
-      for (const g of [...at.values()].sort((a, b) => b[0].reachOut - a[0].reachOut)) {
+      for (const g of [...at.values()].sort((a, b) => b[0].y - a[0].y)) {
         const r = g[0],
-          px = X.X(r.reachIn),
-          py = X.Y(r.reachOut);
+          px = X.X(r.x),
+          py = X.Y(r.y);
         ctx.beginPath();
-        ctx.arc(px, py, 3 + Math.min(4, Math.sqrt(Math.max(...g.map(o => o.loops)))), 0, 7);
+        ctx.arc(px, py, 3 + Math.min(4, Math.sqrt(Math.max(...g.map(o => o.r.loops)))), 0, 7);
         ctx.fillStyle = col ? ROLE[r.role] : '#000';
         ctx.fill();
         ctx.font = R.font(8);
-        const s = R.clipText(ctx, g.map(o => o.name).join(', '), Math.max(60, w * 0.4)),
+        const s = R.clipText(ctx, g.map(o => o.r.name).join(', '), Math.max(60, w * 0.4)),
           tw = ctx.measureText(s).width,
           right = px + 10 + tw < X.m.l + X.pw;
         const tx = right ? px + 9 : px - 9 - tw;
@@ -711,10 +856,11 @@
           ty = py + (k % 2 ? -1 : 1) * 9 * ((k >> 1) + 1);
         used.push({ x: tx, y: ty, w: tw });
         R.text(ctx, s, tx, ty, 8, { b: 'middle' });
-        R.trace(n, { i: used.length, xs: [r.reachIn], ys: [r.reachOut], loose: true });
+        R.trace(n, { i: used.length, xs: [r.x], ys: [r.y], loose: true });
         const T = R.trCache.get(n);
-        if (T) T.names[used.length] = g.map(o => o.name).join(', ');
+        if (T) T.names[used.length] = g.map(o => o.r.name).join(', ');
       }
+      if (D.left) R.text(ctx, `${D.left} not in the stock-and-flow model: not shown`, X.m.l + 4, X.m.t + 9, 8);
     }
   });
 
@@ -870,7 +1016,9 @@
     table = null,
     runsN = 1,
     editing = null, // the scenario whose changes are open
-    busy = null;
+    busy = null,
+    gauging = null,
+    measured = null;
   const stale = () => ((table = null), (busy = null));
   const compareNow = ui => {
     const doc = E.doc,
@@ -1211,7 +1359,81 @@
     E.fit.panel(ins, ui, add);
 
     // leverage
-    const KEYS = { reachOut: 'influence', reachIn: 'dependence', loops: 'loops' };
+    const runs = A.rows.some(r => E.sd.isEl(r.n) && r.n.type !== 'param'),
+      J = strong && measured === strong && strong.doc === E.doc && strong.key === strengthKey(strong.T) ? strong : null;
+    if (runs) {
+      sub('STRENGTH', J && sel ? E.nameOf(sel) : '');
+      if (!J)
+        help(
+          'Measure how strong each effect is: every element is nudged in test runs and the change in the others is recorded.'
+        );
+      else if (!sel || !J.ids.has(sel.id)) help('Select an element to see its strongest causes and effects.');
+      else
+        for (const [lab, l] of [
+          ['caused by', J.causes(sel.id)],
+          ['acts on', J.effects(sel.id)]
+        ]) {
+          const box = h('div', { cls: 'rep' }),
+            top = l[0]?.size || 1;
+          for (const e of l.slice(0, 6))
+            box.append(
+              h(
+                'div',
+                {
+                  cls: 'rr clk',
+                  title: `average change per 1% nudge, runs to t = ${E.fmt(J.T)}`,
+                  style: `background:linear-gradient(90deg, var(--accs) ${((100 * e.size) / top).toFixed(1)}%, var(--soft) 0)`,
+                  on: { click: () => goto(e.id) }
+                },
+                h('span', {}, lab + ' ' + E.nameOf(E.byId(e.id))),
+                h('b', {}, ['−', '±', '+'][e.sign + 1] + E.fmt(e.size) + '%')
+              )
+            );
+          l.length
+            ? ins.append(box)
+            : help(lab === 'acts on' ? 'It changes nothing else.' : 'Nothing else changes it.');
+        }
+      ins.append(
+        h(
+          'div',
+          { cls: 'btns' },
+          btn(
+            gauging ? 'MEASURING' : J ? 'MEASURE AGAIN' : 'MEASURE',
+            () => {
+              const me = (gauging = S.strength(T)),
+                slice = () => {
+                  if (gauging !== me) return;
+                  if (!me.step(20)) return void setTimeout(slice, 0);
+                  gauging = null;
+                  measured = me;
+                  sortBy = 'str';
+                  ui.refresh();
+                };
+              ui.refresh();
+              slice();
+            },
+            J ? '' : 'pri'
+          ),
+          J
+            ? btn('STRENGTH CSV', () =>
+                E.io.download(
+                  'eddy_strength.csv',
+                  S.strengthRows(J)
+                    .map(r => r.join(','))
+                    .join('\n'),
+                  'text/csv'
+                )
+              )
+            : null
+        )
+      );
+    }
+    const KEYS = Object.assign(
+        { reachOut: 'reach', reachIn: 'reached by', loops: 'loops' },
+        J ? { str: 'strength' } : {}
+      ),
+      val = (r, k) => (k === 'str' ? (J.ids.has(r.id) ? J.out(r.id) : null) : r[k]);
+    if (!KEYS[sortBy]) sortBy = 'reachOut';
     sub('ELEMENTS');
     ins.append(
       h(
@@ -1227,12 +1449,12 @@
       h(
         'tr',
         {},
-        ['element', 'role', 'infl.', 'dep.', 'loops'].map(s => h('th', {}, s))
+        ['element', 'role', 'reach', 'by', 'loops', ...(J ? ['str.'] : [])].map(s => h('th', {}, s))
       )
     );
     for (const r of A.rows
       .slice()
-      .sort((a, b) => b[sortBy] - a[sortBy])
+      .sort((a, b) => (val(b, sortBy) ?? -1) - (val(a, sortBy) ?? -1))
       .slice(0, 80))
       tb.append(
         h(
@@ -1240,7 +1462,8 @@
           { cls: 'clk' + (E.sel.has(r.id) ? ' on' : ''), on: { click: () => goto(r.id) } },
           h('td', {}, r.name),
           h('td', { style: 'color:' + ROLE[r.role] }, r.role),
-          [r.reachOut, r.reachIn, r.loops].map(v => h('td', {}, String(v)))
+          [r.reachOut, r.reachIn, r.loops].map(v => h('td', {}, String(v))),
+          J ? h('td', {}, val(r, 'str') === null ? '–' : E.fmt(val(r, 'str'))) : null
         )
       );
     ins.append(h('div', { cls: 'tbw' }, tb));

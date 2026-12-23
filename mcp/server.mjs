@@ -621,6 +621,11 @@ const TOOLS = [
             type: 'number',
             description: 'runs per scenario for uncertainty ranges, 20 to 1000 (omit for one run each)'
           },
+          strength: {
+            type: 'boolean',
+            description:
+              'with T: nudge every stock-and-flow element in test runs and report how strongly it moves the others (% change per 1% nudge, average over the run): `influence` and `dependence` per element, and the 40 strongest effects'
+          },
           matrix: { type: 'boolean', description: 'include the dependency matrix (default false)' }
         },
         SRC
@@ -664,6 +669,25 @@ const TOOLS = [
         if (job && job.N < 2)
           o.scenarios.note =
             'nothing varies: no parameter has an uncertainty and the model has no noise, so each scenario was run once';
+      }
+      if (a.strength) {
+        if (!(a.T > 0)) throw new Error('strength needs T, the time to run to');
+        const J = E.sysmap.strength(+a.T);
+        J.step(Infinity);
+        const nm1 = id => E.nameOf(E.byId(id));
+        o.strength = {
+          elements: [...J.ids]
+            .map(id => ({
+              name: nm1(id),
+              influence: J.out(id) === null ? null : r4(J.out(id)),
+              dependence: r4(J.in(id))
+            }))
+            .sort((x, y) => y.influence - x.influence),
+          effects: [...J.ids]
+            .flatMap(id => J.effects(id).map(e => ({ from: nm1(id), to: nm1(e.id), size: r4(e.size), sign: e.sign })))
+            .sort((x, y) => y.size - x.size)
+            .slice(0, 40)
+        };
       }
       if (v.problems.length) o.problems = v.problems;
       return o;

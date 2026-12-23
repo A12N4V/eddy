@@ -217,6 +217,30 @@ const basics = () => {
       'scenarios: loading writes the change into the model'
     );
   }
+  // strength: y = a^3 / b^2 has elasticities 3 and -2, and a weak driver reaches as far as a strong one
+  {
+    const spec = {
+      nodes: [
+        { key: 'a', type: 'param', props: { name: 'a', value: 2 } },
+        { key: 'b', type: 'param', props: { name: 'b', value: 5 } },
+        { key: 'c', type: 'param', props: { name: 'c', value: 0.001 } },
+        { key: 'S', type: 'stock', props: { name: 'S', init: '10', nonneg: false } },
+        { key: 'y', type: 'var', props: { name: 'y', eq: 'a^3/b^2 + c' } },
+        { key: 'f', type: 'flow', props: { name: 'f', eq: 'y', from: '', to: 'S' } },
+        { key: 'm', type: 'graph', props: { kind: 'influence', T: 10 } }
+      ],
+      links: []
+    };
+    const o = TOOLS.find(t => t.name === 'eddy_map').run({ spec, T: 10, strength: true }).strength,
+      e = (a, b) => o.effects.find(x => x.from === a && x.to === b);
+    ok(Math.abs(e('a', 'y').size - 2.99) < 0.02 && e('a', 'y').sign === 1, 'strength: +3 for a cube');
+    ok(Math.abs(e('b', 'y').size - 1.996) < 0.02 && e('b', 'y').sign === -1, 'strength: -2 for an inverse square');
+    ok(e('c', 'y').size < 0.01 && !e('S', 'y'), 'strength: a weak driver is weak, and no path means no effect');
+    const n = E.doc.nodes.find(x => x.type === 'graph'),
+      P = E.kinds.influence.places(n).rows.sort((p, q) => q.y - p.y);
+    ok(P[0].r.name === 'a' && P[0].role === 'driver', 'influence map: strongest driver on top: ' + P[0].r.name);
+    ok(E.kinds.influence.csv(n)[0][2] === 'influence_strength', 'influence map: CSV says what is measured');
+  }
   // fitting to data: logistic growth with known r = 0.4, K = 100, start 5
   {
     const model = (eq = 'r*S*(1-S/K)', extra = []) => ({
