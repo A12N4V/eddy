@@ -76,6 +76,17 @@
           ? R.range([[at(0.02), at(0.98)]], 0.05)
           : R.range([[z[0], z[z.length - 1]]], 0.03);
     }
+    // a shape, not a function: one scale for all three axes, unless the ranges are set or differ too much
+    if (!Object.keys(want).length && !L.some(i => i.kind === 'surf')) {
+      const S = box.map((r, k) => (r[1] - r[0]) / (k === 2 ? 0.8 : 1)),
+        top = Math.max(...S);
+      if (Math.min(...S) > top / 8)
+        box.forEach((r, k) => {
+          const mid = (r[0] + r[1]) / 2,
+            half = (top * (k === 2 ? 0.8 : 1)) / 2;
+          box[k] = [mid - half, mid + half];
+        });
+    }
     return { parts, box };
   };
   const HOME = [0.6, 0.45];
@@ -99,7 +110,7 @@
       sy = Math.sin(yaw),
       cp = Math.cos(pitch),
       sp = Math.sin(pitch),
-      sc = Math.min(w, h) * 0.33,
+      sc = Math.min(w * 0.33, h * 0.295),
       X0 = w / 2,
       Y0 = h / 2 + 2;
     const to = (x, y, z) => {

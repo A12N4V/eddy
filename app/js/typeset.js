@@ -82,12 +82,14 @@
           const word = q => q.k === 'id' && !GREEK[q.v] && q.v.replace(/_?\d+$/, '').length > 1,
             first = q => (q.k === 'bin' && (q.op === '*' || q.op === '^') ? first(q.l) : q),
             last = q => (q.k === 'bin' && q.op === '*' ? last(q.r) : q);
+          const fnFirst = q =>
+            (q.k === 'call' && fnName(q.f).length > 1) || (q.k === 'bin' && q.op === '^' && fnFirst(q.l));
           const dot =
             first(r).k === 'num' ||
             word(first(r)) ||
             word(last(l)) ||
             (last(l).k === 'num' && l.k === 'num' && r.k === 'num');
-          return row(wrap(l, 5), tk(dot ? '·' : '\u200a'), wrap(r, 5.5));
+          return row(wrap(l, 5), tk(dot ? '·' : fnFirst(first(r)) ? '\u2009\u2009' : '\u200a'), wrap(r, 5.5));
         }
         const p = PREC[op] || 0;
         return row(wrap(l, p), tk(OP[op] || op, false, true), wrap(r, p + 0.1));

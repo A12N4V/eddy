@@ -181,9 +181,20 @@
     return { xr: R.lim(vp.xlim) || A.xr, yr: R.lim(vp.ylim) || A.yr };
   };
   const fitWindow = (P, pw, ph) => {
-    const b = E.calc.bounds(P);
-    let xr = [-10, 10],
+    let b = E.calc.bounds(P),
+      xr = [-10, 10],
       yr = [(-10 * ph) / pw, (10 * ph) / pw];
+    // a few marked points on a drawing of curves are not data: they keep the usual window when it holds them
+    if (
+      b &&
+      P.items.some(i => ['y', 'rel', 'x', 'param', 'polar'].includes(i.kind) && !i.err) &&
+      P.items.every(i => !i.pts || (i.grip && i.pts.length <= 4)) &&
+      b[0] >= xr[0] &&
+      b[1] <= xr[1] &&
+      b[2] >= yr[0] &&
+      b[3] <= yr[1]
+    )
+      b = null;
     if (b) {
       xr = R.range([[b[0], b[1]]], 0.1);
       yr = R.range([[b[2], b[3]]], 0.12);
