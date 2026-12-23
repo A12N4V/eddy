@@ -147,6 +147,9 @@
   .tbl th { text-align: right; font-weight: 600; color: var(--mid); padding: 3px 5px; } .tbl td { text-align: right; padding: 3px 5px; border-top: 1px solid var(--line); white-space: nowrap; }
   .tbl.fit td { padding: 3px 2px; } .tbl.fit td:first-child { max-width: 112px; } .tbl.fit input[type=number] { width: 44px; appearance: textfield; -moz-appearance: textfield; border: 0; border-radius: 4px; background: var(--soft); padding: 2px 4px; text-align: right; } .tbl.fit input:disabled { opacity: .45; } .tbl.fit input::-webkit-inner-spin-button { display: none; } .help.bad { color: #dc2626; }
   .tbl th:first-child, .tbl td:first-child { text-align: left; max-width: 130px; overflow: hidden; text-overflow: ellipsis; } .tbl tr.on td { background: var(--accs); } .tbl td.bad { color: #dc2626; font-weight: 700; }
+  .cm { margin: 2px 12px 8px; padding: 7px 8px 2px; background: var(--soft); border-radius: 6px; font-size: 12px; } .cm.done { opacity: .6; } .cm .btns { margin: 3px -4px 2px; } .cm .fld { margin: 6px 0; padding: 0; }
+  .cm .cw { color: var(--mid); font-size: 11px; } .cm .ct { white-space: pre-wrap; overflow-wrap: anywhere; margin: 2px 0; } .cm .cr { margin: 6px 0 0 8px; padding-left: 8px; border-left: 2px solid var(--line); } .clk { cursor: pointer; }
+  .chg { margin: 2px 12px 8px; font-size: 12px; } .chg .ch { padding: 3px 0; overflow-wrap: anywhere; } .chg .cf { color: var(--mid); font-size: 11px; padding-left: 8px; } .chg .added b { color: #16a34a; } .chg .removed b { color: #dc2626; }
   .reg { margin: 6px 0; } .reg summary { padding: 6px 12px; font-size: 11px; font-weight: 700; letter-spacing: .12em; color: var(--mid); cursor: pointer; }
   .cx { margin-top: 6px; } .cxl { padding: 0 12px; display: grid; gap: 2px; }
   .iob { padding: 2px 12px 6px; display: grid; gap: 4px; font-size: 11px; line-height: 1.35; color: #444; }
@@ -325,6 +328,7 @@
     <button class="tb" data-view="inspect" data-tip="Inspect" data-i="inspect"></button>
     <button class="tb" data-view="outline" data-tip="Outline: nodes on the canvas" data-i="outline"></button>
     <button class="tb" data-view="map" data-tip="System map: structure, targets, scenarios" data-i="map"></button>
+    <button class="tb" data-view="review" data-tip="Review: comments, versions, sharing" data-i="review"></button>
     <button class="tb" data-view="theory" data-tip="Theory" data-i="theory"></button>
     <span class="grow"></span>
     <button class="tb mods" id="tplb" data-view="templates" data-tip="Templates" data-i="models"></button>
@@ -387,9 +391,9 @@
   </div>
 </div></div>
 <script src="js/core.js?v=e3c8be05"></script>
-<script src="js/icons.js?v=794cc822"></script>
+<script src="js/icons.js?v=6c25fac6"></script>
 <script src="js/lib.js?v=5c4751f9"></script>
-<script src="js/render.js?v=aab0d529"></script>
+<script src="js/render.js?v=5b9a09b5"></script>
 <script src="js/sd.js?v=74760dfd"></script>
 <script src="js/nodes_model.js?v=a95ec901"></script>
 <script src="js/nodes_dyn.js?v=21e177cc"></script>
@@ -402,13 +406,15 @@
 <script src="js/calc3d.js?v=4b92fb4f"></script>
 <script src="js/nodes_graph.js?v=58ce7764"></script>
 <script src="js/sysmap.js?v=35abb563"></script>
-<script src="js/fit.js?v=18590a76"></script>
+<script src="js/fit.js?v=553659e9"></script>
+<script src="js/fit_src.js?v=8b8e5b07"></script>
+<script src="js/share.js?v=f642645a"></script>
 <script src="js/import.js?v=04ed3a69"></script>
 <script src="js/nodes_cyb.js?v=f6e909af"></script>
 <script src="js/nodes_fc.js?v=f65e098c"></script>
 <script src="js/theory.js?v=6eb723d5"></script>
 <script src="js/theory_math.js?v=9324be8f"></script>
-<script src="js/ui.js?v=c3766758"></script>
+<script src="js/ui.js?v=b1809f3e"></script>
 <script src="js/templates.js?v=d6757322"></script>
 <script src="js/templates_cyb.js?v=e14aea94"></script>
 <script src="js/templates_fc.js?v=96d3e86c"></script>
@@ -418,6 +424,6 @@
 <script src="js/gallery.js?v=96d703c4"></script>
 <script src="js/guide.js?v=292d1b8a"></script>
 <script src="js/tour.js?v=ac6edf70"></script>
-<script src="js/main.js?v=97126bfe"></script>
+<script src="js/main.js?v=aabb8d1e"></script>
 </body>
 </html>

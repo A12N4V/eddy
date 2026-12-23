@@ -994,7 +994,22 @@
     const h = new URLSearchParams(location.hash.slice(1));
     let ok = false;
     try {
-      if (h.get('load')) {
+      if (h.get('z')) {
+        // packed links unpack in the background, then open like any other
+        E.share
+          .unpack(h.get('z'))
+          .then(d => {
+            E.io.load(d);
+            E.setAllRunning(h.get('run') === '1');
+            aBase = JSON.stringify(E.doc);
+          })
+          .catch(e => {
+            if (!E.doc.nodes.length) restoreSaved();
+            E.ui.toast('could not open link: ' + e.message);
+          });
+        history.replaceState(null, '', location.pathname + location.search);
+        return true;
+      } else if (h.get('load')) {
         const b = h.get('load').replace(/-/g, '+').replace(/_/g, '/');
         E.io.load(JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b), c => c.charCodeAt(0)))));
         ok = true;
@@ -1029,10 +1044,17 @@
     clearTimeout(aTimer);
     if (aPend == null) return;
     try {
-      if (aPend === aBase) {
+      const versions = E.share.versions();
+      if (aPend === aBase && !versions.length) {
         if (aMine) localStorage.removeItem(AKEY);
       } else {
-        localStorage.setItem(AKEY, JSON.stringify({ at: Date.now(), doc: aPend }));
+        const save = o => localStorage.setItem(AKEY, JSON.stringify({ at: Date.now(), doc: aPend, ...o }));
+        try {
+          save({ versions });
+        } catch (e) {
+          save({}); // the browser's space is limited: the model itself comes first
+          E.ui.toast('no room to keep the versions in this browser: save a file to keep them');
+        }
         aMine = true;
       }
     } catch (e) {
@@ -1061,7 +1083,7 @@
     }
     if (!v || !v.doc) return false;
     try {
-      E.io.load(JSON.parse(v.doc));
+      E.io.load({ ...JSON.parse(v.doc), versions: v.versions });
     } catch (e) {
       return false;
     }

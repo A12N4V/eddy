@@ -1,6 +1,7 @@
-// EDDY fit: estimate the parameters of a stock-and-flow model from measured data.
+// EDDY fit: estimate the parameters of a model from measured data. fit_src.js says what can be fitted.
 // Bounded least squares (Levenberg–Marquardt) from several starts, with uncertainty and a held-back test.
-//   doc.fit = { csv, map: { column: element }, free: { name: [lo, hi] }, t0, hold, weight }
+//   doc.fit = { of, csv, map: { column: element }, free: { name: [lo, hi] }, t0, hold, weight }
+//   of = the id of a block; empty for the stock-and-flow model
 'use strict';
 (() => {
   const F = (E.fit = { last: null, job: null }),
@@ -76,6 +77,7 @@
     for (const [k, v] of Object.entries(f.map || {})) if (typeof v === 'string') o.map[k] = v;
     for (const [k, v] of Object.entries(f.free || {}))
       if (Array.isArray(v) && Number.isFinite(num(v[0])) && Number.isFinite(num(v[1]))) o.free[k] = [+v[0], +v[1]];
+    if (f.of) o.of = String(f.of);
     if (Number.isFinite(num(f.t0))) o.t0 = +f.t0;
     if (+f.hold > 0) o.hold = Math.min(80, +f.hold);
     if (f.weight === 'relative') o.weight = 'relative';
@@ -83,33 +85,20 @@
   };
 
   // ---------- what can be fitted ----------
-  F.targets = () => (E.sd.compile(), E.sd.nodes.filter(n => n._nm && n.type !== 'param' && n.type !== 'noise'));
-  const constant = s => String(s).trim() !== '' && Number.isFinite(+s);
-  F.knobs = () => {
-    E.sd.compile();
-    return E.sd.nodes.flatMap(n =>
-      !n._nm
-        ? []
-        : n.type === 'param'
-          ? [{ nm: n._nm, n, kind: 'param', v: +n.props.value }]
-          : n.type === 'stock' && constant(n.props.init)
-            ? [{ nm: n._nm, n, kind: 'start', v: +n.props.init }]
-            : []
-    );
-  };
+  F.knobs = (f = E.doc.fit) => F.source(f).knobs;
   // the slider's own range when it holds the value, else a decade either way
   F.bounds = k => {
-    const a = +k.n.props.min,
-      b = +k.n.props.max;
-    if (k.kind === 'param' && b > a && k.v >= a && k.v <= b) return [a, b];
+    if (k.kind === 'param' && k.hi > k.lo && k.v >= k.lo && k.v <= k.hi) return [k.lo, k.hi];
     const m = Math.abs(k.v) || 1;
     return k.v < 0 ? [-10 * m, -m / 10] : k.kind === 'start' ? [k.v ? m / 5 : 0, m * 5] : [m / 10, m * 10];
   };
-  F.autoMap = (D, map = {}) => {
-    const els = F.targets().map(n => n._nm),
-      low = s => E.ident(s).toLowerCase();
+  // same names match by themselves; so does a lone column with a block that gives a single series
+  F.autoMap = (D, map = {}, S = F.source(E.doc.fit)) => {
+    const els = S.names,
+      low = s => E.ident(s).toLowerCase(),
+      only = S.id && els.length === 1 && D.names.length === 1 ? els[0] : '';
     return Object.fromEntries(
-      D.names.map(c => [c, c in map ? map[c] : els.find(e => e === c) || els.find(e => low(e) === low(c)) || ''])
+      D.names.map(c => [c, c in map ? map[c] : els.find(e => e === c) || els.find(e => low(e) === low(c)) || only])
     );
   };
 
@@ -146,40 +135,124 @@
     }
     return cols;
   };
+  // How the errors scatter, and what that means for the values. Each column gets its own size s2 and carry-over
+  // rho (error = rho * last error + something new). A fit absorbs part of its errors, so what is left over looks
+  // smaller and less linked than the errors were: s2 and rho are set so that the leftovers they predict match the
+  // leftovers seen. X = slopes (scaled), G = (X'X)^-1; returns C, the covariance of the scaled values.
+  F.scatter = (train, res, X, G, p) => {
+    const m = X.length,
+      cols = [];
+    train.forEach((q, i) => (cols[q.k] ||= { ix: [] }).ix.push(i));
+    const dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0),
+      XG = train.map((_, i) => G.map(g => g.reduce((s, v, a) => s + v * X[a][i], 0)));
+    for (const c of cols) {
+      const e = c.ix.map(i => res[i]),
+        dt = c.ix.slice(1).map((i, k) => train[i].t - train[c.ix[k]].t),
+        mid = dt.filter(d => d > 0).sort((a, b) => a - b),
+        unit = mid[mid.length >> 1] || 1;
+      c.gap = dt.map(d => (d > 0 ? d / unit : 1));
+      c.sse = dot(e, e);
+      c.r1 = c.sse > 0 ? dot(e.slice(1), e) / c.sse : 0;
+      c.rho = 0;
+      c.s2 = c.sse / Math.max(1, c.ix.length - (p * c.ix.length) / train.length);
+    }
+    // V X for one column, by a pass each way (the links between readings depend only on the gaps)
+    const spread = c => {
+      const n = c.ix.length,
+        w = c.gap.map(g => Math.pow(c.rho, g)),
+        W = c.ix.map(() => new Array(m).fill(0));
+      for (let a = 0; a < m; a++) {
+        const x = c.ix.map(i => X[a][i]);
+        let f = 0,
+          b = 0;
+        for (let i = 0; i < n; i++) W[i][a] += f = (i ? f * w[i - 1] : 0) + x[i];
+        for (let i = n - 1; i >= 0; i--) {
+          b = i < n - 1 ? (b + x[i + 1]) * w[i] : 0;
+          W[i][a] += b;
+        }
+        for (let i = 0; i < n; i++) W[i][a] *= c.s2;
+      }
+      return { w, W };
+    };
+    const meat = S =>
+      X.map((_, a) =>
+        X.map((_, b) => cols.reduce((s, c, k) => s + c.ix.reduce((q, i, j) => q + X[a][i] * S[k].W[j][b], 0), 0))
+      );
+    let S = cols.map(spread),
+      B = meat(S);
+    for (let it = 0; it < 60; it++) {
+      let move = 0;
+      const next = cols.map((c, k) => {
+        const { w, W } = S[k],
+          at = (i, j) => {
+            const a = XG[c.ix[i]],
+              b = XG[c.ix[j]];
+            let v = i === j ? c.s2 : c.s2 * w[i];
+            v -= dot(a, W[j]) + dot(b, W[i]);
+            for (let x = 0; x < m; x++) for (let y = 0; y < m; y++) v += a[x] * B[x][y] * b[y];
+            return v;
+          };
+        let den = 0,
+          lag = 0;
+        for (let i = 0; i < c.ix.length; i++) {
+          den += at(i, i);
+          if (i) lag += at(i - 1, i);
+        }
+        if (!(den > 0)) return c;
+        const rho = c.ix.length < 6 ? 0 : Math.min(0.98, Math.max(0, c.rho + (c.r1 - lag / den)));
+        move = Math.max(move, Math.abs(rho - c.rho), Math.abs(c.sse / den - 1));
+        return { rho, s2: c.s2 * Math.min(4, Math.max(0.25, c.sse / den)) };
+      });
+      cols.forEach((c, k) => Object.assign(c, { rho: next[k].rho, s2: next[k].s2 }));
+      S = cols.map(spread);
+      B = meat(S);
+      if (move < 1e-4) break;
+    }
+    // linked errors carry less information, so they also count for fewer degrees of freedom
+    let one = 0,
+      two = 0;
+    for (const c of cols) {
+      let f = 0,
+        q = 0;
+      c.ix.forEach((_, i) => {
+        f = i ? (f + 1) * Math.pow(c.rho, 2 * c.gap[i - 1]) : 0;
+        q += 1 + 2 * f;
+      });
+      one += c.s2 * c.ix.length;
+      two += c.s2 * c.s2 * q;
+    }
+    const mul = (P, Q) => P.map(r => Q[0].map((_, j) => r.reduce((s, v, k) => s + v * Q[k][j], 0)));
+    return {
+      C: m ? mul(mul(G, B), G) : [],
+      df: Math.max(1, (two > 0 ? (one * one) / two : train.length) - p),
+      cols: cols.map(c => ({ s2: c.s2, rho: c.rho, r1: c.r1 }))
+    };
+  };
   const gram = J => J.map(a => J.map(b => a.reduce((s, v, i) => s + v * b[i], 0)));
 
-  // the model, as far as a fit can see it: a change here makes a running or finished fit out of date
-  const signature = skip =>
-    JSON.stringify([
-      E.doc.sim.dt,
-      E.doc.sim.method,
-      E.sd.nodes.map(n => {
-        const p = Object.assign({}, n.props);
-        if (skip) for (const k of ['value', 'min', 'max', 'init']) delete p[k];
-        return [n.id, n.type, p];
-      })
-    ]);
-
-  const keyOf = f => signature(true) + JSON.stringify(F.clean(f));
+  // a change to the model, the data or the settings makes a finished fit out of date
+  const keyOf = f => ((f = F.clean(f)), F.source(f).signature(f.free) + JSON.stringify(f));
 
   // everything a fit needs, checked, with messages a person can act on
   F.setup = f => {
-    E.sd.compile();
-    const D = F.parse(f.csv),
-      bad = E.sd.nodes.find(n => E.getRt(n).err);
+    if (f.of && !E.byId(f.of)) throw new Error('The block this fit was set up for is gone. Choose another.');
+    const S = F.source(f),
+      D = F.parse(f.csv);
     if (!D) throw new Error('Paste or load data first.');
-    if (bad) throw new Error(`Fix ${bad.props.name} first: ${E.getRt(bad).err}`);
-    const map = F.autoMap(D, f.map),
-      els = new Set(F.targets().map(n => n._nm)),
+    if (S.problem()) throw new Error(S.problem());
+    const map = F.autoMap(D, f.map, S),
+      els = new Set(S.names),
       t0 = Number.isFinite(f.t0) ? f.t0 : F.autoT0(D),
       rel = f.weight === 'relative';
     const use = D.names.map((c, j) => ({ c, j, el: map[c] })).filter(q => q.el);
-    for (const q of use) if (!els.has(q.el)) throw new Error(`Column ${q.c}: the model has no element named ${q.el}.`);
+    for (const q of use)
+      if (!els.has(q.el))
+        throw new Error(`Column ${q.c}: the ${S.id ? 'block' : 'model'} has no element named ${q.el}.`);
     if (!use.length) throw new Error('Match at least one data column to a model element.');
-    const knobs = F.knobs(),
+    const knobs = S.knobs,
       free = Object.entries(f.free).map(([nm, [lo, hi]]) => {
         const k = knobs.find(q => q.nm === nm);
-        if (!k) throw new Error(`${nm} is not a parameter or a stock with a number as its initial value.`);
+        if (!k) throw new Error(`${nm} is not a parameter, or a starting value given as a number.`);
         if (!(hi > lo)) throw new Error(`${nm}: the upper limit must be above the lower one.`);
         const lg = lo > 0 && hi / lo >= 20;
         return {
@@ -212,10 +285,10 @@
     if (train.length <= free.length)
       throw new Error(`${train.length} data points cannot fix ${free.length} values. Free fewer or add data.`);
     const T = times[times.length - 1],
-      steps = Math.ceil(T / (+E.doc.sim.dt || 0.05));
+      steps = S.steps(T);
     if (steps > 50000)
       throw new Error(
-        `The data ends at t = ${E.fmt(T)}, which is ${steps} steps of dt = ${E.doc.sim.dt}. Raise dt or change what counts as t = 0.`
+        `The data ends at t = ${E.fmt(T)}, which is ${steps} steps of dt = ${E.fmt(S.dt)}. Raise dt, change the time unit, or change what counts as t = 0.`
       );
     use.forEach((q, k) => {
       const y = train.filter(p => p.k === k).map(p => p.y),
@@ -224,24 +297,24 @@
       // each column counts by its own spread, so large units do not drown small ones
       q.s = rel ? 1 : Math.sqrt(y.reduce((a, b) => a + (b - m) ** 2, 0) / y.length) || Math.abs(m) || 1;
     });
-    return { D, t0, rel, use, free, pts, train, times, T, steps, early, outs: [...new Set(use.map(q => q.el))] };
+    return { S, D, t0, rel, use, free, pts, train, times, T, early, outs: [...new Set(use.map(q => q.el))] };
   };
 
   // Generator: yields {done, best} between model runs so the page stays live; returns the result.
   F.solve = function* (f) {
     const P = F.setup(f),
-      { free, use, train, rel, outs, T } = P,
+      { S, free, use, train, rel, outs, T } = P,
       p = free.length,
-      sig = signature(false),
+      sig = S.signature(),
       doc = E.doc;
     let runs = 0,
       best = null;
     const over = u => Object.fromEntries(free.map((k, j) => [k.nm, k.to(u[j])]));
     const go = (ov, at) => {
-      if (E.doc !== doc || (E.sd.compile(), signature(false)) !== sig)
+      if (E.doc !== doc || S.signature() !== sig)
         throw new Error('The model changed while it was being fitted. Fit again.');
       runs++;
-      return E.sd.run(ov, T, outs, 0, P.steps, at);
+      return S.run(ov, T, outs, at);
     };
     const at = P.times,
       ix = new Map(at.map((t, i) => [t, i]));
@@ -254,15 +327,24 @@
     const sse = r => (r ? r.reduce((s, v) => s + v * v, 0) : Infinity);
     const note = () => ({ runs, best: best ? best.s : Infinity });
 
-    const solveFrom = function* (u) {
+    // random blocks give a rough surface: wide difference steps, and no polishing below the roughness
+    const dh = S.noisy ? 0.04 : 1e-5,
+      most = S.noisy ? 12 : 80,
+      least = S.noisy ? 2e-3 : 1e-9;
+    // from u to the nearest best fit; `hold` is a value that stays where it is
+    const solveFrom = function* (u, hold = -1, tries = most, enough = least) {
       let r = resid(go(over(u), at)),
         s = sse(r),
         lam = 1e-2;
       if (!r) return null;
-      for (let it = 0; it < 80; it++) {
+      for (let it = 0; it < tries; it++) {
         const J = [];
         for (let j = 0; j < p; j++) {
-          const h = u[j] > 0.5 ? -1e-5 : 1e-5,
+          if (j === hold) {
+            J.push(r.map(() => 0));
+            continue;
+          }
+          const h = u[j] > 0.5 ? -dh : dh,
             q = u.slice();
           q[j] += h;
           const r2 = resid(go(over(q), at));
@@ -270,12 +352,12 @@
           yield note();
         }
         const g = J.map(a => a.reduce((x, v, i) => x + v * r[i], 0)),
-          act = u.map((v, j) => j).filter(j => !(u[j] <= 0 && g[j] < 0) && !(u[j] >= 1 && g[j] > 0));
+          act = u.map((v, j) => j).filter(j => j !== hold && !(u[j] <= 0 && g[j] < 0) && !(u[j] >= 1 && g[j] > 0));
         if (!act.length) break;
         const A = gram(act.map(j => J[j])),
           top = Math.max(...A.map((a, i) => a[i])) || 1;
         let gain = 0;
-        for (let tr = 0; tr < 10; tr++) {
+        for (let tr = 0; tr < (S.noisy ? 5 : 10); tr++) {
           const d = E.solve(
             A.map((a, i) => a.map((v, c) => (i === c ? v * (1 + lam) + 1e-9 * top : v))),
             act.map(j => g[j])
@@ -297,7 +379,7 @@
           }
           lam *= 5;
         }
-        if (gain < 1e-9) break;
+        if (gain < enough) break;
       }
       return { u, s, r };
     };
@@ -305,7 +387,7 @@
     // starts: the present values, then the best of an even spread over the allowed box
     const now = free.map(k => k.from(k.v)),
       pool = [];
-    for (let i = 1; i <= Math.min(80, 16 + 8 * p); i++) {
+    for (let i = 1; i <= (S.noisy ? Math.min(40, 10 + 6 * p) : Math.min(80, 16 + 8 * p)); i++) {
       const u = free.map((_, j) => halton(i, PRIMES[j]));
       pool.push({ u, s: sse(resid(go(over(u), at))) });
       yield note();
@@ -316,7 +398,7 @@
       now,
       ...pool
         .filter(q => Number.isFinite(q.s))
-        .slice(0, 5)
+        .slice(0, S.noisy ? 2 : 5)
         .map(q => q.u)
     ]) {
       const e = yield* solveFrom(u);
@@ -326,37 +408,93 @@
     }
     if (!best) throw new Error('No starting point gave a finite run. Narrow the limits or reduce dt.');
 
-    // ---------- uncertainty: linear about the optimum ----------
+    // ---------- uncertainty ----------
+    // First linear about the optimum, allowing for errors that carry over from one reading to the next.
+    // Then, for each value, the others are fitted again along the way, so a lopsided range comes out lopsided.
     const n = train.length,
-      df = n - p,
-      s2 = best.s / df,
-      tq = t95(df),
       grid = Array.from({ length: 161 }, (_, i) => (T * i) / 160),
       all = [...new Set([...grid, ...at])].sort((a, b) => a - b),
       gi = new Map(all.map((t, i) => [t, i])),
-      fine = u => go(over(u), all);
-    const mid = fine(best.u),
+      fine = u => go(over(u), all),
       val = (r, k, t) => r[use[k].el].y[gi.get(t)];
-    const Jg = [], // d(model)/du at every time, per free value
-      Jr = []; // the same, scaled as the residuals are
-    for (let j = 0; j < p; j++) {
-      const a = best.u.slice(),
-        b = best.u.slice();
-      a[j] = Math.min(1, a[j] + 1e-4);
-      b[j] = Math.max(0, b[j] - 1e-4);
-      const ra = fine(a),
-        rb = fine(b),
-        w = a[j] - b[j];
-      yield note();
-      Jg.push(use.map(q => all.map((_, i) => (ra[q.el].y[i] - rb[q.el].y[i]) / w)));
-      Jr.push(train.map(q => (lin(val(ra, q.k, q.t), q.k) - lin(val(rb, q.k, q.t), q.k)) / w));
-    }
-    const len = Jr.map(a => Math.sqrt(a.reduce((s, v) => s + v * v, 0))),
-      atEdge = best.u.map(v => (v <= 1e-6 ? 'lo' : v >= 1 - 1e-6 ? 'hi' : null)),
+    let mid, Jg, len, atEdge, live, G, tangled, V, tq, cov, ranges;
+    for (let round = 0; ; round++) {
+      mid = fine(best.u);
+      Jg = []; // d(model)/du at every time, per free value
+      const Jr = [], // the same, scaled as the residuals are
+        w0 = S.noisy ? 0.05 : 1e-4;
+      for (let j = 0; j < p; j++) {
+        const a = best.u.slice(),
+          b = best.u.slice();
+        a[j] = Math.min(1, a[j] + w0);
+        b[j] = Math.max(0, b[j] - w0);
+        const ra = fine(a),
+          rb = fine(b),
+          w = a[j] - b[j];
+        yield note();
+        Jg.push(use.map(q => all.map((_, i) => (ra[q.el].y[i] - rb[q.el].y[i]) / w)));
+        Jr.push(train.map(q => (lin(val(ra, q.k, q.t), q.k) - lin(val(rb, q.k, q.t), q.k)) / w));
+      }
+      len = Jr.map(a => Math.sqrt(a.reduce((s, v) => s + v * v, 0)));
+      atEdge = best.u.map(v => (v <= 1e-6 ? 'lo' : v >= 1 - 1e-6 ? 'hi' : null));
       live = len.map((v, j) => j).filter(j => len[j] > 1e-7 && Number.isFinite(len[j]) && !atEdge[j]);
-    const Ci = invert(gram(live.map(j => Jr[j].map(v => v / len[j]))));
-    const tangled = !Ci || Ci.some((c, i) => !(c[i] > 0) || c[i] > 1e7);
-    const cov = (a, b) => (tangled ? NaN : (s2 * Ci[a][b]) / (len[live[a]] * len[live[b]]));
+      const X = live.map(j => Jr[j].map(v => v / len[j]));
+      G = invert(gram(X));
+      tangled = !G || G.some((c, i) => !(c[i] > 0) || c[i] > 1e7);
+      V = F.scatter(train, best.r, tangled ? [] : X, tangled ? [] : G, p);
+      tq = t95(V.df);
+      cov = (a, b) => (tangled ? NaN : V.C[a][b] / (len[live[a]] * len[live[b]]));
+      ranges = {};
+      if (tangled || S.noisy || best.s < 1e-12 * n) break;
+      let better = null;
+      for (const [i, j] of live.entries()) {
+        // the rise in squared error that marks the end of the range; exact when the model is linear
+        const need = (tq * tq * V.C[i][i]) / G[i][i],
+          reach = tq * Math.sqrt(cov(i, i)),
+          end = { lo: null, hi: null };
+        for (const side of ['lo', 'hi']) {
+          const sgn = side === 'lo' ? -1 : 1,
+            room = side === 'lo' ? best.u[j] : 1 - best.u[j];
+          let a = 0, // inside the range, with its height as a share of the end
+            za = 0,
+            b = null, // outside
+            zb = 0,
+            d = Math.min(reach, room),
+            warm = best.u;
+          for (let k = 0; k < 9; k++) {
+            const u = warm.slice();
+            u[j] = best.u[j] + sgn * d;
+            const e = yield* solveFrom(u, j, 12, 1e-4);
+            if (e && e.s < best.s * (1 - 1e-4) - 1e-12) better = !better || e.s < better.s ? e : better;
+            const z = e ? Math.sqrt(Math.max(0, e.s - best.s) / need) : 9;
+            if (Math.abs(z - 1) < 0.01) {
+              a = d;
+              za = 1;
+              b = d;
+              break;
+            }
+            if (z < 1) {
+              a = d;
+              za = z;
+              warm = e.u;
+              if (d >= room) break;
+            } else {
+              b = d;
+              zb = Math.min(z, 9);
+            }
+            d =
+              b === null
+                ? Math.min(room, d * Math.min(4, Math.max(1.2, 1.05 / Math.max(z, 0.05))))
+                : a + (b - a) * Math.min(0.9, Math.max(0.1, (1 - za) / (zb - za)));
+          }
+          end[side] = { u: best.u[j] + sgn * a, open: b === null };
+        }
+        ranges[j] = end;
+      }
+      if (!better || round === 2) break;
+      best = yield* solveFrom(better.u); // the search along the range found a better fit: start again from it
+      ends.push(best.s);
+    }
     const est = free.map((k, j) => {
       const e = { name: k.nm, kind: k.kind, was: k.v, value: k.to(best.u[j]), limits: [k.lo, k.hi] },
         i = live.indexOf(j);
@@ -364,9 +502,15 @@
       else if (i < 0) e.flag = 'has no effect on this data';
       else if (tangled) e.flag = 'not fixed by this data';
       else {
-        const se = Math.sqrt(cov(i, i));
-        e.ci = [k.to(best.u[j] - tq * se), k.to(best.u[j] + tq * se)];
-        if (2 * tq * se > 1) e.flag = 'loosely fixed: the range is wider than its limits';
+        const se = tq * Math.sqrt(cov(i, i)),
+          c = ranges[j],
+          lo = c ? c.lo.u : Math.max(0, best.u[j] - se),
+          hi = c ? c.hi.u : Math.min(1, best.u[j] + se),
+          open = [c ? c.lo.open : best.u[j] - se < 0, c ? c.hi.open : best.u[j] + se > 1];
+        e.ci = [k.to(lo), k.to(hi)];
+        if (open[0] && open[1]) e.flag = 'loosely fixed: anything between its limits fits this data';
+        else if (open[0] || open[1])
+          e.flag = `loosely fixed: this data also allows values ${open[0] ? 'below its lower' : 'above its upper'} limit`;
       }
       return e;
     });
@@ -404,26 +548,19 @@
         if (!(o.test.rmse < o.test.naive))
           notes.push(`${q.c}: on the held-back data the model does no better than repeating the last value.`);
       }
-      const z = tr.map(x => lin(x.y, k) - lin(val(mid, k, x.t), k));
-      const den = z.reduce((s, v) => s + v * v, 0),
-        r1 = den > 0 ? z.slice(1).reduce((s, v, i) => s + v * z[i], 0) / den : 0;
+      const { r1, rho } = V.cols[k];
+      o.carry = rho;
       if (tr.length >= 8 && r1 > 2 / Math.sqrt(tr.length) && o.r2 < 0.9999)
         notes.push(
-          `${q.c}: neighbouring errors run the same way, so the model misses a pattern and the ranges are too narrow.`
+          `${q.c}: neighbouring errors run the same way (each carries over about ${Math.round(rho * 100)}% of the last), so the model may miss a pattern. The ranges are widened to allow for it.`
         );
       return o;
     });
-    const agree = ends.filter(s => s <= best.s * 1.01 + 1e-12).length;
+    const agree = ends.filter(s => s <= best.s * (S.noisy ? 1.1 : 1.01) + 1e-12).length;
     if (ends.length > 1 && agree === 1)
       notes.push('Only one start reached this fit, so a better one may exist. Narrow the limits and fit again.');
     if (P.early) notes.push(`${P.early} values before t = 0 were left out.`);
-    if (E.sd.nodes.some(o => o.type === 'noise'))
-      notes.push('Noise uses one fixed random run, so the fit follows that run.');
-    const eq = new Set(
-      E.sd.nodes.flatMap(o => E.idents([o.props.eq, o.props.input, o.props.init].filter(Boolean).join(' ')))
-    );
-    for (const [k] of E.sd.ext || [])
-      if (eq.has(k)) notes.push(`${k} is an operator block: the fit holds its present output still.`);
+    notes.push(...S.notes());
 
     // 95% range for a new reading: parameter uncertainty plus the scatter of the data
     const curves = use.map((q, k) => {
@@ -432,7 +569,7 @@
           if (tangled) return NaN;
           let v = 0;
           live.forEach((a, x) => live.forEach((b, w) => (v += Jg[a][k][i] * Jg[b][k][i] * cov(x, w))));
-          return tq * Math.sqrt(Math.max(0, v) + s2 * (rel ? y[i] ** 2 : q.s ** 2));
+          return tq * Math.sqrt(Math.max(0, v) + V.cols[k].s2 * (rel ? y[i] ** 2 : q.s ** 2));
         });
       return {
         column: q.c,
@@ -471,25 +608,13 @@
   // a result holds for one structure and one set of data and settings; applying it does not make it stale
   F.result = () => {
     if (!F.last || !E.doc.fit) return null;
-    E.sd.compile();
     return F.last.key === keyOf(E.doc.fit) ? F.last : null;
   };
   const sig3 = v => E.fmt(+v.toPrecision(3));
   const round = v => +v.toPrecision(5);
   F.apply = r => {
     const K = F.knobs();
-    for (const e of r.est) {
-      const k = K.find(q => q.nm === e.name);
-      if (!k) continue;
-      const v = round(e.value),
-        p = k.n.props;
-      if (k.kind === 'start') p.init = String(v);
-      else {
-        p.value = v;
-        if (v < +p.min) p.min = v;
-        if (v > +p.max) p.max = v;
-      }
-    }
+    for (const e of r.est) K.find(q => q.nm === e.name)?.set(round(e.value));
     E.touch();
   };
   F.applied = r => {
@@ -536,25 +661,25 @@
   F.cancel = () => (F.job = null);
 
   // ---------- data against the model as it is set now ----------
-  F.view = el => {
+  F.view = (el, col) => {
     const f = F.clean(E.doc.fit),
       D = f && F.parse(f.csv);
     if (!D) return null;
-    E.sd.compile();
-    const map = F.autoMap(D, f.map),
-      j = D.names.findIndex(c => (el ? map[c] === el : map[c]));
+    const S = F.source(f),
+      map = F.autoMap(D, f.map, S),
+      j = D.names.findIndex(c => (col ? c === col : el ? map[c] === el : map[c]));
     if (j < 0) return null;
     const nm = map[D.names[j]],
       t0 = Number.isFinite(f.t0) ? f.t0 : F.autoT0(D),
       pts = D.t.map((t, i) => ({ t: t - t0, y: D.cols[j][i] })).filter(p => Number.isFinite(p.y));
-    if (!pts.length || !E.sd.byName[nm]) return null;
+    if (!pts.length || !S.names.includes(nm)) return null;
     const T = Math.max(pts[pts.length - 1].t, 1e-9),
-      steps = Math.ceil(T / (+E.doc.sim.dt || 0.05));
+      steps = S.steps(T);
     if (steps > 50000) throw new Error('Too many steps to the last data point: raise dt or set t = 0.');
     const at = [...new Set([...Array.from({ length: 241 }, (_, i) => (T * i) / 240), ...pts.map(p => p.t)])]
         .filter(t => t >= 0)
         .sort((a, b) => a - b),
-      y = E.sd.run(null, T, [nm], 0, steps, at)[nm].y,
+      y = S.run(null, T, [nm], at)[nm].y,
       ix = new Map(at.map((t, i) => [t, i])),
       seen = pts.filter(p => p.t >= 0),
       m = seen.reduce((s, p) => s + p.y, 0) / seen.length,
@@ -563,7 +688,12 @@
     return { column: D.names[j], element: nm, t0, pts, t: at, y, r2 };
   };
 
-  const subject = n => E.inputs(n).find(s => E.sd.isEl(s) && s.type !== 'param' && s._nm);
+  const subject = n => E.inputs(n).find(s => (E.sd.isEl(s) && s.type !== 'param' && s._nm) || F.canFit(s)),
+    // which series: a linked block may hold several, so the graph can name the data column
+    wanted = n => {
+      const s = subject(n);
+      return [s && E.sd.isEl(s) ? s._nm : null, String(n.props.column || '').trim()];
+    };
   E.variant('graph', 'fit', {
     label: 'Data and fit',
     group: 'VIEWS',
@@ -571,21 +701,24 @@
     h: 240,
     sink: true,
     help: 'Measured data as dots against the model run from t = 0 with the settings now. After a fit it adds the fitted curve and the 95% range for new readings; held-back dots are hollow. Load data and fit in the MAP panel.',
-    accepts: s => E.sd.isEl(s) && s.type !== 'param',
+    accepts: s => (E.sd.isEl(s) && s.type !== 'param') || F.canFit(s),
+    props: { column: { def: '', kind: 'text', label: 'data column (blank: the first that matches)' } },
     title: n => 'DATA AND FIT' + (subject(n) ? ' · ' + E.nameOf(subject(n)) : ''),
     init: () => ({}),
     axes: n => ['t', subject(n) ? E.nameOf(subject(n)) : 'value'],
     look(n) {
       const rt = E.getRt(n);
-      E.sd.compile();
-      const s = subject(n),
-        key = JSON.stringify([signature(false), E.doc.fit, s && s._nm]);
+      const at = wanted(n),
+        s = subject(n),
+        other = s && F.canFit(s) && s.id !== F.source(E.doc.fit).id,
+        key = JSON.stringify([F.source(E.doc.fit).signature(), E.doc.fit, at, other]);
       if (rt.key !== key || rt.last !== F.last) {
         rt.key = key;
         rt.last = F.last;
         rt.D = rt.bad = null;
         try {
-          rt.D = F.view(s && s._nm);
+          if (other) throw new Error(`The data is matched to another model, not ${E.nameOf(s)}.`);
+          rt.D = F.view(...at);
         } catch (e) {
           rt.bad = e.message;
         }
@@ -713,8 +846,12 @@
       i.click();
     };
     ins.append(h('div', { cls: 'ih sub' }, 'FIT TO DATA', null));
-    if (!F.knobs().length || !F.targets().length)
-      return help('Fitting needs a stock-and-flow model with at least one Parameter node.');
+    const from = F.sources(),
+      S = F.source(f);
+    if (!from.length)
+      return help(
+        'Fitting needs a stock-and-flow model with at least one Parameter node, or a block that makes a time series: ODE system, discrete map, stochastic reactions, agent epidemic, network, Kuramoto oscillators or replicator dynamics.'
+      );
     if (!f) {
       help('Load measurements and let them set the parameters: time in the first column, one column per series.');
       ins.append(
@@ -764,9 +901,24 @@
     }
     if (!D) return;
 
+    if (from.length > 1 || f.of)
+      ins.append(
+        h(
+          'label',
+          { cls: 'fld' },
+          h('span', { cls: 'fl' }, 'fit this'),
+          h(
+            'select',
+            { on: { change: e => set({ ...f, of: e.target.value, map: {}, free: {} }) } },
+            from.map(o => h('option', { value: o.id, selected: o.id === S.id }, o.label))
+          )
+        )
+      );
+    if (S.problem()) return help(S.problem(), ' bad');
+
     // columns -> elements
-    const map = F.autoMap(D, f.map),
-      els = F.targets().map(n => n._nm);
+    const map = F.autoMap(D, f.map, S),
+      els = S.names;
     for (const c of D.names)
       ins.append(
         h(
@@ -828,7 +980,7 @@
         ['fit', 'now', 'from', 'to'].map(s => h('th', {}, s))
       )
     );
-    for (const k of F.knobs()) {
+    for (const k of S.knobs) {
       const on = f.free[k.nm],
         b = on || F.bounds(k);
       const lim = i =>
@@ -855,7 +1007,7 @@
             {},
             h(
               'label',
-              { title: k.kind === 'start' ? 'starting value of this stock' : 'parameter' },
+              { title: k.kind === 'start' ? 'starting value' : 'parameter' },
               h('input', {
                 type: 'checkbox',
                 checked: !!on,
@@ -905,7 +1057,7 @@
       );
       return;
     }
-    const first = E.sd.byName[Object.values(map).find(Boolean)];
+    const first = S.id ? E.byId(S.id) : E.sd.byName[Object.values(map).find(Boolean)];
     ins.append(
       h(
         'div',
@@ -954,7 +1106,11 @@
           `${c.test.n} values the fit never saw; the second number is the error of simply repeating the last value it did see`
         );
     }
-    row('starts that agree', `${r.agree} of ${r.starts}`, 'Separate searches that ended within 1% of the best fit');
+    row(
+      'starts that agree',
+      `${r.agree} of ${r.starts}`,
+      'Separate searches that ended close to the best fit (within 1%, or 10% for random blocks)'
+    );
     ins.append(h('div', { cls: 'tbw' }, res), q);
     for (const e of r.est) if (e.flag) help(`${e.name} ${e.flag}.`, ' bad');
     for (const s of r.notes) help(s);
@@ -967,16 +1123,18 @@
           ? null
           : btn(
               'APPLY',
-              () => (F.apply(r), E.commit(), E.sd.restart(), ui.refresh(), ui.toast('fitted values applied')),
+              () => (F.apply(r), E.commit(), S.restart(), ui.refresh(), ui.toast('fitted values applied')),
               'pri',
               'check'
             ),
-        btn('SAVE AS SCENARIO', () => {
-          F.scenario(r, 'fitted');
-          E.commit();
-          ui.refresh();
-          ui.toast('saved as "fitted"');
-        })
+        S.id
+          ? null
+          : btn('SAVE AS SCENARIO', () => {
+              F.scenario(r, 'fitted');
+              E.commit();
+              ui.refresh();
+              ui.toast('saved as "fitted"');
+            })
       )
     );
     if (done) help('These values are in the model now.');

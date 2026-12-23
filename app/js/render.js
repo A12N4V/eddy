@@ -558,6 +558,14 @@
       ctx.stroke();
       R.text(ctx, tgt === 'low' ? '▼ below target' : '▲ above target', 2, -8, 9, { c: '#dc2626', w: 700, b: 'middle' });
     }
+    // open comments on this node
+    const notes = !st.export && E.share ? E.share.count(n.id) : 0;
+    if (notes) {
+      ctx.fillStyle = '#d97706';
+      rrect(ctx, n.w - 9, -9, 18, 14, 4);
+      ctx.fill();
+      R.text(ctx, String(notes), n.w, -2, 9, { c: '#fff', w: 700, a: 'center', b: 'middle' });
+    }
     if (st.sel && !st.export) {
       if (t.bare) {
         ctx.setLineDash([3, 3]);

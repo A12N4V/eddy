@@ -28,6 +28,8 @@ const ORDER = [
   'nodes_graph',
   'sysmap',
   'fit',
+  'fit_src',
+  'share',
   'import',
   'nodes_cyb',
   'nodes_fc',
@@ -202,6 +204,10 @@ const normalise = d => {
   if (scen.length) doc.scen = scen;
   const fit = E.fit.clean(d.fit);
   if (fit) doc.fit = fit;
+  const comments = E.share.cleanComments(d.comments),
+    versions = E.share.cleanVersions(d.versions);
+  if (comments.length) doc.comments = comments;
+  if (versions.length) doc.versions = versions;
   return { doc, problems };
 };
 
@@ -382,7 +388,14 @@ const build = spec => {
   const links = (spec.links || []).map((l, i) =>
     Object.assign({}, l, { id: 'l' + i, from: ref(l.from), to: ref(l.to) })
   );
-  const v = normalise({ title: spec.title, sim: spec.sim, scen: spec.scen, fit: spec.fit, nodes, links });
+  const fit = spec.fit && spec.fit.of ? { ...spec.fit, of: ref(spec.fit.of) } : spec.fit;
+  const comments = (spec.comments || []).map((c, i) => ({
+    id: 'c' + i,
+    at: Date.now(),
+    ...c,
+    node: c.node ? ref(c.node) : ''
+  }));
+  const v = normalise({ title: spec.title, sim: spec.sim, scen: spec.scen, fit, comments, nodes, links });
   v.problems.unshift(...problems);
   v.ids = keyToId;
   return v;
@@ -572,6 +585,41 @@ const TOOLS = [
     }
   },
   {
+    name: 'eddy_compare',
+    description:
+      'List what changed from one EDDY file to another (nodes, links, settings), or combine two people\'s copies. With `combine: true` the result starts from `a` ("mine"), takes what only `b` ("theirs") changed since the newest version both files hold, keeps `a` where both changed the same thing and lists those as `conflicts` (tell the user). Comments from both are kept. Give `to` to save the combined file.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        a: { type: 'string', description: 'path of the first .eddy.json file' },
+        b: { type: 'string', description: 'path of the second .eddy.json file' },
+        combine: { type: 'boolean' },
+        to: { type: 'string', description: 'path for the combined file (.json)' }
+      },
+      required: ['a', 'b']
+    },
+    run: a => {
+      const A = docFrom({ path: a.a }).doc,
+        B = docFrom({ path: a.b }).doc;
+      if (!a.combine) return { changes: E.share.diff(A, B) };
+      const base = E.share.common(A.versions, B.versions),
+        r = E.share.merge(base && base.doc, A, B),
+        all = new Map([...(A.versions || []), ...(B.versions || [])].map(v => [v.id, v])),
+        o = { since: base ? base.name : null, changes: E.share.diff(A, r.doc), conflicts: r.conflicts };
+      if (!base) o.note = 'The files share no version, so nothing was deleted and every difference is a conflict.';
+      if (r.twice.length) o.sameName = r.twice;
+      const v = normalise({ ...plain(r.doc), versions: [...all.values()].sort((p, q) => p.at - q.at) });
+      if (v.problems.length) o.problems = v.problems;
+      if (a.to) {
+        o.saved = path.resolve(a.to.replace(/^~/, os.homedir()));
+        if (!/\.json$/.test(o.saved)) throw new Error('to must end in .json');
+        fs.mkdirSync(path.dirname(o.saved), { recursive: true });
+        fs.writeFileSync(o.saved, JSON.stringify(Object.assign({ eddy: 1 }, v.doc, { v: E.FORMAT }), null, 1));
+      } else o.doc = v.doc;
+      return o;
+    }
+  },
+  {
     name: 'eddy_validate',
     description:
       'Check a document: schema, unknown types and props, link rules, then a short headless run that reports equation and runtime errors per node.',
@@ -698,7 +746,7 @@ const TOOLS = [
   {
     name: 'eddy_fit',
     description:
-      "Estimate a stock-and-flow model's parameters (and stock starting values) from measured data by bounded least squares from several starts. Returns each value with a 95% range and a flag when the data does not fix it, R2 and error per column, a held-back test, notes on fit problems, and the document with the fitted values applied. Report the flags and notes with the numbers: a high R2 alone does not show the model is right. A fit saved in doc.fit is used for anything left out here.",
+      "Estimate a model's parameters (and starting values) from measured data by bounded least squares from several starts. The model is the stock-and-flow one, or one block: ode, map, gillespie, agents, network (sis or kuramoto), kuramoto, replicator. Random blocks are fitted by the average of seeded runs, which takes longer. Returns each value with a 95% range (found by refitting along each value and widened when neighbouring errors are linked; carry = that link per column) and a flag when the data does not fix it, R2 and error per column, a held-back test, notes on fit problems, and the document with the fitted values applied. Report the flags and notes with the numbers: a high R2 alone does not show the model is right. A fit saved in doc.fit is used for anything left out here.",
     inputSchema: {
       type: 'object',
       properties: Object.assign(
@@ -708,11 +756,16 @@ const TOOLS = [
             description: 'data: time (or YYYY-MM-DD) first, then one column per series; blank = missing'
           },
           csvPath: { type: 'string', description: 'path to the CSV file, instead of csv' },
+          block: {
+            type: 'string',
+            description:
+              'key, id or label of the block to fit; leave out for the stock-and-flow model (or the only block). Its elements are its variables or series'
+          },
           map: { type: 'object', description: '{column: element name}; same names match by themselves' },
           free: {
             type: 'object',
             description:
-              '{name: [low, high]} to fit: parameters, or stocks (their starting value). null instead of limits takes the slider range. Default: every parameter'
+              '{name: [low, high]} to fit: parameters, or stocks and variables (their starting value). null instead of limits takes the slider range. Default: every parameter'
           },
           t0: {
             type: 'number',
@@ -736,7 +789,17 @@ const TOOLS = [
       const f = Object.assign({ map: {}, free: {} }, plain(v.doc.fit || {}));
       if (a.csvPath) f.csv = fs.readFileSync(path.resolve(a.csvPath.replace(/^~/, os.homedir())), 'utf8');
       for (const k of ['csv', 'map', 't0', 'hold', 'weight']) if (a[k] !== undefined) f[k] = a[k];
-      const knobs = E.fit.knobs();
+      if (a.block) {
+        const id = v.ids?.[a.block] || a.block,
+          n = E.byId(id) || E.doc.nodes.find(q => q.label === a.block);
+        if (!n) throw new Error(`block: no node "${a.block}"`);
+        if (!E.fit.canFit(n)) throw new Error(`block: a ${n.type} block has no time series that can be fitted`);
+        if (f.of !== n.id) f.free = {};
+        f.of = n.id;
+      }
+      const src = E.fit.source(f),
+        knobs = src.knobs;
+      if (src.problem()) throw new Error(src.problem());
       if (a.free || !Object.keys(f.free).length)
         f.free = Object.fromEntries(
           (a.free ? Object.entries(a.free) : knobs.filter(k => k.kind === 'param').map(k => [k.nm, null])).map(
@@ -744,7 +807,7 @@ const TOOLS = [
               const k = knobs.find(q => q.nm === nm);
               if (b && !(Array.isArray(b) && b.length === 2 && b.every(Number.isFinite)))
                 throw new Error(`free.${nm} must be [low, high] or null`);
-              if (!k) throw new Error(`free.${nm}: no parameter or stock with a numeric start has that name`);
+              if (!k) throw new Error(`free.${nm}: no parameter or starting value has that name`);
               return [nm, b || E.fit.bounds(k)];
             }
           )
@@ -754,6 +817,7 @@ const TOOLS = [
         num = o => JSON.parse(JSON.stringify(o, (_, x) => (typeof x === 'number' ? +x.toPrecision(5) : x)));
       E.fit.apply(r);
       const o = num({
+        fitted: src.label,
         values: r.est,
         columns: r.cols,
         notes: r.notes,

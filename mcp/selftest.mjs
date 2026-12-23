@@ -1,6 +1,9 @@
 // EDDY self-test: node mcp/selftest.mjs [--shard i/n]
-// With --shard, templates are split n ways and the other checks run in shard 1, so the parts can run side by side.
+// With --shard, templates are split n ways and the other checks by group, so the parts can run side by side.
 // Runs every template headless and checks invariants, plus the equation language and the engine fixes.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { E, install, step, TOOLS, run, build, docFrom, loadErrors } from './server.mjs';
 
 const arg = process.argv.indexOf('--shard'),
@@ -288,33 +291,39 @@ const basics = () => {
     ok(P[0].r.name === 'a' && P[0].role === 'driver', 'influence map: strongest driver on top: ' + P[0].r.name);
     ok(E.kinds.influence.csv(n)[0][2] === 'influence_strength', 'influence map: CSV says what is measured');
   }
+};
+const { model, truth, ts, csv, fit, free, val, fitFails } = (() => {
+  const model = (eq = 'r*S*(1-S/K)', extra = []) => ({
+    nodes: [
+      { key: 'S', type: 'stock', props: { name: 'S', init: '10' } },
+      { key: 'f', type: 'flow', props: { name: 'f', eq, from: '', to: 'S' } },
+      { key: 'r', type: 'param', props: { name: 'r', value: 0.1, min: 0, max: 2 } },
+      { key: 'K', type: 'param', props: { name: 'K', value: 50, min: 10, max: 500 } },
+      ...extra
+    ],
+    links: [],
+    sim: { dt: 0.05, method: 'rk4' }
+  });
+  const truth = t => 100 / (1 + 19 * Math.exp(-0.4 * t)),
+    ts = Array.from({ length: 21 }, (_, i) => i),
+    csv = (f, t0 = 0) => 'year,size\n' + ts.map(t => `${t + t0},${f(t)}`).join('\n'),
+    fit = a => TOOLS.find(t => t.name === 'eddy_fit').run({ map: { size: 'S' }, ...a }),
+    free = { r: [0, 2], K: [10, 500], S: [1, 50] },
+    val = o => Object.fromEntries(o.values.map(e => [e.name, e]));
+  const fitFails = a => {
+    try {
+      fit(a);
+      return '';
+    } catch (e) {
+      return e.message;
+    }
+  };
+
+  return { model, truth, ts, csv, fit, free, val, fitFails };
+})();
+const fitting = () => {
   // fitting to data: logistic growth with known r = 0.4, K = 100, start 5
   {
-    const model = (eq = 'r*S*(1-S/K)', extra = []) => ({
-      nodes: [
-        { key: 'S', type: 'stock', props: { name: 'S', init: '10' } },
-        { key: 'f', type: 'flow', props: { name: 'f', eq, from: '', to: 'S' } },
-        { key: 'r', type: 'param', props: { name: 'r', value: 0.1, min: 0, max: 2 } },
-        { key: 'K', type: 'param', props: { name: 'K', value: 50, min: 10, max: 500 } },
-        ...extra
-      ],
-      links: [],
-      sim: { dt: 0.05, method: 'rk4' }
-    });
-    const truth = t => 100 / (1 + 19 * Math.exp(-0.4 * t)),
-      ts = Array.from({ length: 21 }, (_, i) => i),
-      csv = (f, t0 = 0) => 'year,size\n' + ts.map(t => `${t + t0},${f(t)}`).join('\n'),
-      fit = a => TOOLS.find(t => t.name === 'eddy_fit').run({ map: { size: 'S' }, ...a }),
-      free = { r: [0, 2], K: [10, 500], S: [1, 50] },
-      val = o => Object.fromEntries(o.values.map(e => [e.name, e]));
-    const fails = a => {
-      try {
-        fit(a);
-        return '';
-      } catch (e) {
-        return e.message;
-      }
-    };
     let o = fit({ spec: model(), csv: csv(truth, 1990), free }),
       e = val(o);
     ok(
@@ -342,10 +351,10 @@ const basics = () => {
     ok(val(o).r.flag && !val(o).r.ci, 'fit: two values that only act as a sum are flagged');
     o = fit({ spec: model(undefined, q), csv: noisy, free: { ...free, q: [0, 2] } });
     ok(/no effect/.test(val(o).q.flag) && val(o).r.ci, 'fit: a value with no effect is flagged alone');
-    ok(/Tick at least one|must be/.test(fails({ spec: model(), csv: csv(truth), free: {} })), 'fit: nothing free');
-    ok(/no element/.test(fails({ spec: model(), csv: csv(truth), map: { size: 'Z' } })), 'fit: unknown element');
-    ok(/not a number/.test(fails({ spec: model(), csv: 't,size\n0,5\n1,abc\n2,4' })), 'fit: bad cell');
-    ok(/cannot fix/.test(fails({ spec: model(), csv: 't,size\n0,5\n1,6', free })), 'fit: too few points');
+    ok(/Tick at least one|must be/.test(fitFails({ spec: model(), csv: csv(truth), free: {} })), 'fit: nothing free');
+    ok(/no element/.test(fitFails({ spec: model(), csv: csv(truth), map: { size: 'Z' } })), 'fit: unknown element');
+    ok(/not a number/.test(fitFails({ spec: model(), csv: 't,size\n0,5\n1,abc\n2,4' })), 'fit: bad cell');
+    ok(/cannot fix/.test(fitFails({ spec: model(), csv: 't,size\n0,5\n1,6', free })), 'fit: too few points');
     // the live run is left as it was
     install(docFrom({ spec: model() }).doc);
     for (let i = 0; i < 60; i++) step(1 / 60);
@@ -358,6 +367,169 @@ const basics = () => {
     ok(P('0\t1\n1\t2').names[0] === 'y1', 'data: no header');
     ok(P('day,a\n2024-01-03,2\n2024-01-01,1').t.join() === '0,2', 'data: dates sorted, in days from the first');
     ok(P('t,a\n0,"1,200"').cols[0][0] === 1200, 'data: quoted thousands');
+  }
+};
+const ranges = seed => {
+  // ranges allow for errors that carry over from one reading to the next
+  {
+    install(docFrom({ spec: model() }).doc);
+    const R = E.rng(seed),
+      trials = 20;
+    let wide = 0,
+      hit = 0;
+    for (let i = 0; i < trials; i++) {
+      let e0 = 4 * E.gaussR(R);
+      const r = E.fit.now({
+        csv: csv(t => ((e0 = 0.7 * e0 + Math.sqrt(0.51) * 4 * E.gaussR(R)), truth(t) + e0)),
+        map: { size: 'S' },
+        free
+      });
+      const k = r.est.find(q => q.name === 'K').ci;
+      if (k && k[0] < 100 && k[1] > 100) hit++;
+      if (r.cols[0].carry > 0.3) wide++;
+    }
+    ok(hit >= trials * 0.75, `fit: ranges under linked errors hold the truth ${hit}/${trials}`);
+    ok(wide >= trials * 0.5, `fit: linked errors are noticed ${wide}/${trials}`);
+  }
+};
+const blocks = () => {
+  // blocks: each gives back the values its data was made with
+  const blockFit = (type, props, want, guess, col, free, T, st = 1) => {
+    const spec = p => ({ nodes: [{ key: 'b', type, props: p }], links: [] });
+    install(docFrom({ spec: spec({ ...props, ...want, seed: 9 }) }).doc);
+    const at = Array.from({ length: Math.floor(T / st) + 1 }, (_, i) => i * st),
+      y = E.fit.source({ of: E.doc.nodes[0].id }).run(null, T, [col], at)[col].y,
+      o = TOOLS.find(t => t.name === 'eddy_fit').run({
+        spec: spec({ ...props, ...guess, seed: 1 }),
+        block: 'b',
+        csv: 't,v\n' + at.map((t, i) => t + ',' + y[i]).join('\n'),
+        map: { v: col },
+        free
+      });
+    ok(o.doc.fit.of === o.doc.nodes[0].id, `fit ${type}: the document says which block`);
+    return Object.fromEntries(o.values.map(q => [q.name, q.value]));
+  };
+  const near = (a, b, tol) => Math.abs(a - b) <= tol * Math.abs(b);
+  let g = blockFit(
+    'ode',
+    { eqs: 'dS/dt = r*S*(1 - S/K)', init: 'S=5' },
+    { params: 'r = 0.4 [0, 2]\nK = 100 [10, 500]' },
+    { params: 'r = 0.1 [0, 2]\nK = 50 [10, 500]' },
+    'S',
+    { r: [0, 2], K: [10, 500] },
+    20
+  );
+  ok(near(g.r, 0.4, 0.01) && near(g.K, 100, 0.01), 'fit ode: ' + JSON.stringify(g));
+  g = blockFit(
+    'map',
+    { eqs: "x' = r*x*(1 - x)", init: 'x=0.2' },
+    { params: 'r = 3.3 [1, 4]' },
+    { params: 'r = 2 [1, 4]' },
+    'x',
+    { r: [1, 3.5] },
+    15
+  );
+  ok(near(g.r, 3.3, 0.01), 'fit map: ' + JSON.stringify(g));
+  g = blockFit(
+    'gillespie',
+    {},
+    { params: 'beta = 0.3 [0, 1]\ngamma = 0.1 [0, 0.5]\nN = 200 [10, 2000]' },
+    { params: 'beta = 0.5 [0, 1]\ngamma = 0.2 [0, 0.5]\nN = 200 [10, 2000]' },
+    'I',
+    { beta: [0, 1], gamma: [0, 0.5] },
+    80,
+    4
+  );
+  ok(near(g.beta, 0.3, 0.15) && near(g.gamma, 0.1, 0.15), 'fit gillespie: ' + JSON.stringify(g));
+  g = blockFit('replicator', {}, { eps: -0.1 }, { eps: 0.1 }, 'x1', { eps: [-0.5, 0.5] }, 30);
+  ok(near(g.eps, -0.1, 0.05), 'fit replicator: ' + JSON.stringify(g));
+  ok(
+    /no time series/.test(
+      fitFails({ spec: { nodes: [{ key: 'z', type: 'text', props: {} }], links: [] }, block: 'z', csv: 't,a\n0,1' })
+    ),
+    'fit: a block without a series is refused'
+  );
+};
+const files = () => {
+  // comments, versions, comparing and combining
+  {
+    const H = E.share,
+      two = d => JSON.parse(JSON.stringify(d)),
+      base = docFrom({
+        spec: {
+          title: 'm',
+          nodes: [
+            { key: 'S', type: 'stock', props: { name: 'S', init: '10' } },
+            { key: 'f', type: 'flow', props: { name: 'f', eq: 'r*S', from: '', to: 'S' } },
+            { key: 'r', type: 'param', props: { name: 'r', value: 0.1 } },
+            { key: 'q', type: 'param', props: { name: 'q', value: 1 } },
+            { key: 'z', type: 'param', props: { name: 'z', value: 1 } }
+          ],
+          links: [{ from: 'r', to: 'f' }],
+          comments: [{ node: 'S', by: 'A', text: 'why 10?' }]
+        }
+      }).doc,
+      by = (d, nm) => d.nodes.find(n => n.props.name === nm);
+    install(two(base));
+    ok(H.count(by(E.doc, 'S').id) === 1, 'comments: a spec comment sits on its node');
+    const c = H.comment('from the survey', by(E.doc, 'S').id, H.comments()[0].id);
+    ok(H.count(by(E.doc, 'S').id) === 1 && c.to, 'comments: a reply does not count as another');
+    H.resolve(H.comments()[0].id);
+    ok(H.count(by(E.doc, 'S').id) === 0, 'comments: a resolved one leaves the count');
+    H.removeComment(H.comments()[0].id);
+    ok(!E.doc.comments, 'comments: deleting one takes its replies');
+    const v = H.save('first');
+    ok(H.mark('x').id === v.id, 'versions: no second version of the same model');
+    by(E.doc, 'r').props.value = 0.5;
+    const D = H.diff(v.doc, E.doc);
+    ok(D.length === 1 && D[0].fields[0].key === 'props.value' && D[0].fields[0].to === 0.5, 'compare: one change');
+    H.restore(v);
+    ok(by(E.doc, 'r').props.value === 0.1 && H.versions().length === 1, 'versions: going back');
+    ok(H.file().versions.length === 1 && !('hist' in H.file()), 'versions: the file carries them');
+    ok(!H.diff(v.doc, H.file()).length, 'versions: the file holds the same model');
+    // mine changes r and deletes q; theirs changes S, r and q, adds t, deletes z, moves f
+    const mine = two(base),
+      theirs = two(base);
+    by(mine, 'r').props.value = 0.2;
+    mine.nodes = mine.nodes.filter(n => n.props.name !== 'q');
+    by(theirs, 'S').props.init = '20';
+    by(theirs, 'r').props.value = 0.3;
+    by(theirs, 'r').props.unit = '1/day';
+    by(theirs, 'q').props.value = 9;
+    by(theirs, 'f').x += 50;
+    theirs.nodes = theirs.nodes.filter(n => n.props.name !== 'z');
+    theirs.nodes.push({ ...two(by(base, 'r')), id: 'new', props: { ...by(base, 'r').props, name: 't' } });
+    theirs.comments.push({ id: 'cc', node: '', by: 'B', at: 1, text: 'done' });
+    const r = H.merge(base, mine, theirs);
+    ok(by(r.doc, 'S').props.init === '20' && by(r.doc, 't') && !by(r.doc, 'z'), 'combine: their changes come in');
+    ok(by(r.doc, 'r').props.value === 0.2 && by(r.doc, 'r').props.unit === '1/day', 'combine: by field, mine kept');
+    ok(by(r.doc, 'q') && r.conflicts.length === 2, 'combine: conflicts ' + JSON.stringify(r.conflicts));
+    ok(r.doc.comments.length === 2 && by(r.doc, 'f').x === by(base, 'f').x + 50, 'combine: comments and places');
+    ok(!H.merge(base, mine, mine).conflicts.length, 'combine: the same copy twice changes nothing');
+    const n0 = H.merge(null, mine, theirs);
+    ok(!n0.known && by(n0.doc, 'z') && by(n0.doc, 't'), 'combine: without a common version nothing is deleted');
+    install(r.doc);
+    H.takeTheirs(r.conflicts.find(q => q.key === 'props.value'));
+    ok(by(E.doc, 'r').props.value === 0.3, 'combine: a conflict settled their way');
+    // the same through files
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'eddy-')),
+      put = (nm, d) => {
+        const p = path.join(dir, nm);
+        fs.writeFileSync(p, JSON.stringify(d));
+        return p;
+      };
+    const vs = [{ id: 'v1', name: 'sent', by: 'A', at: 1, doc: base }],
+      t = TOOLS.find(q => q.name === 'eddy_compare').run({
+        a: put('a.eddy.json', { ...mine, versions: vs }),
+        b: put('b.eddy.json', { ...theirs, versions: vs }),
+        combine: true
+      });
+    fs.rmSync(dir, { recursive: true });
+    ok(t.since === 'sent' && t.conflicts.length === 2 && !t.problems, 'eddy_compare: ' + JSON.stringify(t.problems));
+    ok(
+      H.cleanComments([{ id: 1 }, { id: 2, text: 'a' }, { id: 2, text: 'b' }, null]).length === 1,
+      'comments: bad ones dropped'
+    );
   }
   // import: small files whose results are known
   {
@@ -423,7 +595,23 @@ const basics = () => {
     ok(/not a Vensim/.test(msg), 'import: refuses other files');
   }
 };
-if (shard === 1) basics();
+[
+  basics,
+  fitting,
+  function rangesA() {
+    ranges(11);
+  },
+  function rangesB() {
+    ranges(12);
+  },
+  blocks,
+  files
+].forEach((f, i) => {
+  if (i % shards !== shard - 1) return;
+  const t = Date.now();
+  f();
+  console.log(`${f.name}: ${((Date.now() - t) / 1000).toFixed(1)} s`);
+});
 
 // every template: no errors, finite values, non-negative stocks stay >= 0, same result twice
 const t0 = Date.now();
