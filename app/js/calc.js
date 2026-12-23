@@ -103,12 +103,44 @@
       .replace(/π/g, ' pi ')
       .replace(/∞/g, ' infinity ')
       .replace(/\|([^|]+)\|/g, 'abs($1)');
+  // functions no one names a slider after: without brackets they are a slip, not a new variable
+  const PLAIN = new Set(
+    'sin cos tan sec csc cot asin acos atan sinh cosh tanh exp ln log log2 log10 sqrt cbrt abs'.split(' ')
+  );
+  // sin^2(x) → (sin(x)^2), sin^-1(x) → asin(x), as in print
+  const powers = (s, isF) => {
+    const re = /([A-Za-z_]\w*)\s*\^\s*(-\s*1|\d+|\(\s*-?\s*\d+\s*\))\s*\(/g;
+    let m;
+    while ((m = re.exec(s))) {
+      // asin^2(x) is a function, but in 2sin^2(x) the digits are not part of the name
+      const f = m[1],
+        k = m[2].replace(/[()\s]/g, '');
+      if (!isF(f)) continue;
+      if (!PLAIN.has(f)) throw new SyntaxError(`${f}^${k}(…) can be read two ways: write ${f}(…)^${k}`);
+      const at = m.index,
+        open = re.lastIndex - 1;
+      let d = 0,
+        end = open;
+      for (; end < s.length; end++)
+        if (s[end] === '(') d++;
+        else if (s[end] === ')' && --d === 0) break;
+      if (end >= s.length) throw new SyntaxError('a bracket is not closed');
+      const arg = s.slice(open, end + 1);
+      if (k === '-1' && !TRIG.has(f)) throw new SyntaxError(`${f}^-1(…) can be read two ways: write 1/${f}(…)`);
+      s = s.slice(0, at) + (k === '-1' ? 'a' + f + arg : `(${f}${arg}^(${k}))`) + s.slice(end + 1);
+      re.lastIndex = at + 1; // the argument may hold another one
+    }
+    return s;
+  };
   // 2x → 2*x, (x+1)(x-1) → product, mx → m*x, f'(x) → D_f(x), log → base 10 (ln is natural), as on a calculator
   C.normalise = (src, env = {}) => {
     const fns = env.fns || new Set(),
       known = env.known || new Set();
     const isF = w => BUILTIN.has(w) || fns.has(w) || (w.startsWith('D_') && fns.has(w.replace(/^(D_)+/, '')));
-    const s = uni(src).replace(/([A-Za-z_]\w*)('+)\s*(?=\()/g, (m, f, q) => 'D_'.repeat(q.length) + f);
+    const s = powers(
+      uni(src).replace(/([A-Za-z_]\w*)('+)\s*(?=\()/g, (m, f, q) => 'D_'.repeat(q.length) + f),
+      w => isF(w) && !known.has(w)
+    );
     const re = /\s*(?:(\d*\.\d+(?:[eE][-+]?\d+)?|\d+\.?(?:[eE][-+]?\d+)?)|([A-Za-z_]\w*)|(.))/gy;
     const out = [];
     let m,
@@ -124,6 +156,8 @@
       } else if (m[2] != null) {
         const w = m[2];
         if (prev === 'v') out.push('*');
+        if (PLAIN.has(w) && !known.has(w) && !/^\s*\(/.test(s.slice(re.lastIndex)))
+          throw new SyntaxError(`${w} needs brackets: ${w}(x)`);
         if (isF(w)) put(w === 'log' ? 'log10' : w, /^\s*\(/.test(s.slice(re.lastIndex)) ? 'f' : 'v');
         else if (!known.has(w) && !(w in CONST) && !AXES.has(w) && /^[A-Za-z]{1,2}[xyt]$/.test(w))
           put('(' + w.split('').join('*') + ')', 'v');

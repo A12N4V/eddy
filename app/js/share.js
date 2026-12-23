@@ -180,7 +180,7 @@
   };
   const settings = d => {
     const o = { title: d.title };
-    for (const k in d.sim || {}) o['sim.' + k] = d.sim[k];
+    for (const k in d.sim || {}) if (k !== 'sdPaused') o['sim.' + k] = d.sim[k];
     for (const s of list(d.scen)) o['scenario ' + s.name] = s;
     if (d.fit) o.fit = d.fit;
     return o;
@@ -326,6 +326,7 @@
     const before = E.doc,
       was = H.diff(before, r.doc),
       heard = r.doc.comments.length - H.comments().length;
+    if (before.sim?.sdPaused !== undefined) r.doc.sim.sdPaused = before.sim.sdPaused;
     swap(r.doc);
     if (!E.doc.comments.length) delete E.doc.comments;
     const all = new Map([...H.versions(), ...theirs].map(v => [v.id, v]));

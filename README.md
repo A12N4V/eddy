@@ -8,9 +8,12 @@ infinite canvas are wired into models that run live.
 - **Graph:** one node draws any model, as a time plot, phase plane, bifurcation, spectrum, 3D view and more. It is
   also a graphing calculator: functions, inequalities, polar curves, tables, regression, sliders.
 - **System map:** roles, feedback loops, dependency matrix, cause tracing, a register with owners and targets,
-  and scenario comparison.
-- **Fit to data:** estimate a stock-and-flow model's parameters and starting values from a CSV, with 95% ranges,
-  warnings for values the data does not fix, and a held-back test.
+  measured strength of each effect, and scenario comparison with uncertainty bands.
+- **Fit to data:** estimate the parameters and starting values of a stock-and-flow model, or of an ODE, map, reaction,
+  agent or network block, from a CSV, with 95% ranges, warnings for values the data does not fix, and a held-back test.
+- **Review and share:** comments, named versions, a list of changes, links, and combining two people's copies. No
+  accounts or live editing: there is no server.
+- **Import:** Vensim, Stella and XMILE models.
 - **Figures:** PNG export gives a node's contents as a titled, captioned figure, or several on one page.
 - **Templates:** over 70 worked models, including business models and company case studies.
 - **Theory:** each block has notes, figures and a math formulation in the Theory view.
@@ -27,6 +30,7 @@ Open http://localhost:8766/. There is no build step and nothing to install.
 Links can open a model directly:
 - `#tpl=<template name>` opens a template.
 - `#load=<base64url JSON>` opens a document.
+- `#z=<packed JSON>` opens a shared version; Review → COPY LINK makes these.
 - Add `&run=1` to start it running.
 
 ## MCP server and agent skill
@@ -39,6 +43,8 @@ vm, so an agent can build and test models headless with exactly the browser's si
 | `eddy_list_types`, `eddy_describe_type` | the block catalogue: props, inputs, outputs, theory |
 | `eddy_list_templates`, `eddy_get_template` | the worked models, as full documents |
 | `eddy_build` | compact spec (nodes and links by key) → document, with link-rule checks |
+| `eddy_import` | a Vensim, Stella or XMILE file → document, with notes on what was not carried over |
+| `eddy_compare` | what changed between two files, or two people's copies combined, with conflicts listed |
 | `eddy_validate`, `eddy_simulate` | dry run; per-node errors; series with last/min/max and samples |
 | `eddy_map` | roles, reach, loops, targets, dependency matrix, scenario comparison |
 | `eddy_fit` | parameters estimated from a CSV: values, 95% ranges, warnings, held-back test, fitted document |

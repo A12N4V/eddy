@@ -999,9 +999,10 @@
         E.share
           .unpack(h.get('z'))
           .then(d => {
+            aFlush(); // work not yet saved goes first
             E.io.load(d);
             E.setAllRunning(h.get('run') === '1');
-            aBase = JSON.stringify(E.doc);
+            setBase();
           })
           .catch(e => {
             if (!E.doc.nodes.length) restoreSaved();
@@ -1039,13 +1040,27 @@
   let aTimer = 0,
     aPend = null,
     aBase = null,
+    aVers = '',
+    aRestored = false, // the session came from the save, so it is never cleared as "just opened"
     aMine = false; // aMine: this tab wrote the save, so it may clear it
+  const versKey = () =>
+    E.share
+      .versions()
+      .map(v => v.id)
+      .join();
+  const setBase = () => {
+    aBase = JSON.stringify(E.doc);
+    aVers = versKey();
+    aRestored = false;
+    clearTimeout(aTimer);
+    aPend = null;
+  };
   const aFlush = () => {
     clearTimeout(aTimer);
     if (aPend == null) return;
     try {
       const versions = E.share.versions();
-      if (aPend === aBase && !versions.length) {
+      if (aPend === aBase && versKey() === aVers && !aRestored) {
         if (aMine) localStorage.removeItem(AKEY);
       } else {
         const save = o => localStorage.setItem(AKEY, JSON.stringify({ at: Date.now(), doc: aPend, ...o }));
@@ -1063,7 +1078,7 @@
     aPend = null;
   };
   const autosaveOn = () => {
-    aBase = JSON.stringify(E.doc);
+    if (!aRestored) setBase();
     E.autosave = s => {
       aPend = s;
       clearTimeout(aTimer);
@@ -1084,6 +1099,7 @@
     if (!v || !v.doc) return false;
     try {
       E.io.load({ ...JSON.parse(v.doc), versions: v.versions });
+      aRestored = true;
     } catch (e) {
       return false;
     }

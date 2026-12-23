@@ -145,6 +145,7 @@
   .tbw { margin: 4px 12px 10px; overflow-x: auto; }
   .tbl { width: 100%; border-collapse: collapse; font-size: 11px; font-variant-numeric: tabular-nums; }
   .tbl th { text-align: right; font-weight: 600; color: var(--mid); padding: 3px 5px; } .tbl td { text-align: right; padding: 3px 5px; border-top: 1px solid var(--line); white-space: nowrap; }
+  .tbl.tight th, .tbl.tight td { padding: 3px 2px; } .tbl.tight td:first-child { max-width: 80px; }
   .tbl.fit td { padding: 3px 2px; } .tbl.fit td:first-child { max-width: 112px; } .tbl.fit input[type=number] { width: 44px; appearance: textfield; -moz-appearance: textfield; border: 0; border-radius: 4px; background: var(--soft); padding: 2px 4px; text-align: right; } .tbl.fit input:disabled { opacity: .45; } .tbl.fit input::-webkit-inner-spin-button { display: none; } .help.bad { color: #dc2626; }
   .tbl th:first-child, .tbl td:first-child { text-align: left; max-width: 130px; overflow: hidden; text-overflow: ellipsis; } .tbl tr.on td { background: var(--accs); } .tbl td.bad { color: #dc2626; font-weight: 700; }
   .cm { margin: 2px 12px 8px; padding: 7px 8px 2px; background: var(--soft); border-radius: 6px; font-size: 12px; } .cm.done { opacity: .6; } .cm .btns { margin: 3px -4px 2px; } .cm .fld { margin: 6px 0; padding: 0; }
@@ -382,9 +383,11 @@
       <p>One GRAPH node (<kbd>t</kbd>) draws every model: link a source and it picks the view, or choose one: plot, phase plane, bifurcation, cobweb, histogram, potential, spectrum, recurrence, 3D, calculator, dependency matrix, influence map, scenarios. Move over a curve to read it, scroll to zoom, drag to pan, double-click to reset.</p>
       <p><b>Calculator.</b> One expression per line: <code>y = x^2</code>, <code>y &gt; 2x + 1</code>, <code>x^2 + y^2 = 9</code>, <code>(cos(t), sin(t))</code>, <code>r = 2 cos(3 theta)</code>, tables <code>x1 = [1, 2, 3]</code>, fits <code>y1 ~ m x1 + b</code>. Unknown names become sliders; zeros, extrema and crossings are marked.</p>
       <h3>SYSTEM MAP</h3>
-      <p>Roles, feedback groups and loops of the whole model. Trace what causes an element or what it affects. Give elements an owner, a status and a target band in the inspector; save parameter sets as scenarios and compare them.</p>
+      <p>Roles, feedback groups and loops of the whole model. Trace what causes an element or what it affects. Give elements an owner, a status and a target band in the inspector; save scenarios and compare them. A scenario can change values and equations or switch an element off; give parameters an uncertainty and set the number of runs to get ranges. MEASURE nudges each element in test runs and reports how strongly it moves the others.</p>
       <h3>FIT TO DATA</h3>
-      <p>In the system map, paste a table (time first, then one column per series) or load a CSV. Say what each column measures, tick the parameters and starting values the data should decide, and press FIT. Each value comes back with a 95% range, or a warning when the data does not fix it. Hold back the last part of the data to test the prediction. A close fit does not prove the model is right.</p>
+      <p>In the system map, paste a table (time first, then one column per series) or load a CSV. Choose what to fit: the stock-and-flow model, or an ODE, map, reaction, replicator, agent, network or Kuramoto block. Say what each column measures, tick the parameters and starting values the data should decide, and press FIT. Each value comes back with a 95% range, or a warning when the data does not fix it. Hold back the last part of the data to test the prediction. A close fit does not prove the model is right.</p>
+      <h3>REVIEW AND SHARE</h3>
+      <p>In the review panel, comment on a node or on the whole model, save named versions, see what changed since one, and go back to it. COPY LINK packs the model into an address; SAVE FILE also carries every version. COMBINE WITH A FILE merges a copy someone else worked on: changes made on one side are taken, and where both sides changed the same thing you choose. There are no accounts and no live editing together.</p>
       <h3>RESEARCH EXPORT</h3>
       <p>PNG exports what a node shows, not its frame: a figure with title, axis names, legend and a caption with parameters and time. Select several graphs, or use All graphs as one figure in the menu, for a lettered page. Frames (<kbd>G</kbd>), stocks and diagrams export as drawn. Graphs also export CSV. Models are plain JSON.</p>
     </div>
@@ -398,17 +401,17 @@
 <script src="js/nodes_model.js?v=a95ec901"></script>
 <script src="js/nodes_dyn.js?v=21e177cc"></script>
 <script src="js/nodes_sys.js?v=b1ec44af"></script>
-<script src="js/nodes_view.js?v=7cc8936a"></script>
+<script src="js/nodes_view.js?v=623dc8e1"></script>
 <script src="js/nodes_cx.js?v=c5a22539"></script>
 <script src="js/nodes_ops.js?v=99ff82df"></script>
-<script src="js/calc.js?v=dc8702cc"></script>
+<script src="js/calc.js?v=1698963d"></script>
 <script src="js/typeset.js?v=56a8fd36"></script>
 <script src="js/calc3d.js?v=4b92fb4f"></script>
 <script src="js/nodes_graph.js?v=58ce7764"></script>
-<script src="js/sysmap.js?v=35abb563"></script>
+<script src="js/sysmap.js?v=f1f42a4e"></script>
 <script src="js/fit.js?v=553659e9"></script>
 <script src="js/fit_src.js?v=8b8e5b07"></script>
-<script src="js/share.js?v=f642645a"></script>
+<script src="js/share.js?v=7f59c93a"></script>
 <script src="js/import.js?v=04ed3a69"></script>
 <script src="js/nodes_cyb.js?v=f6e909af"></script>
 <script src="js/nodes_fc.js?v=f65e098c"></script>
@@ -424,6 +427,6 @@
 <script src="js/gallery.js?v=96d703c4"></script>
 <script src="js/guide.js?v=292d1b8a"></script>
 <script src="js/tour.js?v=ac6edf70"></script>
-<script src="js/main.js?v=aabb8d1e"></script>
+<script src="js/main.js?v=f1677e13"></script>
 </body>
 </html>

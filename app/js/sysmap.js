@@ -1463,9 +1463,10 @@
           h('td', {}, r.name),
           h('td', { style: 'color:' + ROLE[r.role] }, r.role),
           [r.reachOut, r.reachIn, r.loops].map(v => h('td', {}, String(v))),
-          J ? h('td', {}, val(r, 'str') === null ? '–' : E.fmt(val(r, 'str'))) : null
+          J ? h('td', {}, val(r, 'str') === null ? '–' : String(+val(r, 'str').toPrecision(2))) : null
         )
       );
+    if (J) tb.classList.add('tight');
     ins.append(h('div', { cls: 'tbw' }, tb));
     if (E.loops.list.length >= 300) help('Loop counts stop at the first 300 loops.');
   };

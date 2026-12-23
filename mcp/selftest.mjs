@@ -226,6 +226,24 @@ const basics = () => {
     let P = C.compile('y = x^2 // parabola #c0392b\nz = 3\ny = z x');
     ok(P.items[0].color === '#c0392b' && P.items[0].label === 'parabola', 'line colour and name in the comment');
     ok(P.items[1].kind === 'value' && !E.calc3d.is(P), 'z = 3 is still a value');
+    // powers written on the function name, as in print; a bare function name is a slip, never a new slider
+    for (const [q, want] of [
+      ['y = a sin^2(x)', x => Math.sin(x) ** 2],
+      ['y = 2sin²(x) + cos^2(2x)', x => 2 * Math.sin(x) ** 2 + Math.cos(2 * x) ** 2],
+      ['y = sin^-1(x/9)', x => Math.asin(x / 9)],
+      ['y = ln^(2)(sin^2(x) + 3)', x => Math.log(Math.sin(x) ** 2 + 3) ** 2],
+      ['y = sin(x)^2', x => Math.sin(x) ** 2]
+    ]) {
+      const it = C.compile(q).items[0];
+      ok(
+        it.f && [0.3, 1.1, 2.5].every(x => Math.abs(it.f(x) - want(x)) < 1e-9),
+        q + ' ' + (it.err || it.error || it.kind)
+      );
+    }
+    for (const q of ['y = sin x', 'y = ln^-1(x)', 'y = 2 cos', 'y = sin^2 x', 'y = sin^2(x']) {
+      const it = C.compile(q).items[0];
+      ok(!it.f && (it.err || it.error), q + ' must be refused: ' + JSON.stringify(it));
+    }
     let s = C.setColor('y = x // a', 0, '#112233');
     ok(s === 'y = x // a #112233' && C.setColor(s, 0, null) === 'y = x // a', 'set and clear a colour: ' + s);
     ok(C.setColor('y = x', 0, '#112233') === 'y = x // #112233', 'colour without a name');

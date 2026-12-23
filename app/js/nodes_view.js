@@ -119,7 +119,15 @@
     },
     draw(ctx, n, rt, w, h) {
       const S = E.kinds.plot.data(n);
-      if (!S.length || !S.some(s => s.t.length)) return hint(ctx, w, h, 'link sources here (drag from a ○ handle)');
+      if (!S.length || !S.some(s => s.t.length))
+        return hint(
+          ctx,
+          w,
+          h,
+          S.length || E.doc.links.some(l => l.to === n.id)
+            ? 'no data yet: press SPACE to run'
+            : 'link sources here (drag from a ○ handle)'
+        );
       const O = E.kinds.plot.obs(n),
         Ot = O ? [O.t] : [],
         Oy = O ? [n.props.logy ? O.y.filter(v => v > 0) : O.y] : [];

@@ -547,7 +547,13 @@ const TOOLS = [
         title: { type: 'string' },
         nodes: { type: 'array', items: { type: 'object' } },
         links: { type: 'array', items: { type: 'object' } },
-        sim: { type: 'object', description: '{dt, method: rk4|euler, speed, T}' }
+        sim: { type: 'object', description: '{dt, method: rk4|euler, speed, T}' },
+        scen: { type: 'array', items: { type: 'object' }, description: 'scenarios, as eddy_map describes them' },
+        comments: {
+          type: 'array',
+          items: { type: 'object' },
+          description: '[{node: key, by, text}], shown in the Review panel; no node = about the whole model'
+        }
       },
       required: ['nodes']
     },
