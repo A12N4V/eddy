@@ -348,6 +348,7 @@ E.getRt = n => {
 };
 E.resetNode = n => {
   E.rt.delete(n.id);
+  if (E.sd) E.sd.forget(n);
 };
 E.ident = s =>
   String(s || '')
@@ -439,6 +440,8 @@ const HELP = {
     }
     return p[2 * n - 1];
   },
+  // white noise for rates: its strength does not depend on dt (see sys.js)
+  whitenoise: () => E.wn.next(),
   step: (t, a) => (t >= a ? 1 : 0),
   pulse: (t, a, w) => (t >= a && t < a + (w || 1) ? 1 : 0),
   ramp: (t, a) => (t > a ? t - a : 0),
@@ -505,6 +508,7 @@ E.RESERVED = new Set([
 E.parse = (src, mode) => {
   const s = String(src ?? ''),
     fc = mode === 'fc',
+    vec = mode === 'sys',
     toks = [];
   const re =
     /(?:(\d*\.\d+(?:[eE][-+]?\d+)?|\d+\.?(?:[eE][-+]?\d+)?)|([A-Za-z_][\w]*)|(π)|(\*\*|===|!==|==|!=|<=|>=|&&|\|\||\+\+|--|\+=|-=|\*=|\/=|%=|[-+*/%^<>!?:(),=[\];\n]))/y;
@@ -620,6 +624,14 @@ E.parse = (src, mode) => {
   const postfix = () => {
     let a = primary();
     for (;;) {
+      if (vec && at('[')) {
+        p++;
+        const xs = [expr()];
+        while (at(',') && ++p) xs.push(expr());
+        eat(']');
+        a = { k: 'ixs', a, xs };
+        continue;
+      }
       if (fc && at('[')) {
         p++;
         const i = expr();
@@ -714,7 +726,7 @@ E.astNames = ast => {
   walk(ast);
   return { ids: [...ids], calls: [...calls] };
 };
-const CALLABLE = new Set([...MATHN.filter(m => m !== 'PI'), ...Object.keys(HELP)]);
+const CALLABLE = (E.CALLABLE = new Set([...MATHN.filter(m => m !== 'PI'), ...Object.keys(HELP)]));
 // maths expression -> safe JS source (only numbers, names, operators and calls to built-ins)
 E.toJS = ast => {
   const g = n => {
@@ -764,22 +776,6 @@ E.evalConst = s => {
   }
 };
 
-// parse "dx/dt = ..." or "x' = ..." lines
-E.parseSys = text => {
-  const out = [];
-  for (const raw of String(text).split(/\n|;/)) {
-    const line = raw.replace(/#.*$/, '').trim();
-    if (!line) continue;
-    const m =
-      line.match(/^d([A-Za-z_]\w*)\s*\/\s*dt\s*=\s*(.+)$/) ||
-      line.match(/^([A-Za-z_]\w*)\s*'\s*=\s*(.+)$/) ||
-      line.match(/^([A-Za-z_]\w*)_\{?n\+1\}?\s*=\s*(.+)$/);
-    if (!m) throw new Error('cannot read: ' + line);
-    out.push({ v: m[1], expr: m[2] });
-  }
-  if (!out.length) throw new Error('no equations');
-  return out;
-};
 // params: "r = 28 [0, 50]" one per line
 E.parseParams = text => {
   const out = [];
@@ -804,15 +800,6 @@ E.parseInit = (text, vars) => {
     if (m) o[m[1]] = E.evalConst(m[2]);
   }
   return vars.map(v => (Number.isFinite(o[v]) ? o[v] : 0.1));
-};
-// compiled vector field: f(S, P, t) -> array
-E.compileSys = (eqs, params) => {
-  const vars = eqs.map(e => e.v),
-    pn = params.map(p => p.name);
-  // private argument names so user variables called S or P (substrate, product, people) are free
-  const decl = vars.map((v, i) => `${v}=$S[${i}]`).concat(pn.map((p, i) => `${p}=$P[${i}]`));
-  const body = `{const ${decl.join(',')};return [${eqs.map(e => '(' + E.prep(e.expr) + ')').join(',')}];}`; // inner block: may shadow helper names
-  return E.mkfn(['$S', '$P', 't'], body);
 };
 E.rk4 = (f, x, P, t, h) => {
   const n = x.length,
@@ -1024,6 +1011,8 @@ E.ioOf = n => {
     else if (E.sd.isEl(n))
       inp = 'any named value, used by writing its name in the equation (the link documents the dependency)';
     else if (notation) inp = 'anything (links are drawn, nothing is computed)';
+    else if (n.type === 'ode' || n.type === 'map')
+      inp = 'any named value, used by writing its name in the equations (the link documents the dependency)';
     else inp = 'nothing: it runs from its own settings (incoming links are ignored)';
   }
   if (!out) {

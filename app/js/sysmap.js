@@ -442,6 +442,7 @@
     return (
       S.uncertain().length > 0 ||
       noisy() ||
+      E.sd.cells.some(n => n.type === 'queue' || n.type === 'population' || E.getRt(n).cell?.noisy) ||
       (E.doc.scen || []).some(s => /\b(random|gauss)\s*\(/.test(Object.values(s.eqs || {}).join(' ')))
     );
   };

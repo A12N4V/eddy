@@ -652,6 +652,21 @@
         'z  (Lorenz)'
       );
     },
+    queue: () =>
+      curves(
+        [
+          [r => (r * r) / (1 - r), 'random'],
+          [r => (r * r) / (2 - 2 * r), 'fixed']
+        ],
+        0,
+        0.95,
+        0,
+        18,
+        'load ρ',
+        'mean waiting'
+      ),
+    population: () => FIG.agents(),
+    series: () => curves([[t => 2 + Math.sin(t) + 0.5 * Math.sin(3.1 * t), 'u']], 0, 12, 0, 4, 't', 'measured'),
     agents: () => {
       const P = rk(([s, i]) => [-0.5 * s * i, 0.5 * s * i - 0.15 * i], [0.99, 0.01], 0.1, 600, 2);
       const sx = k => k * 0.2;
@@ -920,6 +935,9 @@
     entropy: 'Entropy is greatest when outcomes are equally likely.',
     info: 'For Gaussian signals mutual information depends only on the correlation.',
     proj3d: 'The Lorenz attractor projected on (x, z).',
+    queue: 'One server: waiting explodes near full load, and steady service halves it.',
+    population: 'The smooth limit of many well-mixed agents: S → I → R.',
+    series: 'A measured input, joined by straight lines between rows.',
     agents: 'Mean-field SIR: the epidemic peaks when S falls to 1/R₀.',
     gillespie: 'One exact birth–death path, noisy around the deterministic mean.',
     esn: 'Reservoir units saturate through tanh; the spectral radius sets the memory.',
@@ -992,6 +1010,10 @@
       'H(X) = -\\sum_x p(x) \\log_2 p(x) \\\\ h = \\lim_{L \\to \\infty} \\frac{H(X_1, \\ldots, X_L)}{L} \\quad \\text{(entropy rate)}',
     info: 'I(X; Y) = \\sum_{x,y} p(x, y) \\log_2 \\frac{p(x, y)}{p(x)\\, p(y)} \\\\ T_{X \\to Y} = \\sum p(y_{t+1}, y_t, x_t) \\log_2 \\frac{p(y_{t+1} \\mid y_t, x_t)}{p(y_{t+1} \\mid y_t)}',
     proj3d: "(x', y', z') = R_x(\\theta) R_y(\\phi)\\, (x, y, z) \\\\ (X, Y) = \\frac{f}{f + z'}\\, (x', y')",
+    queue:
+      '\\rho = \\frac{\\lambda s}{c}, \\quad L = \\lambda W \\\\ L_q = \\frac{\\rho^2 (1 + c_v^2)}{2(1 - \\rho)} \\quad \\text{(one server)}',
+    population: 'P(\\Delta t) = 1 - e^{-r \\Delta t}, \\quad r = f(n_X, n_X / k, N_X, \\theta)',
+    series: 'u(t) = u_k + (u_{k+1} - u_k) \\frac{t - t_k}{t_{k+1} - t_k}',
     agents:
       'S + I \\overset{\\beta}{\\to} 2I, \\quad I \\overset{\\gamma}{\\to} R \\\\ \\dot{S} = -\\beta S I / N, \\; \\dot{I} = \\beta S I / N - \\gamma I, \\; \\dot{R} = \\gamma I \\\\ R_0 = \\beta / \\gamma',
     gillespie:

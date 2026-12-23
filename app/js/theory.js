@@ -249,6 +249,27 @@
       try: 'Link Lorenz and drag slowly: the two wings sit at an angle, not in one plane. Link Rössler and raise c past 4 to see the loop double.',
       ref: 'Strogatz, Nonlinear Dynamics and Chaos, ch. 9 and 12'
     },
+    queue: {
+      idea: 'Arrivals and service times are random, so work bunches up. A line forms even when the servers have enough capacity on average, and it grows without limit as load approaches 1.',
+      eq: 'ρ = λs / c,  L = λW (Little),  one server: Lq = ρ²(1 + cv²) / (2(1 − ρ))',
+      read: 'Load shows how busy the servers are; wait and p95 show what customers feel. p95 is the wait that one in twenty exceeds. Averages settle slowly near ρ = 1: run long, and leave out the start with "leave out of averages before".',
+      try: 'One server, service 1: raise arrivals from 0.5 to 0.8 to 0.95 and watch Lq go 0.5, 3.2, 18. Then make service times fixed: the line halves.',
+      ref: 'Gross et al., Fundamentals of Queueing Theory; Little (1961)'
+    },
+    population: {
+      idea: 'Individuals that change state by rules. The whole follows from who meets whom, so the same rates can give an outbreak in a mixed crowd and none on a network.',
+      eq: 'P(change in dt) = 1 − e^(−rate·dt),  rate = f(near(X), share(X), counts, trait, parameters)',
+      read: 'Counts jump because people are whole. Runs with other seeds differ, most when few agents hold a state: use an ensemble before drawing conclusions.',
+      try: 'Change contact from the plane to well mixed, then scale free. Write a threshold rule: Not -> Yes : share(Yes) > trait ? 1 : 0.',
+      ref: 'Wilensky & Rand, An Introduction to Agent-Based Modeling (2015)'
+    },
+    series: {
+      idea: 'Measured values as an input. Driving a model with the real history of its surroundings tests the part you modelled without having to model the rest.',
+      eq: 'u(t) = uₖ + (uₖ₊₁ − uₖ)(t − tₖ) / (tₖ₊₁ − tₖ)',
+      read: 'The line marks the present time. Blank cells are bridged from their neighbours; dates become days.',
+      try: 'Use the column in a flow, then fit the model’s own parameters to a second measured series.',
+      ref: 'Sterman, Business Dynamics (2000), ch. 21'
+    },
     agents: {
       idea: 'An epidemic built from individuals. Agents walk at random; a susceptible agent within the contact radius of an infected one catches it at rate β per contact. Infected agents recover at rate γ.',
       eq: 'P(S→I in h) = 1 − (1 − p)^m,  p = 1 − e^{−βh},  m = infected neighbours;  P(I→R) = 1 − e^{−γh}',

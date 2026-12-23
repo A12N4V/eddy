@@ -613,6 +613,252 @@ const files = () => {
     ok(/not a Vensim/.test(msg), 'import: refuses other files');
   }
 };
+// ---------- models with a known answer ----------
+const node = (key, type, props) => ({ key, type, props });
+const model2 = (nodes, links, sim, T) => {
+  const b = build({ nodes, links: links.map(([from, to]) => ({ from, to })), sim }),
+    o = run(b.doc, T / (sim.speed || 1), 0);
+  return { ...last(o), errors: [...b.problems.map(String), ...o.errors] };
+};
+const tpl = (name, set, T, seed) => {
+  const { doc } = docFrom({ template: name });
+  if (seed) doc.sim.seed = seed;
+  for (const [k, v] of Object.entries(set)) {
+    const [nm, p = 'value'] = k.split('.');
+    doc.nodes.find(n => n.props.name === nm).props[p] = v;
+  }
+  const o = run(doc, T / doc.sim.speed, 0);
+  return { ...last(o), errors: o.errors };
+};
+const close = (v, want, tol, what) => ok(Math.abs(v - want) <= tol, `${what}: ${v}, expected ${want} ± ${tol}`);
+const custom = (eqs, params = '', init = '') => ({ model: 'custom', eqs, params, init });
+
+const science = () => {
+  // a block nothing reads keeps its own clock, so a variable reads it: then it runs on the model's time
+  const sys = (eqs, init, probe, T, sim) =>
+    model2(
+      [node('o', 'ode', custom(eqs, '', init)), node('p', 'var', { name: 'probe', eq: probe })],
+      [['o', 'p']],
+      { dt: 0.01, speed: 10, ...sim },
+      T
+    );
+  // an equation block and a stock read each other: x' = -y, y' = x is a circle
+  let o = model2(
+    [
+      node('o', 'ode', custom('dx/dt = -Y', '', 'x = 1')),
+      node('s', 'stock', { name: 'Y', init: '0', nonneg: false }),
+      node('f', 'flow', { name: 'q', eq: 'x', from: '', to: 's' })
+    ],
+    [
+      ['s', 'o'],
+      ['o', 'f']
+    ],
+    { dt: 0.01, speed: 10 },
+    10
+  );
+  close(o.x ** 2 + o.Y ** 2, 1, 1e-4, 'coupling: a block and a stock trace a circle, radius²');
+  ok(!o.errors.length, 'coupling: no errors ' + o.errors);
+  // a loop through an equation block shows even when nothing is linked
+  {
+    const { doc } = build({
+      nodes: [
+        node('o', 'ode', custom('dx/dt = Y - x', '', 'x = 1')),
+        node('s', 'stock', { name: 'Y', init: '1', nonneg: false }),
+        node('f', 'flow', { name: 'q', eq: '-x', from: '', to: 's' })
+      ],
+      links: [],
+      sim: { dt: 0.1 }
+    });
+    run(doc, 1, 0);
+    E.loops.ver = -1;
+    E.loops.compute();
+    ok(
+      E.loops.list.length === 1 && E.loops.implicit.length === 2,
+      `loops through a block: ${E.loops.list.length} loops, ${E.loops.implicit.length} unlinked effects`
+    );
+  }
+  // a flow that is also linked to its own stock is one effect, not two
+  {
+    const { doc } = build({
+      nodes: [
+        node('s', 'stock', { name: 'Y', init: '1' }),
+        node('f', 'flow', { name: 'q', eq: 'Y', from: 's', to: '' })
+      ],
+      links: [
+        { from: 's', to: 'f' },
+        { from: 'f', to: 's' }
+      ],
+      sim: { dt: 0.1 }
+    });
+    run(doc, 1, 0);
+    E.loops.compute();
+    ok(E.loops.list.length === 1, `loops: a linked pipe counts once, got ${E.loops.list.length}`);
+  }
+  // measured data drives a stock: the same house worked out here by itself, in small Euler steps
+  {
+    const { doc } = docFrom({ template: 'Heating a house on a cold week' }),
+      rows = doc.nodes.find(n => n.type === 'series').props.csv.split('\n').slice(1).map(l => l.split(',').map(Number)); // prettier-ignore
+    let T = 18,
+      used = 0;
+    const h = 0.001;
+    for (let k = 0; k < 160 / h; k++) {
+      const t = k * h,
+        i = Math.floor(t / 6),
+        out = rows[i][1] + ((t - rows[i][0]) / 6) * (rows[i + 1][1] - rows[i][1]),
+        heat = Math.max(0, Math.min(6, 3 * (20 - T)));
+      T += (h * (heat - 0.2 * (T - out))) / 4;
+      used += h * heat;
+    }
+    const w = tpl('Heating a house on a cold week', {}, 160);
+    close(w.inside, T, 0.02, 'data series: indoor temperature after 160 h');
+    close(w.energy_used, used, used * 0.002, 'data series: energy used');
+  }
+  // own functions, tables, sums
+  o = sys(
+    'i, j = 1..2\nf(a, b) = a*b + 1\nA = [0, 1; -1, 0]\ndx[i]/dt = f(sum(j, A[i,j]*x[j]), 1) - 1',
+    'x = 1',
+    'x_1^2 + x_2^2',
+    5
+  );
+  close(o.probe, 2, 1e-4, 'equations: own functions, tables and sums');
+  for (const [eqs, want] of [
+    ['f(a) = f(a) + 1\ndx/dt = f(x)', /cannot call itself/],
+    ['f(a) = a\ndx/dt = f(x, 1)', /takes 1 value/],
+    ['exp(a) = a\ndx/dt = x', /built in/],
+    ['dx/dt = nope', /not defined/]
+  ])
+    ok(want.test(sys(eqs, 'x = 1', '1', 1).errors.join()), 'equations: a clear message for ' + eqs);
+  // integrate and fire against its formula
+  o = tpl('Spiking neuron (integrate and fire)', {}, 2000);
+  close(o.measured, 1000 / (10 * Math.log(3)), 1.2, 'spiking neuron: rate');
+  // noise: 200 independent Ornstein–Uhlenbeck processes, sd = s/√(2k)
+  o = sys('i = 1..200\ndx[i]/dt = -x[i] + whitenoise()\nA = mean(i, x[i]^2)\ndm/dt = A', 'x = 0, m = 0', 'm', 60, {
+    dt: 0.02
+  });
+  close(o.probe / 60, 0.5, 0.03, 'noise: variance does not depend on dt');
+  // stiff chemistry against Hairer & Wanner
+  o = tpl('Fast and slow chemistry (Robertson)', {}, 40);
+  close(o.A, 0.7158, 5e-4, 'Robertson: A at 40');
+  close(o.B, 9.186e-6, 2e-8, 'Robertson: B at 40');
+  // three age groups against the final size equation, and the policy helps
+  o = tpl('Epidemic by age, with hospitals', { response: 0 }, 300);
+  [0.05387, 0.08759, 0.52303].forEach((w, i) =>
+    close(o['S_' + (i + 1)], w, 2e-4, 'age model: never infected, group ' + (i + 1))
+  );
+  ok(tpl('Epidemic by age, with hospitals', { response: 1 }, 300).S_3 > 0.7, 'age model: the policy protects the old');
+  // random networks: silent below g = 1, active above
+  ok(tpl('Random network at the edge of chaos', { g: 0.7 }, 100).activity < 1e-6, 'random network: silent at 0.7');
+  ok(tpl('Random network at the edge of chaos', { g: 1.8 }, 100).activity > 0.4, 'random network: active at 1.8');
+  // learning fits the curve
+  o = tpl('Neural network learning a curve', {}, 600);
+  ok(o.loss < 0.005, 'learning: loss ' + o.loss);
+  // measured data drive a stock: the integral of u = t to 10
+  const csv = 't,u\n0,0\n10,10';
+  o = model2(
+    [
+      node('d', 'series', { csv }),
+      node('s', 'stock', { name: 'A', init: '0' }),
+      node('f', 'flow', { name: 'q', eq: 'u', from: '', to: 's' })
+    ],
+    [['d', 'f']],
+    { dt: 0.1, speed: 1 },
+    10
+  );
+  close(o.A, o.u ** 2 / 2, 1e-9, 'data series: integral');
+  // fitting a parameter inside a block that the stock model reads
+  const spec = r => ({
+    nodes: [
+      node('o', 'ode', custom('dx/dt = -k*x', '', 'x = 1')),
+      node('k', 'param', { name: 'k', value: r, min: 0, max: 2 }),
+      node('s', 'stock', { name: 'A', init: '0' }),
+      node('f', 'flow', { name: 'q', eq: 'x', from: '', to: 's' })
+    ],
+    links: [
+      { from: 'k', to: 'o' },
+      { from: 'o', to: 'f' }
+    ]
+  });
+  const rows = Array.from({ length: 11 }, (_, t) => `${t},${(1 - Math.exp(-0.5 * t)) / 0.5}`);
+  const r = TOOLS.find(t => t.name === 'eddy_fit').run({
+    spec: spec(0.2),
+    csv: 't,A\n' + rows.join('\n'),
+    map: { A: 'A' },
+    free: { k: [0.05, 2] }
+  });
+  const got = JSON.stringify(r).match(/"k","?.*?"value":([\d.]+)|"k":\{"value":([\d.]+)/);
+  close(+(got?.[1] || got?.[2]), 0.5, 2e-3, 'fit: a parameter read by an equation block');
+};
+
+const agents = () => {
+  // queues against theory, averaged over a long run
+  const q = (props, T = 40000) =>
+    model2([node('q', 'queue', { name: 'q', warmup: 200, ...props })], [], { dt: 1, method: 'euler', speed: 2000 }, T);
+  let o = q({ arrivals: '0.8', servers: '1', service: '1', shape: 'fixed' });
+  close(o.avg_waiting, 1.6, 0.2, 'queue M/D/1: Lq');
+  o = q({ arrivals: '2.4', servers: '3', service: '1' });
+  close(o.avg_waiting, 2.589, 0.4, 'queue M/M/3: Lq');
+  close(o.avg_length, 2.4 * (o.wait + 1), 0.15, 'queue: Little’s law');
+  o = q({ arrivals: '4', servers: '5', service: '1', room: '5' });
+  close(o.lost / o.arrived, 0.199, 0.01, 'queue M/M/5/5: Erlang B loss');
+  // the same seed repeats, another seed differs
+  const s = [1, 1, 2].map(
+    k => tpl('Contact centre staffing', {}, 500, k).desk_arrived ?? tpl('Contact centre staffing', {}, 500, k).arrived
+  );
+  ok(s[0] === s[1] && s[0] !== s[2], 'queue: seeds ' + s);
+  // agents who meet anyone follow the smooth model: final size for R0 = 2.4 is 0.88
+  o = tpl('One epidemic, three kinds of model', {}, 80);
+  close(o.recovered / 2000, 0.88, 0.01, 'epidemic: smooth final size');
+  const mixed = model2(
+    [
+      node('p', 'population', {
+        rules: 'S -> I : 0.08*near(I)\nI -> R : 0.2',
+        params: '',
+        init: 'I = 100',
+        N: 10000,
+        k: 6,
+        contact: 'well mixed'
+      })
+    ],
+    [],
+    { dt: 0.1, speed: 5 },
+    80
+  );
+  close(mixed.R / 10000, 0.884, 0.02, 'epidemic: 10,000 mixed agents');
+  // nobody buys above what it is worth to them
+  o = tpl('Pricing a launch by word of mouth', { price: 0.8 }, 120);
+  ok(o.User < 0.27 * 600, 'pricing: users at price 0.8: ' + o.User);
+  // clear messages
+  for (const [type, props, want] of [
+    ['population', { rules: 'S to I' }, /should read like/],
+    ['population', { rules: 'S -> I : near(Z)' }, /no rule has a state Z/],
+    ['queue', { arrivals: '' }, /arrivals is empty/],
+    ['queue', { arrivals: 'zz' }, /zz.*not defined/],
+    ['series', { csv: 't,exp\n0,1' }, /built-in name/]
+  ])
+    ok(
+      want.test(model2([node('b', type, props)], [], { dt: 0.1 }, 1).errors.join()),
+      `${type}: message for ${JSON.stringify(props)}`
+    );
+  // scenario ranges notice that a queue is random
+  const c = TOOLS.find(t => t.name === 'eddy_map').run({
+    spec: {
+      nodes: [
+        node('q', 'queue', { name: 'q', arrivals: 'a', servers: '1', service: '1' }),
+        node('a', 'param', { name: 'a', value: 0.8, min: 0, max: 2 }),
+        node('s', 'stock', { name: 'cost', init: '0' }),
+        node('f', 'flow', { name: 'pay', eq: 'q_waiting', from: '', to: 's' })
+      ],
+      links: [
+        { from: 'a', to: 'q' },
+        { from: 'q', to: 'f' }
+      ]
+    },
+    T: 50,
+    runs: 40
+  }).scenarios;
+  const cell = c.rows[0].cells[0];
+  ok(cell.lo < cell.hi, 'scenarios: a queue counts as random ' + JSON.stringify(c).slice(0, 300));
+};
 [
   basics,
   fitting,
@@ -623,7 +869,9 @@ const files = () => {
     ranges(12);
   },
   blocks,
-  files
+  files,
+  science,
+  agents
 ].forEach((f, i) => {
   if (i % shards !== shard - 1) return;
   const t = Date.now();

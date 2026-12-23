@@ -49,9 +49,9 @@
   const setState = (s, idx, v) => {
     const rt = E.getRt(s);
     if (!rt.f) return;
-    rt.x = rt.x.slice();
-    rt.x[idx] = v;
-    rt.hist.forEach((hh, j) => hh.push(rt.t, rt.x[j]));
+    const x = rt.x.slice();
+    x[idx] = v;
+    E.type(s).setState ? E.type(s).setState(s, x) : (E.sd.put(s, x), E.dyn.log(rt));
   };
   const parseRange = (s, k) => {
     const v = String(s || '')
@@ -95,7 +95,7 @@
     accepts: s => !!E.type(s).series,
     title: n => srcTitle('PLOT', n),
     props: {
-      vars: { def: '', kind: 'text', label: 'only these series (blank = all)' },
+      vars: { def: '', kind: 'text', label: 'only these series (blank = the main ones, all = every one)' },
       window: { def: 0, kind: 'num', label: 'time window (0 = all)' },
       logy: { def: false, kind: 'bool', label: 'log y' },
       ylim: { def: 'auto', kind: 'text', label: 'y range  (auto or lo, hi)' },
@@ -106,7 +106,10 @@
       const want = String(n.props.vars || '')
         .split(/[,\s]+/)
         .filter(Boolean);
-      let S = allSeries(n).filter(s => !want.length || want.some(w => s.name === w || s.name.endsWith('.' + w)));
+      const every = want.length === 1 && want[0].toLowerCase() === 'all';
+      let S = allSeries(n).filter(
+        s => every || (want.length ? false : !s.minor) || want.some(w => s.name === w || s.name.endsWith('.' + w))
+      );
       const win = +n.props.window;
       if (win > 0)
         S = S.map(s => {
@@ -504,8 +507,8 @@
         const s = S.rt.x.slice();
         s[rt.ix] = dx;
         s[rt.iy] = dy;
-        S.rt.x = s;
-        S.rt.hist.forEach((hh, j) => hh.push(S.rt.t, s[j]));
+        E.sd.put(S.n, s);
+        E.dyn.log(S.rt);
         return 'done';
       }
       const s = S.rt.x.slice();
@@ -553,7 +556,7 @@
   });
   function fixedPoints(S, F, g, ix, iy, at) {
     const out = [],
-      n = S.vars.length,
+      n = S.rt.x.length,
       sx = g[1] - g[0],
       sy = g[3] - g[2];
     for (let j = 0; j < 7; j++)
@@ -1419,7 +1422,7 @@
     draw(ctx, n, rt, w, h) {
       if (!(E.sd.nodes || []).some(m => m.type === 'stock'))
         return hint(ctx, w, h, 'needs a stock-and-flow model on the canvas');
-      const key = [E.version, JSON.stringify(n.props), E.doc.sim.dt, E.doc.sim.method].join('|'),
+      const key = [E.version, JSON.stringify(n.props), E.sd.dt(), E.doc.sim.method].join('|'),
         now = performance.now();
       if (key !== rt.key) {
         if (rt.want !== key) {

@@ -1535,12 +1535,19 @@
           opts.map(o => h('option', { value: o, selected: String(o) === String(s[key]) }, String(o)))
         )
       );
-    ins.append(h('div', { cls: 'two' }, num('step dt', 'dt', 1e-6), sel('method', 'method', ['euler', 'rk4'], String)));
+    ins.append(
+      h('div', { cls: 'two' }, num('step dt', 'dt', 1e-6), sel('method', 'method', ['euler', 'rk4', 'stiff'], String))
+    );
     ins.append(
       h(
         'div',
         { cls: 'two' },
-        sel('speed', 'speed', [0.25, 0.5, 1, 2, 4, 8], Number),
+        sel(
+          'speed',
+          'speed',
+          [...new Set([0.25, 0.5, 1, 2, 4, 8, 16, 32, 64, +s.speed || 1])].sort((a, b) => a - b),
+          Number
+        ),
         num('stop at t (0 = never)', 'T', 0)
       )
     );
@@ -1555,7 +1562,7 @@
             'CHECK dt',
             () => {
               const r = E.sd.dtCheck();
-              if (!r) return ui.toast('no stocks to check');
+              if (!r) return ui.toast('nothing to check: add a stock or an equation block first');
               ui.toast(
                 r.ok
                   ? `dt = ${r.h} looks fine: halving it changes ${r.nm} by ${(r.rel * 100).toFixed(2)}% over t = ${r.T}`
@@ -1621,6 +1628,7 @@
           'pri',
           E.anyRunning() ? 'pause' : 'play'
         ),
+        s.T > 0 ? btn('RUN TO ' + E.fmt(s.T), () => E.view.runToEnd(), '', 'play') : null,
         btn('RESTART', () => E.view.resetAll(), '', 'reset'),
         btn(
           'CLEAR',
@@ -1723,8 +1731,9 @@
       );
       ins.append(box);
     }
-    const sdn = d.nodes.filter(E.sd.isEl);
-    if (sdn.length) {
+    const sdn = d.nodes.filter(E.sd.isEl),
+      cells = d.nodes.filter(n => E.getRt(n).cell);
+    if (sdn.length || cells.length) {
       ins.append(h('div', { cls: 'ih sub' }, 'EQUATIONS'));
       const lines = [];
       for (const n of sdn.filter(n => n.type === 'stock')) {
@@ -1749,6 +1758,7 @@
           `${n.props.name} = ${n.props.mean} + ${n.props.sd}·${n.props.kind}(seed ${n.props.seed}${n.props.kind === 'pink' ? ', τ ' + n.props.tau : ''})`
         );
       for (const n of sdn.filter(n => n.type === 'param')) lines.push(`${n.props.name} = ${n.props.value}`);
+      for (const n of cells) lines.push(...E.blockLines(n));
       ins.append(
         h('pre', { cls: 'eqs' }, lines.join('\n')),
         h(
@@ -1960,12 +1970,12 @@
         box.append(h('h4', {}, 'MATH FORMULATION'), m);
         if (['stock', 'flow', 'var', 'delay', 'ode'].includes(n.type)) {
           const sm = E.doc.sim,
-            h0 = n.type === 'ode' ? +n.props.dt || 0.01 : +sm.dt || 0.05;
+            h0 = n.type === 'ode' && !E.getRt(n).joined ? +n.props.dt || 0.01 : +sm.dt || 0.05;
           box.append(
             h(
               'p',
               { cls: 'cap' },
-              `In this model: Δt = ${h0}, ${n.type === 'ode' ? 'RK4' : (sm.method || 'euler').toUpperCase()}.` +
+              `In this model: Δt = ${h0}, ${(sm.method || 'rk4').toUpperCase()}.` +
                 (n.type === 'stock'
                   ? ' A non-negative stock never goes below 0: when its outflows would empty it within a step, they are scaled down together, and the receiving stocks get only what actually left.'
                   : '')

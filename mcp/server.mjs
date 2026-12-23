@@ -12,6 +12,7 @@ const HERE = path.dirname(new URL(import.meta.url).pathname);
 const APP = path.resolve(HERE, '../app');
 const ORDER = [
   'core',
+  'sys',
   'icons',
   'lib',
   'render',
@@ -21,6 +22,7 @@ const ORDER = [
   'nodes_sys',
   'nodes_view',
   'nodes_cx',
+  'nodes_pop',
   'nodes_ops',
   'calc',
   'typeset',
@@ -40,6 +42,7 @@ const ORDER = [
   'templates_cyb',
   'templates_fc',
   'templates_biz',
+  'templates_x',
   'tpl_info'
 ];
 const APP_URL = process.env.EDDY_URL || 'http://localhost:8766/';
@@ -547,7 +550,10 @@ const TOOLS = [
         title: { type: 'string' },
         nodes: { type: 'array', items: { type: 'object' } },
         links: { type: 'array', items: { type: 'object' } },
-        sim: { type: 'object', description: '{dt, method: rk4|euler, speed, T}' },
+        sim: {
+          type: 'object',
+          description: '{dt, method: rk4|euler|stiff (fast and slow rates together), speed, T, seed}'
+        },
         scen: { type: 'array', items: { type: 'object' }, description: 'scenarios, as eddy_map describes them' },
         comments: {
           type: 'array',

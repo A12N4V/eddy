@@ -150,6 +150,12 @@
       '<rect x="2" y="2" width="12" height="12"/><path d="M2 14 14 2"/><path d="M4.5 2v3.5H2M14 10.5h-3.5V14M8 2v2M12 6h2" stroke-width="1"/>',
     esn: '<circle cx="3" cy="8" r="1.3"/><circle cx="13" cy="8" r="1.3"/><circle cx="7" cy="4.5" r="1.1"/><circle cx="9" cy="11" r="1.1"/><circle cx="9.5" cy="5.5" r="1.1"/><path d="M4.2 8 6 5M4.2 8.3 8 10.6M8 4.8 8.5 5.2M9.2 6.6 9 10M10 11 12 8.6M10.6 6.2 12 7.4"/>',
     gillespie: '<path d="M2 2v12h12.5"/><path d="M3 12.5h2V10h1.5V11h2V7.5h1.4V5H12V6h2"/>',
+    queue:
+      '<circle cx="2.6" cy="8" r="1.3" fill="currentColor"/><circle cx="6" cy="8" r="1.3" fill="currentColor"/><circle cx="9.4" cy="8" r="1.3" fill="currentColor"/><rect x="12" y="2.5" width="2.8" height="4"/><rect x="12" y="9.5" width="2.8" height="4"/>',
+    population:
+      '<circle cx="5" cy="4.5" r="1.9"/><path d="M1.8 13c0-3 1.3-4.6 3.2-4.6S8.2 10 8.2 13"/><circle cx="11" cy="4.5" r="1.9" fill="currentColor"/><path d="M7.8 13c0-3 1.3-4.6 3.2-4.6s3.2 1.6 3.2 4.6"/>',
+    series:
+      '<path d="M2 2v12h12.5"/><path d="M4 11 7 6.5l3 2.5 4-5.5"/><path d="M4 11h.01M7 6.5h.01M10 9h.01M14 3.5h.01" stroke-width="2.6"/>',
     agents:
       '<circle cx="4" cy="5" r="1.6"/><circle cx="11" cy="4" r="1.6" fill="currentColor"/><circle cx="8" cy="10" r="1.6"/><circle cx="12.5" cy="12" r="1.6" fill="currentColor"/><circle cx="3.5" cy="12" r="1.6"/><circle cx="11" cy="4" r="3.4" stroke-width=".9" stroke-dasharray="1.3 1.3"/>'
   };

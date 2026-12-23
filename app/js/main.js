@@ -113,6 +113,28 @@
     E.touch();
     void c;
   };
+  // the rest of the run in slices, so the page stays live and the graphs grow as it goes
+  view.runToEnd = () => {
+    const sim = E.doc.sim,
+      doc = E.doc;
+    if (!(sim.T > 0)) return E.ui.toast('set a stop time first');
+    if (E.sd.t >= sim.T - sim.dt / 2) view.resetAll();
+    E.setAllRunning(true);
+    const t0 = performance.now();
+    const slice = () => {
+      const a = performance.now();
+      while (performance.now() - a < 30 && E.doc === doc && !sim.sdPaused) E.simStep(1 / 30);
+      if (E.doc !== doc) return;
+      if (!sim.sdPaused) return void setTimeout(slice);
+      E.setAllRunning(false);
+      E.ui.refresh();
+      if (E.sd.t >= sim.T - sim.dt)
+        E.ui.toast(`ran to t = ${E.fmt(E.sd.t)} in ${((performance.now() - t0) / 1000).toFixed(1)} s`);
+    };
+    E.sd.compile();
+    if (!E.sd.nodes.length && !E.sd.cells.length) return E.ui.toast('nothing here runs on the model clock');
+    slice();
+  };
   view.resetAll = () => {
     E.sd.restart();
     for (const n of E.doc.nodes) if (!E.sd.isEl(n)) E.resetNode(n);

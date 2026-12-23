@@ -7,7 +7,7 @@
   const F = E.fit,
     constant = s => String(s).trim() !== '' && Number.isFinite(+s),
     speed = () => (+E.doc.sim.speed > 0 ? +E.doc.sim.speed : 1),
-    step = () => (+E.doc.sim.dt > 0 ? +E.doc.sim.dt : 0.05);
+    step = () => E.sd.dt();
   const without = (o, keys) => Object.fromEntries(Object.entries(o).filter(([k]) => !keys.includes(k)));
   const slider = (p, key) => ({
     v: +p[key],
@@ -61,8 +61,14 @@
           );
         if (E.sd.nodes.some(n => n.type === 'noise'))
           o.push('Noise uses one fixed random run, so the fit follows that run.');
-        for (const [k] of E.sd.ext || [])
-          if (eq.has(k)) o.push(`${k} is an operator block: the fit holds its present output still.`);
+        for (const n of E.sd.cells)
+          if (n.type === 'queue' || n.type === 'population' || E.getRt(n).cell?.noisy)
+            o.push(`${E.nameOf(n)} is random: the fit follows one fixed random run.`);
+        for (const q of E.sd.held || [])
+          if (eq.has(q.k))
+            o.push(
+              `${q.k} comes from ${E.nameOf(q.n)}, which keeps its own clock: the fit holds its present value still.`
+            );
         return o;
       },
       restart: () => E.sd.restart()
@@ -112,14 +118,22 @@
   const equations = n => {
     const map = n.type === 'map',
       p = n.props,
-      vars = E.parseSys(p.eqs).map(e => e.v),
       ps = E.parseParams(p.params),
-      f = E.compileSys(E.parseSys(p.eqs), ps),
-      x0 = E.parseInit(p.init, vars),
+      S = E.sys(p.eqs, ps),
+      vars = S.vars.slice(0, 64),
+      x0 = S.start(p.init),
+      mem = {},
+      settle = (x, P, t) => (S.post ? S.post(x, P, t, h) : x),
       h = map ? 1 : +p.dt || 0.01,
       next = map
-        ? (x, P, t) => f(x, P, t)
-        : (x, P, t) => (E.doc.sim.method === 'euler' ? E.euler : E.rk4)(f, x, P, t, h);
+        ? (x, P, t) => settle(S.f(x, P, t, 1), P, t + 1)
+        : (x, P, t) => {
+            E.wn.begin(h);
+            const y = E.advance((x, P, t) => S.f(x, P, t, h), x, P, t, h, mem);
+            E.wn.h = 0;
+            return settle(y, P, t + h);
+          };
+    if (S.ext.length) throw new Error(`it reads ${S.ext[0]} from the model, so fit the stock-and-flow model instead`);
     return {
       names: vars,
       knobs: [
@@ -135,9 +149,12 @@
       steps: T => Math.ceil(T / h),
       run: (over, T, outs, at) => {
         const P = ps.map(q => over?.[q.name] ?? q.v),
+          rs = E.rngState(),
           ix = outs.map(o => vars.indexOf(o)),
           ys = outs.map(() => []);
-        let x = vars.map((v, i) => over?.[v] ?? x0[i]),
+        E.seedRng(E.docSeed());
+        mem.h = 0;
+        let x = x0.map((v, i) => over?.[S.vars[i]] ?? v),
           i = 0,
           k = 0;
         for (; k < at.length && at[k] <= 0; k++) ix.forEach((q, j) => ys[j].push(at[k] < 0 ? NaN : x[q]));
@@ -152,6 +169,7 @@
           i++;
         }
         for (; k < at.length; k++) ys.forEach(y => y.push(NaN));
+        E.rngState(rs);
         return Object.fromEntries(outs.map((o, j) => [o, { t: at, y: ys[j] }]));
       },
       sig: free => [

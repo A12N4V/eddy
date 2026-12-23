@@ -3,8 +3,11 @@
 A canvas workbench for complex systems, cybernetics, flowcharts and neural architectures. Blocks on an
 infinite canvas are wired into models that run live.
 
-- **Kinds of model:** stock and flow, ODEs and maps, networks, automata, agents, control loops, runnable
+- **Kinds of model:** stock and flow, ODEs and maps, queues, agents, networks, automata, control loops, runnable
   flowcharts.
+- **Mixed models:** equation systems, queues, agent populations, measured data and stocks run together on one clock
+  and read each other's values by name.
+- **Equation language:** lists and tables, sums, your own functions, events, noise, and a stiff method.
 - **Graph:** one node draws any model, as a time plot, phase plane, bifurcation, spectrum, 3D view and more. It is
   also a graphing calculator: functions, inequalities, polar curves, tables, regression, sliders.
 - **System map:** roles, feedback loops, dependency matrix, cause tracing, a register with owners and targets,
@@ -15,9 +18,12 @@ infinite canvas are wired into models that run live.
   accounts or live editing: there is no server.
 - **Import:** Vensim, Stella and XMILE models.
 - **Figures:** PNG export gives a node's contents as a titled, captioned figure, or several on one page.
-- **Templates:** over 70 worked models, including business models and company case studies.
+- **Templates:** about 80 worked models, including business, neuroscience and AI systems.
 - **Theory:** each block has notes, figures and a math formulation in the Theory view.
 - **Showcase:** a guided tour of the interface.
+
+The limits, and how the models were checked against known answers, are in [docs/critique3.md](docs/critique3.md).
+There are no reusable submodels yet.
 
 ## Run
 

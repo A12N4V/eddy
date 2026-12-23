@@ -2,33 +2,99 @@
 'use strict';
 (() => {
   const R = E.R;
-  // shared: parse system + params, keep live state
+  // shared: compile the system, keep live state. A system that reads names from the model, or is read by it,
+  // is advanced by the model (sd.js) and only keeps its record here.
+  const SHOWN = 64;
   const build = (n, discrete) => {
-    const rt = { err: null, t: 0, hist: [], P: [], params: [] };
+    const rt = { err: null, t: 0, hist: [], P: [], params: [], mem: {} };
     try {
-      rt.eqs = E.parseSys(n.props.eqs);
-      rt.vars = rt.eqs.map(e => e.v);
       rt.params = E.parseParams(n.props.params);
       rt.P = rt.params.map(p => p.v);
-      rt.f = E.compileSys(rt.eqs, rt.params);
-      rt.x = E.parseInit(n.props.init, rt.vars);
+      const S = (rt.sys = E.sys(n.props.eqs, rt.params));
+      rt.eqs = S.lines;
+      rt.vars = S.vars.slice(0, SHOWN);
+      rt.x = S.start(n.props.init);
+      rt.ext = S.ext;
+      rt.f = (x, P, t, h = 0) => S.f(x, P, t, h, E.sd.vals);
       rt.x0 = rt.x.slice();
-      rt.hist = rt.vars.map(() => new E.Hist(discrete ? 3000 : 5000));
-      rt.vars.forEach((v, i) => rt.hist[i].push(0, rt.x[i]));
-      const test = rt.f(rt.x, rt.P, 0);
-      if (!Array.isArray(test) || test.some(v => typeof v !== 'number')) throw new Error('equations must give numbers');
+      const H = () => new E.Hist(discrete ? 3000 : 5000);
+      rt.hist = rt.vars.map(H);
+      rt.more = S.aux.map(H);
+      rt.means = S.arrays.filter(q => q.dims.length).map(q => ({ nm: 'mean_' + q.v, off: q.off, n: q.n, h: H() }));
+      rt.cell = {
+        ext: rt.ext,
+        named: S.named,
+        noisy: S.noisy,
+        start: X => S.start(n.props.init, rt.P, X),
+        read: (x, X, t) => {
+          let L = null;
+          return e =>
+            e.i != null
+              ? x[e.i]
+              : e.mean
+                ? x.slice(e.mean[0], e.mean[0] + e.mean[1]).reduce((a, b) => a + b, 0) / e.mean[1]
+                : (L ||= S.look(x, rt.P, t, E.sd.h, X))[e.look];
+        },
+        deriv: discrete ? null : (x, X, t, h) => S.part(x, rt.P, t, h, X),
+        // a map takes its next value each time the clock passes a whole number
+        hop: discrete
+          ? (x, X, t, h) => {
+              for (let k = Math.floor(t + 1e-9) + 1; k <= t + h + 1e-9; k++) {
+                x = S.f(x, rt.P, k - 1, 1, X);
+                if (S.post) x = S.post(x, rt.P, k, 1, X);
+              }
+              return x;
+            }
+          : S.post && ((x, X, t, h, next) => S.post(x, rt.P, t + h, h, next)),
+        show: (x, t) => {
+          rt.x = x;
+          log(rt);
+        }
+      };
+      if (!rt.ext.length) {
+        const test = S.f(rt.x, rt.P, 0);
+        if (test.some(v => typeof v !== 'number')) throw new Error('equations must give numbers');
+        log(rt);
+      }
     } catch (e) {
       rt.err = e.message;
-      rt.f = null;
+      rt.f = rt.cell = null;
     }
     rt.pkey = n.props.params;
     return rt;
+  };
+  const log = rt => {
+    const { sys, x, t } = rt;
+    for (let j = 0; j < rt.hist.length; j++) rt.hist[j].push(t, x[j]);
+    if (rt.more.length) sys.look(x, rt.P, t, 0, E.sd.vals).forEach((v, j) => rt.more[j].push(t, v));
+    for (const m of rt.means) {
+      let s = 0;
+      for (let i = 0; i < m.n; i++) s += x[m.off + i];
+      m.h.push(t, s / m.n);
+    }
+    // a list over time is drawn as a strip of columns, thinned like a history when it fills up
+    if (rt.means.length) {
+      const F = (rt.film ||= { cols: [], every: 1, k: 0 });
+      if (F.k++ % F.every === 0) {
+        const m = rt.means[0],
+          rows = Math.min(m.n, 64);
+        F.cols.push(Float32Array.from({ length: rows }, (_, r) => x[(m.off + (r * m.n) / rows) | 0]));
+        if (F.cols.length >= 300) {
+          F.cols = F.cols.filter((_, i) => !(i & 1));
+          F.every *= 2;
+        }
+      }
+    }
   };
   const syncParams = (n, rt) => {
     if (rt.pkey === n.props.params || !rt.f) return;
     try {
       const ps = E.parseParams(n.props.params);
-      if (ps.map(p => p.name).join() === rt.params.map(p => p.name).join()) {
+      const was = new Map(rt.params.map(p => [p.name, p.v]));
+      if (
+        ps.map(p => p.name).join() === rt.params.map(p => p.name).join() &&
+        !ps.some(p => rt.sys.statics.has(p.name) && p.v !== was.get(p.name))
+      ) {
         rt.params = ps;
         rt.P = ps.map(p => p.v);
         rt.pkey = n.props.params;
@@ -40,13 +106,34 @@
       rt.err = e.message;
     }
   };
-  E.dyn = { syncParams };
-  const seriesOf = (n, rt) => (rt.f ? rt.vars.map((v, i) => ({ name: v, t: rt.hist[i].t, y: rt.hist[i].y })) : []);
+  E.dyn = { syncParams, log };
+  // scalars and short lists in full; of a long list its mean and first eight; then intermediate values
+  const seriesOf = (n, rt) => {
+    if (!rt.f) return [];
+    const S = rt.sys,
+      row = (name, h) => ({ name, t: h.t, y: h.y }),
+      out = [];
+    for (const q of S.arrays) {
+      const m = rt.means.find(m => m.off === q.off),
+        k = q.n > 12 ? 8 : q.n;
+      if (m) out.push(row(m.nm, m.h));
+      for (let i = q.off; i < Math.min(q.off + k, rt.hist.length); i++) out.push(row(rt.vars[i], rt.hist[i]));
+    }
+    return out.concat(S.aux.map((v, i) => row(v, rt.more[i])));
+  };
+  const diverged = v => !(Math.abs(v) <= 1e12);
   const drawSys = (ctx, n, rt, w, h, discrete) => {
     let y = 13;
     ctx.font = R.font(9);
-    for (const e of rt.eqs || []) {
-      R.text(ctx, R.clipText(ctx, (discrete ? `${e.v}' = ` : `d${e.v}/dt = `) + e.expr, w - 12), 6, y, 9);
+    const L = rt.eqs || [],
+      fit = Math.max(1, Math.floor((h - 90) / 12)),
+      cut = L.length > fit ? fit - 1 : L.length;
+    for (const e of L.slice(0, cut)) {
+      R.text(ctx, R.clipText(ctx, e.src, w - 12), 6, y, 9);
+      y += 12;
+    }
+    if (cut < L.length) {
+      R.text(ctx, `+ ${L.length - cut} more lines`, 6, y, 9);
       y += 12;
     }
     y += 2;
@@ -68,7 +155,24 @@
         ctx.beginPath();
         ctx.rect(6, top, w - 12, hh);
         ctx.clip();
-        if (rt.vars.length >= 2) {
+        if (rt.film) {
+          const C = rt.film.cols,
+            all = C.length
+              ? R.range(
+                  C.map(c => [Math.min(...c), Math.max(...c)]),
+                  0
+                )
+              : [0, 1],
+            cw = (w - 12) / Math.max(C.length, 1);
+          C.forEach((c, i) => {
+            const rh = hh / c.length;
+            for (let r = 0; r < c.length; r++) {
+              ctx.globalAlpha = Math.max(0, Math.min(1, (c[r] - all[0]) / (all[1] - all[0] || 1)));
+              ctx.fillRect(6 + i * cw, top + r * rh, cw + 0.4, rh + 0.4);
+            }
+          });
+          ctx.globalAlpha = 1;
+        } else if (rt.vars.length >= 2) {
           const a = rt.hist[0].y,
             b = rt.hist[1].y,
             k0 = Math.max(0, a.length - 800),
@@ -105,7 +209,7 @@
     w: 240,
     h: 190,
     key: 'o',
-    help: 'Continuous system ẋ = f(x; θ), RK4. Wire it to PHASE, PLOT, POTENTIAL or BIFURCATION.',
+    help: 'Rates of change, one per line: dx/dt = … . Any value in the model can be used by name, and any equation can read x. Also: i = 1..5 with dx[i]/dt and sum(j, W[i,j]*x[j]) for lists; C = [1, 2; 3, 4] for tables; const W[i,j] = gauss() worked out once; y = x^2 for values in between; S(u) = 1/(1 + exp(-u)) for your own functions; when v > 1: v = 0 for events; whitenoise() for noise. For rates that differ hugely, set the method to stiff under SIMULATION (the inspector with nothing selected).',
     props: Object.assign(
       {
         model: {
@@ -134,21 +238,28 @@
     series: n => seriesOf(n, E.getRt(n)),
     tick(n, rt, dt) {
       syncParams(n, rt);
-      if (!rt.f) return;
+      if (!rt.f || rt.joined || rt.ext.length) return;
       // shared clock: spf steps per 1/60 s of (speed-scaled) wall time, so 120 Hz screens and slow speeds behave
       rt.acc = Math.min(400, (rt.acc || 0) + (dt || 1 / 60) * 60 * Math.max(0.01, +n.props.spf || 1));
       const h = +n.props.dt || 0.01,
         k = Math.floor(rt.acc);
       rt.acc -= k;
       for (let i = 0; i < k; i++) {
-        rt.x = E.doc.sim.method === 'euler' ? E.euler(rt.f, rt.x, rt.P, rt.t, h) : E.rk4(rt.f, rt.x, rt.P, rt.t, h);
+        E.wn.begin(h);
+        rt.x = E.advance((x, P, t) => rt.f(x, P, t, h), rt.x, rt.P, rt.t, h, rt.mem);
         rt.t += h;
-        if (rt.x.some(v => !Number.isFinite(v) || Math.abs(v) > 1e12)) {
-          rt.err = 'diverged at t=' + E.fmt(rt.t) + ' (reset ⟲)';
+        if (rt.sys.post) rt.x = rt.sys.post(rt.x, rt.P, rt.t, h);
+        E.wn.h = 0;
+        if (rt.x.some(diverged)) {
+          rt.err =
+            'diverged at t=' +
+            E.fmt(rt.t) +
+            (E.doc.sim.method === 'stiff' ? '' : ': try a smaller dt, or the stiff method under SIMULATION') +
+            ' (reset ⟲)';
           rt.f = null;
           return;
         }
-        for (let j = 0; j < rt.x.length; j++) rt.hist[j].push(rt.t, rt.x[j]);
+        log(rt);
       }
     },
     badge: (n, rt) => 't=' + E.fmt(rt.t),
@@ -156,8 +267,8 @@
     setState(n, x) {
       const rt = E.getRt(n);
       if (!rt.f) return;
-      rt.x = x.slice();
-      for (let j = 0; j < x.length; j++) rt.hist[j].push(rt.t, x[j]);
+      E.sd.put(n, x);
+      log(rt);
     }
   });
 
@@ -175,19 +286,20 @@
     series: n => seriesOf(n, E.getRt(n)),
     tick(n, rt, dt) {
       syncParams(n, rt);
-      if (!rt.f) return;
+      if (!rt.f || rt.joined || rt.ext.length) return;
       rt.acc += dt * (+n.props.rate || 10);
       let k = 0;
       while (rt.acc >= 1 && k++ < 500) {
         rt.acc -= 1;
-        rt.x = rt.f(rt.x, rt.P, rt.t);
+        rt.x = rt.f(rt.x, rt.P, rt.t, 1);
         rt.t += 1;
-        if (rt.x.some(v => !Number.isFinite(v) || Math.abs(v) > 1e12)) {
+        if (rt.sys.post) rt.x = rt.sys.post(rt.x, rt.P, rt.t, 1);
+        if (rt.x.some(diverged)) {
           rt.err = 'escaped to ∞ at n=' + rt.t;
           rt.f = null;
           return;
         }
-        for (let j = 0; j < rt.x.length; j++) rt.hist[j].push(rt.t, rt.x[j]);
+        log(rt);
       }
     },
     badge: (n, rt) => 'n=' + rt.t,
