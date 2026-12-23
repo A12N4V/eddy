@@ -180,7 +180,7 @@
     try {
       const V = Object.assign({}, sd.vals);
       for (const p of sd.nodes) if (p.type === 'param') V[p._nm] = sd.pval(p);
-      sd.vals[n._nm] = +rt.initFn(V, 0, 0) || 0;
+      sd.vals[n._nm] = sd.over && n._nm in sd.over ? +sd.over[n._nm] : +rt.initFn(V, 0, 0) || 0;
       rt.inited = true;
     } catch (e) {
       rt.err = e.message;
@@ -453,7 +453,9 @@
     sd.record();
   };
   // run the model offline from t = 0 with some parameters overridden; live state is untouched
-  sd.run = (over, T, outs, seedOff = 0, maxSteps = 4000) => {
+  // at = sorted times to read (between steps: straight line); without it about 300 even samples.
+  // over may also name a stock: that sets its starting value. If the run blows up, later `at` values are NaN.
+  sd.run = (over, T, outs, seedOff = 0, maxSteps = 4000, at = null) => {
     sd.compile();
     const rs = E.rngState();
     E.seedRng(E.docSeed() + 7919 * seedOff);
@@ -464,13 +466,16 @@
         aux: sd.aux,
         over: sd.over,
         seedOff: sd.seedOff,
-        nr: sd.noRecord
+        nr: sd.noRecord,
+        blowup: sd.blowup
       },
-      inited = sd.nodes.map(n => E.getRt(n).inited);
+      inited = sd.nodes.map(n => E.getRt(n).inited),
+      errs = sd.nodes.map(n => E.getRt(n).err);
     const res = {};
     for (const o of outs) res[o] = { t: [], y: [] };
     try {
       sd.over = over;
+      sd.blowup = null;
       sd.seedOff = seedOff;
       sd.noRecord = true;
       sd.t = 0;
@@ -490,6 +495,25 @@
           res[o].y.push(sd.vals[o]);
         }
       };
+      if (at) {
+        let k = 0,
+          prev = outs.map(o => sd.vals[o]);
+        const put = (t, f) => outs.forEach((o, j) => (res[o].t.push(t), res[o].y.push(f(j))));
+        for (; k < at.length && at[k] <= 0; k++) put(at[k], j => (at[k] < 0 ? NaN : prev[j]));
+        for (let i = 1; i <= N && k < at.length; i++) {
+          const t0 = sd.t;
+          sd.step(h);
+          if (sd.blowup) break;
+          const now = outs.map(o => sd.vals[o]);
+          for (; k < at.length && at[k] <= sd.t + 1e-9 * h; k++) {
+            const u = Math.min(1, (at[k] - t0) / h);
+            put(at[k], j => prev[j] + u * (now[j] - prev[j]));
+          }
+          prev = now;
+        }
+        for (; k < at.length; k++) put(at[k], () => NaN);
+        return res;
+      }
       rec();
       for (let i = 1; i <= N; i++) {
         sd.step(h);
@@ -504,8 +528,10 @@
       sd.over = keep.over;
       sd.seedOff = keep.seedOff;
       sd.noRecord = keep.nr;
+      sd.blowup = keep.blowup; // an offline run that goes unstable says nothing about the live one
       sd.nodes.forEach((n, i) => {
         E.getRt(n).inited = inited[i];
+        E.getRt(n).err = errs[i];
       });
     }
     return res;

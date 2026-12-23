@@ -9,6 +9,8 @@ infinite canvas are wired into models that run live.
   also a graphing calculator: functions, inequalities, polar curves, tables, regression, sliders.
 - **System map:** roles, feedback loops, dependency matrix, cause tracing, a register with owners and targets,
   and scenario comparison.
+- **Fit to data:** estimate a stock-and-flow model's parameters and starting values from a CSV, with 95% ranges,
+  warnings for values the data does not fix, and a held-back test.
 - **Figures:** PNG export gives a node's contents as a titled, captioned figure, or several on one page.
 - **Templates:** over 70 worked models, including business models and company case studies.
 - **Theory:** each block has notes, figures and a math formulation in the Theory view.
@@ -39,6 +41,7 @@ vm, so an agent can build and test models headless with exactly the browser's si
 | `eddy_build` | compact spec (nodes and links by key) → document, with link-rule checks |
 | `eddy_validate`, `eddy_simulate` | dry run; per-node errors; series with last/min/max and samples |
 | `eddy_map` | roles, reach, loops, targets, dependency matrix, scenario comparison |
+| `eddy_fit` | parameters estimated from a CSV: values, 95% ranges, warnings, held-back test, fitted document |
 | `eddy_save`, `eddy_open_url` | `.eddy.json` file, or a link that opens the model in the app |
 | `eddy_theory` | theory notes and math for a block |
 

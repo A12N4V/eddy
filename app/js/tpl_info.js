@@ -10,6 +10,10 @@
       'Lotka and Volterra’s two-stock model: prey breed, predators eat them and die without food. Neither settles; both cycle a quarter period apart, and the phase plot is a closed orbit around the coexistence point.',
       'Predator peaks lag prey peaks. Each initial condition gives a different closed orbit.'
     ],
+    'Lynx and hare: fitted to data': [
+      'The Hudson’s Bay Company counted pelts traded each year; here are 21 years of them, in thousands. The model starts with wrong parameters. Open MAP, scroll to FIT TO DATA and press FIT to estimate the four rates and both starting values.',
+      'The curves lock on to the dots, and each value gets a 95% range. Then hold back the last 25% and see if the fit still predicts it.'
+    ],
     'Bass diffusion': [
       'How a new product spreads: some people adopt because of advertising (p), most because they met an adopter (q). Adoption per period is a bell, cumulative adopters an S-curve. The model is still used to forecast product launches.',
       'Raise q and the bell gets taller and later; raise p and it starts sooner.'

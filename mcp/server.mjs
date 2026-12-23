@@ -25,6 +25,7 @@ const ORDER = [
   'calc',
   'nodes_graph',
   'sysmap',
+  'fit',
   'nodes_cyb',
   'nodes_fc',
   'theory',
@@ -195,6 +196,8 @@ const normalise = d => {
   };
   const scen = E.sysmap.cleanScen(d.scen);
   if (scen.length) doc.scen = scen;
+  const fit = E.fit.clean(d.fit);
+  if (fit) doc.fit = fit;
   return { doc, problems };
 };
 
@@ -375,7 +378,7 @@ const build = spec => {
   const links = (spec.links || []).map((l, i) =>
     Object.assign({}, l, { id: 'l' + i, from: ref(l.from), to: ref(l.to) })
   );
-  const v = normalise({ title: spec.title, sim: spec.sim, scen: spec.scen, nodes, links });
+  const v = normalise({ title: spec.title, sim: spec.sim, scen: spec.scen, fit: spec.fit, nodes, links });
   v.problems.unshift(...problems);
   v.ids = keyToId;
   return v;
@@ -610,6 +613,76 @@ const TOOLS = [
     }
   },
   {
+    name: 'eddy_fit',
+    description:
+      "Estimate a stock-and-flow model's parameters (and stock starting values) from measured data by bounded least squares from several starts. Returns each value with a 95% range and a flag when the data does not fix it, R2 and error per column, a held-back test, notes on fit problems, and the document with the fitted values applied. Report the flags and notes with the numbers: a high R2 alone does not show the model is right. A fit saved in doc.fit is used for anything left out here.",
+    inputSchema: {
+      type: 'object',
+      properties: Object.assign(
+        {
+          csv: {
+            type: 'string',
+            description: 'data: time (or YYYY-MM-DD) first, then one column per series; blank = missing'
+          },
+          csvPath: { type: 'string', description: 'path to the CSV file, instead of csv' },
+          map: { type: 'object', description: '{column: element name}; same names match by themselves' },
+          free: {
+            type: 'object',
+            description:
+              '{name: [low, high]} to fit: parameters, or stocks (their starting value). null instead of limits takes the slider range. Default: every parameter'
+          },
+          t0: {
+            type: 'number',
+            description: 'data time at which the model starts (default 0, or the first row for years)'
+          },
+          hold: { type: 'number', description: 'percent of the latest times to hold back as a test' },
+          weight: {
+            type: 'string',
+            enum: ['absolute', 'relative'],
+            description: 'relative = percentage errors (data > 0)'
+          },
+          includeDoc: { type: 'boolean', description: 'return the fitted document (default true)' }
+        },
+        SRC
+      )
+    },
+    run: a => {
+      const v = docFrom(a);
+      install(v.doc);
+      E.sd.compile();
+      const f = Object.assign({ map: {}, free: {} }, plain(v.doc.fit || {}));
+      if (a.csvPath) f.csv = fs.readFileSync(path.resolve(a.csvPath.replace(/^~/, os.homedir())), 'utf8');
+      for (const k of ['csv', 'map', 't0', 'hold', 'weight']) if (a[k] !== undefined) f[k] = a[k];
+      const knobs = E.fit.knobs();
+      if (a.free || !Object.keys(f.free).length)
+        f.free = Object.fromEntries(
+          (a.free ? Object.entries(a.free) : knobs.filter(k => k.kind === 'param').map(k => [k.nm, null])).map(
+            ([nm, b]) => {
+              const k = knobs.find(q => q.nm === nm);
+              if (b && !(Array.isArray(b) && b.length === 2 && b.every(Number.isFinite)))
+                throw new Error(`free.${nm} must be [low, high] or null`);
+              if (!k) throw new Error(`free.${nm}: no parameter or stock with a numeric start has that name`);
+              return [nm, b || E.fit.bounds(k)];
+            }
+          )
+        );
+      E.doc.fit = E.fit.clean(f);
+      const r = E.fit.now(E.doc.fit),
+        num = o => JSON.parse(JSON.stringify(o, (_, x) => (typeof x === 'number' ? +x.toPrecision(5) : x)));
+      E.fit.apply(r);
+      const o = num({
+        values: r.est,
+        columns: r.cols,
+        notes: r.notes,
+        startsThatAgree: `${r.agree} of ${r.starts}`,
+        modelRuns: r.runs
+      });
+      if (a.includeDoc !== false) o.doc = plain(E.doc);
+      if (v.problems.length) o.problems = v.problems;
+      return o;
+    }
+  },
+  {
     name: 'eddy_save',
     description: 'Write a document to a .eddy.json file that EDDY imports (header Import button or drag and drop).',
     inputSchema: {
@@ -701,7 +774,7 @@ const handle = msg => {
   }
   if (id != null) send({ jsonrpc: '2.0', id, error: { code: -32601, message: 'method not found: ' + method } });
 };
-export { E, TOOLS, run, build, docFrom, loadErrors };
+export { E, install, step, TOOLS, run, build, docFrom, loadErrors };
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname);
 let buf = '';
 if (isMain) {

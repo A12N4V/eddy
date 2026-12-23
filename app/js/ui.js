@@ -2315,7 +2315,15 @@
     const links = (d.links || [])
       .filter(l => l && ids.has(l.from) && ids.has(l.to))
       .map(l => Object.assign({ id: E.uid('l'), sign: '+', bend: 0.12, delay: false }, l));
-    return { nodes, links, skipped, title: d.title, sim: d.sim, scen: E.sysmap.cleanScen(d.scen) };
+    return {
+      nodes,
+      links,
+      skipped,
+      title: d.title,
+      sim: d.sim,
+      scen: E.sysmap.cleanScen(d.scen),
+      fit: E.fit.clean(d.fit)
+    };
   };
   io.load = (d, name) => {
     const v = io.validate(d);
@@ -2328,6 +2336,7 @@
       sim: Object.assign({ dt: 0.05, method: 'rk4', speed: 1 }, v.sim || {})
     };
     if (v.scen.length) E.doc.scen = v.scen;
+    if (v.fit) E.doc.fit = v.fit;
     E.trace = null;
     E.rt.clear();
     E.sel.clear();

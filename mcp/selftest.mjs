@@ -1,7 +1,7 @@
 // EDDY self-test: node mcp/selftest.mjs [--shard i/n]
 // With --shard, templates are split n ways and the other checks run in shard 1, so the parts can run side by side.
 // Runs every template headless and checks invariants, plus the equation language and the engine fixes.
-import { E, TOOLS, run, build, docFrom, loadErrors } from './server.mjs';
+import { E, install, step, TOOLS, run, build, docFrom, loadErrors } from './server.mjs';
 
 const arg = process.argv.indexOf('--shard'),
   [shard, shards] = arg > 0 ? process.argv[arg + 1].split('/').map(Number) : [1, 1];
@@ -163,6 +163,77 @@ const basics = () => {
     ok(o.scenarios.rows[1].cells[0].ok === 'high' && o.scenarios.rows[2].cells[0].ok === 'ok', 'map: target status');
     const A = E.sysmap.analyse();
     ok(new Set(A.order).size === 4 && A.rows[A.order[0]].name === 'k', 'map: matrix order starts at the cause');
+  }
+  // fitting to data: logistic growth with known r = 0.4, K = 100, start 5
+  {
+    const model = (eq = 'r*S*(1-S/K)', extra = []) => ({
+      nodes: [
+        { key: 'S', type: 'stock', props: { name: 'S', init: '10' } },
+        { key: 'f', type: 'flow', props: { name: 'f', eq, from: '', to: 'S' } },
+        { key: 'r', type: 'param', props: { name: 'r', value: 0.1, min: 0, max: 2 } },
+        { key: 'K', type: 'param', props: { name: 'K', value: 50, min: 10, max: 500 } },
+        ...extra
+      ],
+      links: [],
+      sim: { dt: 0.05, method: 'rk4' }
+    });
+    const truth = t => 100 / (1 + 19 * Math.exp(-0.4 * t)),
+      ts = Array.from({ length: 21 }, (_, i) => i),
+      csv = (f, t0 = 0) => 'year,size\n' + ts.map(t => `${t + t0},${f(t)}`).join('\n'),
+      fit = a => TOOLS.find(t => t.name === 'eddy_fit').run({ map: { size: 'S' }, ...a }),
+      free = { r: [0, 2], K: [10, 500], S: [1, 50] },
+      val = o => Object.fromEntries(o.values.map(e => [e.name, e]));
+    const fails = a => {
+      try {
+        fit(a);
+        return '';
+      } catch (e) {
+        return e.message;
+      }
+    };
+    let o = fit({ spec: model(), csv: csv(truth, 1990), free }),
+      e = val(o);
+    ok(
+      Math.abs(e.r.value - 0.4) < 1e-3 && Math.abs(e.K.value - 100) < 0.05 && Math.abs(e.S.value - 5) < 0.02,
+      `fit: exact data gives back r ${e.r.value} K ${e.K.value} S ${e.S.value}`
+    );
+    const pr = o.doc.nodes.find(n => n.props.name === 'r').props;
+    ok(Math.abs(pr.value - 0.4) < 1e-3 && o.doc.fit.csv.includes('1990'), 'fit: values and data are in the document');
+    ok(o.columns[0].r2 > 0.99999, 'fit: R2 of exact data');
+    const rnd = E.rng(3),
+      noisy = csv(t => (t === 4 ? 'NA' : truth(t) + 6 * (rnd() - 0.5)));
+    o = fit({ spec: model(), csv: noisy, free, hold: 25 });
+    e = val(o);
+    ok(
+      Object.entries({ r: 0.4, K: 100, S: 5 }).every(([k, v]) => e[k].ci[0] < v && e[k].ci[1] > v),
+      'fit: 95% ranges hold the true values: ' + JSON.stringify(o.values.map(x => x.ci))
+    );
+    ok(o.columns[0].n === 15 && o.columns[0].test.n === 5, 'fit: missing value skipped, last 5 held back');
+    o = fit({ spec: model(), csv: noisy, free, hold: 50 });
+    ok(o.columns[0].test.rmse < o.columns[0].test.naive, 'fit: held-back error beats the last value');
+    o = fit({ spec: model(), csv: csv(truth), free: { ...free, r: [0, 0.2] } });
+    ok(/upper limit/.test(val(o).r.flag) && !val(o).r.ci, 'fit: a value on its limit is flagged');
+    const q = [{ key: 'q', type: 'param', props: { name: 'q', value: 0.1, min: 0, max: 2 } }];
+    o = fit({ spec: model('(r+q)*S*(1-S/K)', q), csv: noisy, free: { ...free, q: [0, 2] } });
+    ok(val(o).r.flag && !val(o).r.ci, 'fit: two values that only act as a sum are flagged');
+    o = fit({ spec: model(undefined, q), csv: noisy, free: { ...free, q: [0, 2] } });
+    ok(/no effect/.test(val(o).q.flag) && val(o).r.ci, 'fit: a value with no effect is flagged alone');
+    ok(/Tick at least one|must be/.test(fails({ spec: model(), csv: csv(truth), free: {} })), 'fit: nothing free');
+    ok(/no element/.test(fails({ spec: model(), csv: csv(truth), map: { size: 'Z' } })), 'fit: unknown element');
+    ok(/not a number/.test(fails({ spec: model(), csv: 't,size\n0,5\n1,abc\n2,4' })), 'fit: bad cell');
+    ok(/cannot fix/.test(fails({ spec: model(), csv: 't,size\n0,5\n1,6', free })), 'fit: too few points');
+    // the live run is left as it was
+    install(docFrom({ spec: model() }).doc);
+    for (let i = 0; i < 60; i++) step(1 / 60);
+    const before = JSON.stringify([E.sd.t, E.sd.vals, E.doc]);
+    E.fit.now({ csv: noisy, map: { size: 'S' }, free, t0: 0 });
+    ok(JSON.stringify([E.sd.t, E.sd.vals, E.doc]) === before, 'fit: the live run and document are untouched');
+    // table formats
+    const P = E.fit.parse;
+    ok(P('t;a\n0;1,5\n1;2,5').cols[0].join() === '1.5,2.5', 'data: semicolons and decimal commas');
+    ok(P('0\t1\n1\t2').names[0] === 'y1', 'data: no header');
+    ok(P('day,a\n2024-01-03,2\n2024-01-01,1').t.join() === '0,2', 'data: dates sorted, in days from the first');
+    ok(P('t,a\n0,"1,200"').cols[0][0] === 1200, 'data: quoted thousands');
   }
 };
 if (shard === 1) basics();

@@ -1,6 +1,7 @@
 // EDDY system map: structure and management of a model as a whole. Pure analysis first (also used by MCP), then
 // three kinds of Graph (dependency matrix, influence map, scenario comparison) and the MAP side panel.
 //   node.meta   = { owner, status, conf, tags, note, lo, hi }   register entry; lo/hi is the target band
+//   doc.fit     = measured data and fit settings, see fit.js
 //   doc.scen    = [{ name, over: { parameter: value } }]         saved scenarios
 'use strict';
 (() => {
@@ -772,6 +773,8 @@
         ins.append(h('div', { cls: 'tbw' }, tb));
       }
     }
+
+    E.fit.panel(ins, ui, add);
 
     // leverage
     const KEYS = { reachOut: 'influence', reachIn: 'dependence', loops: 'loops' };

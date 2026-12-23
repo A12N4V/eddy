@@ -139,6 +139,7 @@
   .tbw { margin: 4px 12px 10px; overflow-x: auto; }
   .tbl { width: 100%; border-collapse: collapse; font-size: 11px; font-variant-numeric: tabular-nums; }
   .tbl th { text-align: right; font-weight: 600; color: var(--mid); padding: 3px 5px; } .tbl td { text-align: right; padding: 3px 5px; border-top: 1px solid var(--line); white-space: nowrap; }
+  .tbl.fit td { padding: 3px 2px; } .tbl.fit td:first-child { max-width: 112px; } .tbl.fit input[type=number] { width: 44px; appearance: textfield; -moz-appearance: textfield; border: 0; border-radius: 4px; background: var(--soft); padding: 2px 4px; text-align: right; } .tbl.fit input:disabled { opacity: .45; } .tbl.fit input::-webkit-inner-spin-button { display: none; } .help.bad { color: #dc2626; }
   .tbl th:first-child, .tbl td:first-child { text-align: left; max-width: 130px; overflow: hidden; text-overflow: ellipsis; } .tbl tr.on td { background: var(--accs); } .tbl td.bad { color: #dc2626; font-weight: 700; }
   .reg { margin: 6px 0; } .reg summary { padding: 6px 12px; font-size: 11px; font-weight: 700; letter-spacing: .12em; color: var(--mid); cursor: pointer; }
   .cx { margin-top: 6px; } .cxl { padding: 0 12px; display: grid; gap: 2px; }
@@ -372,16 +373,18 @@
       <p><b>Calculator.</b> One expression per line: <code>y = x^2</code>, <code>y &gt; 2x + 1</code>, <code>x^2 + y^2 = 9</code>, <code>(cos(t), sin(t))</code>, <code>r = 2 cos(3 theta)</code>, tables <code>x1 = [1, 2, 3]</code>, fits <code>y1 ~ m x1 + b</code>. Unknown names become sliders; zeros, extrema and crossings are marked.</p>
       <h3>SYSTEM MAP</h3>
       <p>Roles, feedback groups and loops of the whole model. Trace what causes an element or what it affects. Give elements an owner, a status and a target band in the inspector; save parameter sets as scenarios and compare them.</p>
+      <h3>FIT TO DATA</h3>
+      <p>In the system map, paste a table (time first, then one column per series) or load a CSV. Say what each column measures, tick the parameters and starting values the data should decide, and press FIT. Each value comes back with a 95% range, or a warning when the data does not fix it. Hold back the last part of the data to test the prediction. A close fit does not prove the model is right.</p>
       <h3>RESEARCH EXPORT</h3>
       <p>PNG exports what a node shows, not its frame: a figure with title, axis names, legend and a caption with parameters and time. Select several graphs, or use All graphs as one figure in the menu, for a lettered page. Frames (<kbd>G</kbd>), stocks and diagrams export as drawn. Graphs also export CSV. Models are plain JSON.</p>
     </div>
   </div>
 </div></div>
 <script src="js/core.js?v=4ed9d767"></script>
-<script src="js/icons.js?v=4c506386"></script>
+<script src="js/icons.js?v=794cc822"></script>
 <script src="js/lib.js?v=5c4751f9"></script>
 <script src="js/render.js?v=6470f82a"></script>
-<script src="js/sd.js?v=c6e1ecda"></script>
+<script src="js/sd.js?v=05edc8cb"></script>
 <script src="js/nodes_model.js?v=2bc76159"></script>
 <script src="js/nodes_dyn.js?v=21e177cc"></script>
 <script src="js/nodes_sys.js?v=b1ec44af"></script>
@@ -390,18 +393,19 @@
 <script src="js/nodes_ops.js?v=99ff82df"></script>
 <script src="js/calc.js?v=af2f5479"></script>
 <script src="js/nodes_graph.js?v=0d523033"></script>
-<script src="js/sysmap.js?v=9ba51133"></script>
+<script src="js/sysmap.js?v=7b1142c7"></script>
+<script src="js/fit.js?v=17f5eaae"></script>
 <script src="js/nodes_cyb.js?v=f6e909af"></script>
 <script src="js/nodes_fc.js?v=f65e098c"></script>
 <script src="js/theory.js?v=6eb723d5"></script>
 <script src="js/theory_math.js?v=9324be8f"></script>
-<script src="js/ui.js?v=58a710a2"></script>
-<script src="js/templates.js?v=ad8940d9"></script>
+<script src="js/ui.js?v=dd6bd917"></script>
+<script src="js/templates.js?v=d6757322"></script>
 <script src="js/templates_cyb.js?v=e14aea94"></script>
 <script src="js/templates_fc.js?v=96d3e86c"></script>
 <script src="js/templates_biz.js?v=4c27a031"></script>
 <script src="js/units.js?v=db4825ef"></script>
-<script src="js/tpl_info.js?v=81127ecf"></script>
+<script src="js/tpl_info.js?v=d2e97c2b"></script>
 <script src="js/gallery.js?v=96d703c4"></script>
 <script src="js/guide.js?v=292d1b8a"></script>
 <script src="js/tour.js?v=ac6edf70"></script>

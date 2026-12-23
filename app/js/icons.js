@@ -129,6 +129,7 @@
     graph: '<path d="M2 8h12M8 2v12"/><path d="M3 13c2-10 4-10 5-5s3 5 5-5"/>',
     dsm: '<path d="M2 2h12v12H2zM2 6h12M2 10h12M6 2v12M10 2v12"/>',
     influence: '<path d="M2 2v12h12.5"/><circle cx="6" cy="5.5" r="1.6"/><circle cx="11.5" cy="10" r="1.6"/>',
+    fit: '<path d="M2 2v12h12.5"/><path d="M3 12c5 0 5-8 11-8.5"/><g fill="currentColor" stroke="none"><circle cx="5" cy="9.6" r="1.1"/><circle cx="8.2" cy="9.8" r="1.1"/><circle cx="10" cy="4.6" r="1.1"/></g>',
     scen: '<path d="M2 2v12h12.5"/><path d="M3 11c4 0 5-7 11-8M3 11c4 0 6-3 11-3.5M3 11c4 0 7 .5 11 .5"/>',
     calc: '<path d="M2 8h12M8 2v12"/><path d="M3.5 3c1 8 8 8 9 0"/>',
     math: '<rect x="2" y="2" width="12" height="12" rx="1"/><path d="M4 6h3M5.5 4.5v3M9.5 6h2.5M4.3 9.8l2.2 2.2M6.5 9.8L4.3 12M9.5 10h2.5M9.5 12h2.5"/>',

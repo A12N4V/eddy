@@ -103,6 +103,51 @@
     doc.sim.dt = 0.05;
     return doc;
   });
+  // Hudson's Bay Company pelt counts in thousands, 1900-1920 (via P. Howard, Texas A&M; also the Stan case study)
+  add(
+    'STOCK & FLOW',
+    'Lynx and hare: fitted to data',
+    'Lotka–Volterra with parameters estimated from 21 years of pelts',
+    () => {
+      const { doc, N, L, F } = B();
+      const H = N('stock', 240, 80, { name: 'hare', init: '30' }),
+        W = N('stock', 240, 300, { name: 'lynx', init: '4' });
+      const hb = F(60, 92, 'hare_births', 'a * hare', '', H),
+        hd = F(450, 92, 'predation', 'b * hare * lynx', H, '');
+      const wb = F(60, 312, 'lynx_births', 'c * hare * lynx', '', W),
+        wd = F(450, 312, 'lynx_deaths', 'd * lynx', W, '');
+      const a = N('param', 40, 180, { name: 'a', value: 0.8, min: 0, max: 2 }),
+        b = N('param', 430, 180, { name: 'b', value: 0.05, min: 0, max: 0.1 });
+      const c = N('param', 40, 400, { name: 'c', value: 0.02, min: 0, max: 0.1 }),
+        d = N('param', 430, 400, { name: 'd', value: 0.5, min: 0, max: 2 });
+      L(a, hb);
+      L(H, hb, '+', { bend: 0.3 });
+      L(b, hd);
+      L(W, hd, '+');
+      L(c, wb);
+      L(H, wb, '+');
+      L(d, wd);
+      L(W, wd, '+', { bend: -0.3 });
+      L(H, N('fit', 660, 40, {}, 380, 230));
+      L(W, N('fit', 660, 300, {}, 380, 230));
+      doc.sim.dt = 0.05;
+      const hare = [
+          30, 47.2, 70.2, 77.4, 36.3, 20.6, 18.1, 21.4, 22, 25.4, 27.1, 40.3, 57, 76.6, 52.3, 19.5, 11.2, 7.6, 14.6,
+          16.2, 24.7
+        ],
+        lynx = [
+          4, 6.1, 9.8, 35.2, 59.4, 41.7, 19, 13, 8.3, 9.1, 7.4, 8, 12.3, 19.5, 45.7, 51.1, 29.7, 15.8, 9.7, 10.1, 8.6
+        ];
+      doc.fit = {
+        csv: 'year,hare,lynx\n' + hare.map((v, i) => [1900 + i, v, lynx[i]].join(',')).join('\n'),
+        map: { hare: 'hare', lynx: 'lynx' },
+        free: { a: [0, 2], b: [0, 0.1], c: [0, 0.1], d: [0, 2], hare: [5, 100], lynx: [1, 50] },
+        t0: 1900,
+        weight: 'relative'
+      };
+      return doc;
+    }
+  );
   add('STOCK & FLOW', 'Bass diffusion', 'adoption via advertising + word of mouth', () => {
     const { doc, N, L, F } = B();
     const Pp = N('stock', 40, 120, { name: 'potential', init: 'M' }),
