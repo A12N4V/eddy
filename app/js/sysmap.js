@@ -250,15 +250,35 @@
   };
 
   // ---------- scenarios ----------
+  // over: parameter values and stock starting values. eqs: a replacement for what an element computes (the equation
+  // of a flow or variable, the start of a stock, the points of a table, the input of a delay). off: switched off:
+  // a flow carries nothing, anything else is held at its starting value, which cuts the feedback through it
+  const FIELD = { flow: 'eq', var: 'eq', stock: 'init', lookup: 'pts', delay: 'input' };
+  S.CAN = { over: ['param', 'stock'], eqs: Object.keys(FIELD), off: ['flow', 'var', 'lookup', 'delay'] };
   S.cleanScen = l =>
     (Array.isArray(l) ? l : []).slice(0, 50).flatMap(s => {
-      if (!s || typeof s.over !== 'object' || !s.over) return [];
-      const over = Object.fromEntries(
-        Object.entries(s.over)
-          .filter(([, v]) => v !== '' && Number.isFinite(+v))
-          .map(([k, v]) => [k, +v])
-      );
-      return [{ name: String(s.name || 'scenario').slice(0, 80), over }];
+      if (!s || typeof s !== 'object') return [];
+      const ent = (o, ok, to) =>
+        Object.fromEntries(
+          Object.entries(o && typeof o === 'object' && !Array.isArray(o) ? o : {})
+            .filter(([, v]) => ok(v))
+            .slice(0, 500)
+            .map(([k, v]) => [k, to(v)])
+        );
+      const eqs = ent(
+          s.eqs,
+          v => String(v ?? '').trim(),
+          v => String(v).trim().slice(0, 2000)
+        ),
+        off = [...new Set((Array.isArray(s.off) ? s.off : []).filter(x => typeof x === 'string' && x))].slice(0, 500);
+      if (!(s.over && typeof s.over === 'object') && !Object.keys(eqs).length && !off.length) return [];
+      const c = {
+        name: String(s.name || 'scenario').slice(0, 80),
+        over: ent(s.over, v => v !== '' && v !== null && Number.isFinite(+v), Number)
+      };
+      if (Object.keys(eqs).length) c.eqs = eqs;
+      if (off.length) c.off = off;
+      return [c];
     });
   const params = () => E.doc.nodes.filter(n => n.type === 'param' && n._nm);
   S.capture = name => {
@@ -267,46 +287,262 @@
     (E.doc.scen ||= []).push({ name: name || 'scenario ' + (E.doc.scen.length + 1), over });
     return E.doc.scen[E.doc.scen.length - 1];
   };
+  S.changes = sc => [
+    ...Object.entries(sc.over || {}).map(([k, v]) => k + ' = ' + v),
+    ...Object.entries(sc.eqs || {}).map(([k, v]) => k + ': ' + v),
+    ...(sc.off || []).map(k => k + ' off')
+  ];
+  // the changes that still name an element of the right type: one renamed or deleted since is ignored, and reported
+  const usable = sc => {
+    const by = E.sd.byName || {},
+      lost = [];
+    const ok = (k, w) => (by[k] && S.CAN[w].includes(by[k].type) ? true : (lost.push(k), false));
+    return {
+      over: Object.fromEntries(Object.entries(sc.over || {}).filter(([k]) => ok(k, 'over'))),
+      eqs: Object.fromEntries(Object.entries(sc.eqs || {}).filter(([k]) => ok(k, 'eqs'))),
+      off: (sc.off || []).filter(k => ok(k, 'off')),
+      lost
+    };
+  };
+  const setOff = (n, v) => {
+    if (n.type === 'lookup') Object.assign(n.props, { input: '0', pts: `0:${v},1:${v}` });
+    else if (n.type === 'delay') Object.assign(n.props, { input: String(v), init: String(v) });
+    else n.props.eq = String(v);
+  };
+  const setEqs = u => {
+    for (const [k, v] of Object.entries(u.eqs)) {
+      const n = E.sd.byName[k];
+      n.props[FIELD[n.type]] = v;
+      if (n.type === 'stock') delete u.over[k]; // an equation for the start wins over a number
+    }
+  };
+  const heldAt = u => {
+    const hold = u.off.filter(k => E.sd.byName[k].type !== 'flow');
+    const r = hold.length ? E.sd.run(u.over, 0.001, hold, 0, 1, [0]) : {};
+    return Object.fromEntries(u.off.map(k => [k, r[k] && Number.isFinite(r[k].y[0]) ? r[k].y[0] : 0]));
+  };
+  // run fn with the model changed as the scenario says, then put the model back as it was
+  S.within = (sc, fn) => {
+    E.sd.compile();
+    const u = usable(sc || {}),
+      hit = [...new Set([...Object.keys(u.eqs), ...u.off])].map(k => E.sd.byName[k]);
+    if (!hit.length) return fn(u, null);
+    const keep = hit.map(n => Object.assign({}, n.props)),
+      again = () => ((E.sd.ver = -1), E.sd.compile());
+    try {
+      setEqs(u);
+      if (u.off.length) {
+        again();
+        const v = heldAt(u);
+        for (const k of u.off) setOff(E.sd.byName[k], v[k]);
+      }
+      again();
+      const bad = hit.find(n => E.getRt(n).err) || E.sd.nodes.find(n => E.getRt(n).err);
+      return fn(u, bad ? `${bad._nm || E.nameOf(bad)}: ${E.getRt(bad).err}` : null);
+    } finally {
+      hit.forEach((n, i) => (n.props = keep[i]));
+      again();
+    }
+  };
+  // write the scenario into the model
   S.apply = sc => {
     E.sd.compile();
-    for (const n of params()) if (sc.over[n._nm] !== undefined) n.props.value = sc.over[n._nm];
+    const u = usable(sc);
+    setEqs(u);
+    if (u.off.length) {
+      E.touch();
+      E.sd.compile();
+      const v = heldAt(u);
+      for (const k of u.off) setOff(E.sd.byName[k], v[k]);
+    }
+    for (const [k, v] of Object.entries(u.over)) {
+      const n = E.sd.byName[k];
+      n.type === 'param' ? (n.props.value = v) : (n.props.init = String(v));
+    }
     E.touch();
+    return u.lost;
   };
+  const list = () => [{ name: 'current', over: null }, ...(E.doc.scen || [])];
   // current settings plus every saved scenario, each from t = 0 to T
   S.runs = (T, outs) => {
     E.sd.compile();
     if (E.sd.err || !outs.length) return [];
-    const has = new Set(params().map(n => n._nm));
-    return [{ name: 'current', over: null }, ...(E.doc.scen || [])].map(sc => {
-      // a parameter renamed or deleted since is ignored
-      const over = sc.over && Object.fromEntries(Object.entries(sc.over).filter(([k]) => has.has(k)));
-      return { name: sc.name, over, out: E.sd.run(over, T, outs, 0, 20000) };
-    });
+    return list().map(sc =>
+      S.within(sc, (u, err) => ({
+        name: sc.name,
+        over: sc.over && u.over,
+        err,
+        lost: u.lost,
+        out: err ? Object.fromEntries(outs.map(o => [o, { t: [], y: [] }])) : E.sd.run(u.over, T, outs, 0, 20000)
+      }))
+    );
   };
-  S.compare = T => {
+
+  // ---------- uncertainty ----------
+  // "10%" or "0.5": a normal spread whose 95% range is the value plus or minus that much; "2 to 8": anywhere between
+  S.spread = s => {
+    s = String(s ?? '')
+      .trim()
+      .replace(/^(±|\+-|\+\/-)\s*/, '')
+      .replace(/−/g, '-');
+    if (!s || +s === 0) return null;
+    const num = '([-+]?(?:\\d+\\.?\\d*|\\.\\d+)(?:e[-+]?\\d+)?)',
+      r = new RegExp(`^${num}\\s*(?:to|\\.\\.)\\s*${num}$`, 'i').exec(s),
+      m = new RegExp(`^${num}\\s*(%?)$`, 'i').exec(s);
+    if (r && +r[1] < +r[2]) return { lo: +r[1], hi: +r[2] };
+    if (m && +m[1] > 0) return m[2] ? { rel: +m[1] / 100 } : { half: +m[1] };
+    throw new Error(`uncertainty "${s}" is not understood: write 10%, 0.5 or 2 to 8`);
+  };
+  const spreadOf = n => {
+    try {
+      return S.spread(n.props.unc);
+    } catch (e) {
+      return null;
+    }
+  };
+  // u in (0,1) → a value. A normal draw keeps the sign of the value: a rate or a size does not turn negative
+  const drawAt = (sp, v, u) => {
+    if (sp.lo !== undefined) return sp.lo + u * (sp.hi - sp.lo);
+    const sd = (sp.rel !== undefined ? Math.abs(v) * sp.rel : sp.half) / 1.959964;
+    if (!(sd > 0)) return v;
+    const cut = v ? E.pnorm(-Math.abs(v) / sd) : 0,
+      p = v > 0 ? cut + u * (1 - cut) : v < 0 ? u * (1 - cut) : u;
+    return v + sd * E.qnorm(Math.min(1 - 1e-12, Math.max(1e-12, p)));
+  };
+  // Latin hypercube: N rows, each parameter covering its whole range evenly, the same rows for every scenario
+  const cube = (N, K) => {
+    const rs = E.rngState();
+    E.seedRng(20011);
+    try {
+      return Array.from({ length: K }, () => {
+        const p = Array.from({ length: N }, (_, i) => i);
+        for (let i = N - 1; i > 0; i--) {
+          const j = Math.floor(E.rand() * (i + 1));
+          [p[i], p[j]] = [p[j], p[i]];
+        }
+        return p.map(i => (i + E.rand()) / N);
+      });
+    } finally {
+      E.rngState(rs);
+    }
+  };
+  S.quantile = (a, p) => {
+    if (!a.length) return NaN;
+    const x = (a.length - 1) * p,
+      i = Math.floor(x);
+    return i + 1 < a.length ? a[i] + (x - i) * (a[i + 1] - a[i]) : a[i];
+  };
+  S.uncertain = () => params().filter(spreadOf);
+  const noisy = () =>
+    (E.sd.nodes || []).some(
+      n => n.type === 'noise' || /\b(random|gauss)\s*\(/.test([n.props.eq, n.props.init, n.props.input].join(' '))
+    );
+  S.varies = () => {
+    E.sd.compile();
+    return (
+      S.uncertain().length > 0 ||
+      noisy() ||
+      (E.doc.scen || []).some(s => /\b(random|gauss)\s*\(/.test(Object.values(s.eqs || {}).join(' ')))
+    );
+  };
+  // many runs of every scenario, in slices so the page stays live: step(ms) works that long and says whether it is done
+  S.ensemble = (T, outs, N = 200) => {
+    E.sd.compile();
+    N = S.varies() ? Math.max(20, Math.min(1000, Math.round(+N) || 200)) : 1;
+    const un = S.uncertain(),
+      U = cube(N, un.length),
+      sc = list(),
+      ys = sc.map(() => []); // per scenario, per run: {out: {t, y}}
+    let done = 0;
+    const job = {
+      N,
+      total: N * sc.length,
+      get done() {
+        return done;
+      },
+      step(ms = 10) {
+        const t0 = performance.now();
+        while (done < job.total) {
+          const k = Math.floor(done / N);
+          S.within(sc[k], (u, err) => {
+            if (err) return void (done = (k + 1) * N);
+            do {
+              const i = done % N,
+                over = Object.assign({}, u.over);
+              un.forEach((n, j) => {
+                const sp = spreadOf(n),
+                  set = n._nm in over;
+                // a scenario that sets the parameter replaces an absolute range, and keeps a plus-or-minus one
+                if (!(set && sp.lo !== undefined))
+                  over[n._nm] = drawAt(sp, set ? +over[n._nm] : +n.props.value, U[j][i]);
+              });
+              ys[k].push(E.sd.run(over, T, outs, N > 1 ? i + 1 : 0, 20000));
+              done++;
+            } while (done % N && performance.now() - t0 < ms);
+          });
+          if (performance.now() - t0 >= ms) break;
+        }
+        return done >= job.total;
+      },
+      // the middle run value and the band that holds the given share of runs, at each time
+      band(k, out, level = 0.9) {
+        const R = ys[k].map(r => r[out]);
+        if (!R.length) return null;
+        const t = R[0].t,
+          lo = [],
+          mid = [],
+          hi = [];
+        for (let i = 0; i < t.length; i++) {
+          const v = R.map(r => r.y[i])
+            .filter(Number.isFinite)
+            .sort((a, b) => a - b);
+          lo.push(S.quantile(v, (1 - level) / 2));
+          mid.push(S.quantile(v, 0.5));
+          hi.push(S.quantile(v, (1 + level) / 2));
+        }
+        return { t, lo, mid, hi, n: R.length };
+      },
+      last: (k, out) => ys[k].map(r => r[out].y[r[out].y.length - 1])
+    };
+    return job;
+  };
+  // job = a finished S.ensemble over the same scenarios: adds the 90% range and the chance of ending inside the target
+  S.watch = () => {
     E.sd.compile();
     const el = (E.sd.nodes || []).filter(n => n._nm && n.type !== 'param'),
-      kpi = el.filter(S.band),
-      pick = kpi.length ? kpi : el.filter(n => n.type === 'stock');
-    const runs = S.runs(
-      T,
-      pick.map(n => n._nm)
-    );
+      kpi = el.filter(S.band);
+    return kpi.length ? kpi : el.filter(n => n.type === 'stock');
+  };
+  S.compare = (T, job = null) => {
+    const pick = S.watch(),
+      outs = pick.map(n => n._nm),
+      runs = S.runs(T, outs);
     return {
       T,
-      outs: pick.map(n => n._nm),
-      rows: runs.map(r => ({
+      outs,
+      ...(job && job.N > 1 ? { runsEach: job.N } : {}),
+      rows: runs.map((r, k) => ({
         name: r.name,
+        ...(r.err ? { error: r.err } : {}),
+        ...(r.lost.length ? { ignored: r.lost } : {}),
         cells: pick.map(n => {
           const y = r.out[n._nm].y.filter(Number.isFinite),
-            b = S.band(n);
-          return {
-            last: y[y.length - 1],
-            min: Math.min(...y),
-            max: Math.max(...y),
-            ok: b ? judge(y[y.length - 1], b) : null,
-            inBand: b ? y.filter(v => judge(v, b) === 'ok').length / (y.length || 1) : null
-          };
+            b = S.band(n),
+            c = {
+              last: y.length ? y[y.length - 1] : NaN,
+              min: y.length ? Math.min(...y) : NaN,
+              max: y.length ? Math.max(...y) : NaN,
+              ok: b ? judge(y[y.length - 1], b) : null,
+              inBand: b ? y.filter(v => judge(v, b) === 'ok').length / (y.length || 1) : null
+            };
+          if (job && job.N > 1 && !r.err) {
+            const all = job.last(k, n._nm),
+              v = all.filter(Number.isFinite).sort((a, b) => a - b);
+            Object.assign(c, { lo: S.quantile(v, 0.05), mid: S.quantile(v, 0.5), hi: S.quantile(v, 0.95) });
+            if (b) c.chance = all.filter(x => judge(x, b) === 'ok').length / all.length;
+            if (v.length < all.length) c.failed = all.length - v.length;
+          }
+          return c;
         })
       }))
     };
@@ -498,13 +734,17 @@
     w: 360,
     h: 240,
     sink: true,
-    help: 'One stock, flow or variable under every saved scenario, run from t = 0 with the settings now as the reference. Save scenarios in the MAP panel. A target band set on the element is shaded.',
+    help: 'One stock, flow or variable under every saved scenario, run from t = 0 with the settings now as the reference. Save scenarios in the MAP panel: they can change values, equations and what is switched on. With a band, each scenario is run many times over the uncertainty set on the parameters and the noise, and the shaded area holds that share of the runs around the median. A target band set on the element is shaded green.',
     accepts: s => E.sd.isEl(s) && s.type !== 'param',
     title: n => 'SCENARIOS' + (subject(n) ? ' · ' + E.nameOf(subject(n)) : ''),
-    props: { T: { def: 50, kind: 'num', min: 0.1, label: 'run to time' } },
+    props: {
+      T: { def: 50, kind: 'num', min: 0.1, label: 'run to time' },
+      band: { def: 'off', kind: 'sel', opts: ['off', '50%', '80%', '90%', '95%'], label: 'uncertainty band' },
+      n: { def: 200, kind: 'num', min: 20, max: 1000, label: 'runs per scenario' }
+    },
     init: () => ({}),
     axes: n => ['t', subject(n) ? E.nameOf(subject(n)) : 'value'],
-    runs(n) {
+    runs(n, all = false) {
       const s = subject(n),
         rt = E.getRt(n);
       if (!s) return null;
@@ -520,20 +760,48 @@
       ]);
       if (rt.key !== key) {
         rt.key = key;
-        rt.runs = S.runs(Math.max(+n.props.T || 50, 0.1), [s._nm]).map(r => ({ name: r.name, ...r.out[s._nm] }));
+        rt.runs = S.runs(Math.max(+n.props.T || 50, 0.1), [s._nm]).map(r => ({
+          name: r.name,
+          err: r.err,
+          ...r.out[s._nm]
+        }));
+        rt.job = rt.bands = null;
       }
-      return { s, runs: rt.runs };
+      const lev = parseFloat(n.props.band) / 100 || 0,
+        want = lev + ' ' + n.props.n;
+      if (!lev) rt.job = rt.bands = null;
+      else {
+        if (rt.want !== want) rt.job = rt.bands = null;
+        rt.want = want;
+        rt.job ||= S.ensemble(Math.max(+n.props.T || 50, 0.1), [s._nm], n.props.n);
+        if (!rt.bands && rt.job.step(all || E.fixedBudget ? 1e9 : 10))
+          rt.bands = rt.runs.map((r, k) => rt.job.band(k, s._nm, lev));
+      }
+      return { s, runs: rt.runs, job: rt.job, bands: rt.job && rt.job.N > 1 ? rt.bands : null };
     },
     series: n => (E.kinds.scen.runs(n)?.runs || []).map(r => ({ name: r.name, t: r.t, y: r.y })),
     csv(n) {
-      const D = E.kinds.scen.runs(n);
-      return D ? [['scenario', 't', D.s._nm], ...D.runs.flatMap(r => r.t.map((t, i) => [q(r.name), t, r.y[i]]))] : [];
+      const D = E.kinds.scen.runs(n, true);
+      if (!D) return [];
+      const B = D.bands;
+      return [
+        ['scenario', 't', D.s._nm, ...(B ? ['low', 'median', 'high'] : [])],
+        ...D.runs.flatMap((r, k) =>
+          r.t.map((t, i) => [
+            q(r.name),
+            t,
+            r.y[i],
+            ...(B ? (B[k] ? [B[k].lo[i], B[k].mid[i], B[k].hi[i]] : ['', '', '']) : [])
+          ])
+        )
+      ];
     },
     draw(ctx, n, rt, w, h) {
       const D = E.kinds.scen.runs(n);
       if (!D || !D.runs.length) return empty(ctx, n, w, h, 'Add a stock, flow or variable.');
       const b = S.band(D.s),
-        ys = D.runs.map(r => r.y);
+        B = D.bands,
+        ys = D.runs.map(r => r.y).concat(B ? B.flatMap(x => (x ? [x.lo, x.hi] : [])) : []);
       const A = R.axes(
         ctx,
         w,
@@ -555,24 +823,165 @@
         ctx.fillStyle = 'rgba(0,158,115,0.12)';
         ctx.fillRect(A.m.l, y1, A.pw, y0 - y1);
       }
+      if (B)
+        B.forEach((x, i) => {
+          if (!x) return;
+          R.serie(ctx, i);
+          ctx.fillStyle = ctx.strokeStyle;
+          ctx.globalAlpha = 0.16;
+          ctx.beginPath();
+          const ok = x.t.map((_, k) => k).filter(k => Number.isFinite(x.lo[k]) && Number.isFinite(x.hi[k]));
+          for (const k of ok) ctx.lineTo(A.X(x.t[k]), A.Y(x.hi[k]));
+          for (const k of ok.reverse()) ctx.lineTo(A.X(x.t[k]), A.Y(x.lo[k]));
+          ctx.fill();
+          ctx.globalAlpha = 1;
+        });
       D.runs.forEach((r, i) => {
         R.serie(ctx, i);
         ctx.lineWidth = i ? 1.4 : 2;
-        R.poly(ctx, r.t, r.y, A.X, A.Y);
+        R.poly(ctx, r.t, B && B[i] ? B[i].mid : r.y, A.X, A.Y);
       });
       ctx.restore();
       R.legend(
         ctx,
-        D.runs.map(r => ({ name: r.name })),
+        D.runs.map(r => ({ name: r.name + (r.err ? ' (error)' : '') })),
         A
       );
+      if (D.job) {
+        const J = D.job;
+        R.text(
+          ctx,
+          J.N < 2
+            ? 'No band: nothing varies. Give a parameter an uncertainty.'
+            : B
+              ? `median and ${n.props.band} of ${J.N} runs`
+              : `${J.done} of ${J.total} runs`,
+          A.m.l + 4,
+          A.m.t - 5 > 6 ? A.m.t - 5 : A.m.t + 9,
+          8
+        );
+      }
     }
   });
 
   // ---------- MAP panel ----------
   let sortBy = 'reachOut',
     T = 50,
-    table = null;
+    table = null,
+    runsN = 1,
+    editing = null, // the scenario whose changes are open
+    busy = null;
+  const stale = () => ((table = null), (busy = null));
+  const compareNow = ui => {
+    const doc = E.doc,
+      ver = E.version;
+    if (runsN < 2) return ((table = { doc, ...S.compare(T) }), ui.refresh());
+    const me = (busy = S.ensemble(
+        T,
+        S.watch().map(n => n._nm),
+        runsN
+      )),
+      slice = () => {
+        if (busy !== me) return;
+        if (E.doc !== doc || E.version !== ver) {
+          busy = null;
+          ui.refresh();
+          return ui.toast('the model changed: compare again');
+        }
+        if (!me.step(20)) return void setTimeout(slice, 0);
+        table = { doc, ...S.compare(T, me) };
+        busy = null;
+        ui.refresh();
+      };
+    ui.refresh();
+    slice();
+  };
+  // the changes a scenario makes, one row each, and a row to add another
+  let addTo = '',
+    addAs = 'over';
+  const WHAT = { over: 'set to', eqs: 'equation', off: 'switch off' };
+  const editor = (s, ui) => {
+    const { h, btn } = ui,
+      box = h('div', { cls: 'sced' });
+    const save = () => (stale(), E.commit(), ui.refresh());
+    const row = (k, w, v, set, del) =>
+      box.append(
+        h(
+          'div',
+          { cls: 'rr sc' },
+          h('span', { title: E.sd.byName[k] ? '' : 'not in the model: ignored' }, k + (E.sd.byName[k] ? '' : ' ?')),
+          w === 'off'
+            ? h('i', {}, 'off')
+            : h('input', {
+                type: 'text',
+                value: v,
+                'aria-label': k + ' ' + WHAT[w],
+                on: { change: e => set(e.target.value.trim()) }
+              }),
+          btn('×', () => (del(), save()))
+        )
+      );
+    for (const [k, v] of Object.entries(s.over))
+      row(
+        k,
+        'over',
+        v,
+        x => {
+          if (x === '' || !Number.isFinite(+x)) return (ui.toast('a number is needed here'), ui.refresh());
+          s.over[k] = +x;
+          save();
+        },
+        () => delete s.over[k]
+      );
+    for (const [k, v] of Object.entries(s.eqs || {}))
+      row(
+        k,
+        'eqs',
+        v,
+        x => (x ? (s.eqs[k] = x) : delete s.eqs[k], save()),
+        () => delete s.eqs[k]
+      );
+    for (const k of s.off || []) row(k, 'off', '', null, () => (s.off = s.off.filter(x => x !== k)));
+    const els = (E.sd.nodes || []).filter(n => n._nm && Object.values(S.CAN).some(l => l.includes(n.type)));
+    if (!els.some(n => n._nm === addTo)) addTo = els[0]?._nm || '';
+    const can = Object.keys(WHAT).filter(w => S.CAN[w].includes(E.sd.byName[addTo]?.type));
+    if (!can.includes(addAs)) addAs = can[0];
+    const pick = (opts, cur, lab, set) =>
+      h(
+        'select',
+        { 'aria-label': lab, on: { change: e => (set(e.target.value), ui.refresh()) } },
+        opts.map(([v, t]) => h('option', { value: v, selected: v === cur }, t))
+      );
+    box.append(
+      h(
+        'div',
+        { cls: 'rr sc' },
+        pick(
+          els.map(n => [n._nm, n._nm]),
+          addTo,
+          'element',
+          v => (addTo = v)
+        ),
+        pick(
+          can.map(w => [w, WHAT[w]]),
+          addAs,
+          'change',
+          v => (addAs = v)
+        ),
+        btn('ADD', () => {
+          const n = E.sd.byName[addTo];
+          if (!n) return;
+          if (addAs === 'off') s.off = [...new Set([...(s.off || []), addTo])];
+          else if (addAs === 'eqs') (s.eqs ||= {})[addTo] = String(n.props[FIELD[n.type]] || '0');
+          else
+            s.over[addTo] =
+              +(n.type === 'param' ? n.props.value : (E.sd.run(null, 0.001, [addTo], 0, 1, [0])[addTo].y[0] ?? 0)) || 0;
+          save();
+        })
+      )
+    );
+    return box;
+  };
   S.panel = (ins, ui) => {
     const { h, btn } = ui,
       A = S.analyse(),
@@ -694,7 +1103,7 @@
     else {
       if (!sc.length)
         help(
-          'Set the parameters, save them as a scenario, change them and save again. Compare runs them all from t = 0.'
+          'Set the parameters and save them as a scenario, or start a new one and list what it changes: a value, an equation, or an element switched off. Compare runs them all from t = 0.'
         );
       const box = h('div', { cls: 'rep' });
       sc.forEach((s, i) => {
@@ -702,44 +1111,63 @@
           type: 'text',
           value: s.name,
           'aria-label': 'scenario name',
-          on: { change: e => ((s.name = e.target.value || s.name), (table = null), E.commit(), ui.refresh()) }
+          on: { change: e => ((s.name = e.target.value || s.name), stale(), E.commit(), ui.refresh()) }
         });
         box.append(
           h(
             'div',
-            {
-              cls: 'rr sc',
-              title: Object.entries(s.over)
-                .map(([k, v]) => k + ' = ' + v)
-                .join('\n')
-            },
+            { cls: 'rr sc', title: S.changes(s).join('\n') },
             nm,
-            btn('LOAD', () => (S.apply(s), E.commit(), E.sd.restart(), ui.refresh(), ui.toast('loaded ' + s.name))),
-            btn('DELETE', () => (sc.splice(i, 1), (table = null), E.commit(), ui.refresh()))
+            btn('EDIT', () => ((editing = editing === s ? null : s), ui.refresh()), editing === s ? 'pri' : ''),
+            btn('LOAD', () => {
+              const lost = S.apply(s);
+              E.commit();
+              E.sd.restart();
+              ui.refresh();
+              ui.toast('loaded ' + s.name + (lost.length ? '. Not in the model: ' + lost.join(', ') : ''));
+            }),
+            btn('DELETE', () => (sc.splice(i, 1), stale(), E.commit(), ui.refresh()))
           )
         );
+        if (editing === s) box.append(editor(s, ui));
       });
       if (sc.length) ins.append(box);
-      const tIn = h('input', {
-        type: 'number',
-        value: T,
-        min: 0.1,
-        step: 'any',
-        'aria-label': 'run to time',
-        on: { change: e => (T = Math.max(0.1, +e.target.value || 50)) }
-      });
+      const num = (v, set, lab, min) =>
+        h(
+          'label',
+          { cls: 'fld' },
+          h('span', { cls: 'fl' }, lab),
+          h('input', {
+            type: 'number',
+            value: v,
+            min,
+            step: 'any',
+            'aria-label': lab,
+            on: { change: e => set(+e.target.value) }
+          })
+        );
       ins.append(
-        h('label', { cls: 'fld' }, h('span', { cls: 'fl' }, 'run to time'), tIn),
+        num(T, v => (T = Math.max(0.1, v || 50)), 'run to time', 0.1),
+        num(runsN, v => (runsN = Math.max(1, Math.min(1000, Math.round(v) || 1))), 'runs each', 1),
         h(
           'div',
           { cls: 'btns' },
-          btn('SAVE CURRENT', () => (S.capture(), (table = null), E.commit(), ui.refresh())),
-          sc.length ? btn('COMPARE', () => ((table = { doc: E.doc, ...S.compare(T) }), ui.refresh()), 'pri') : null,
+          btn('SAVE CURRENT', () => (S.capture(), stale(), E.commit(), ui.refresh())),
+          btn('NEW', () => {
+            editing = { name: 'scenario ' + (sc.length + 1), over: {} };
+            (E.doc.scen ||= []).push(editing);
+            stale();
+            E.commit();
+            ui.refresh();
+          }),
+          sc.length ? btn(busy ? 'RUNNING' : 'COMPARE', () => compareNow(ui), 'pri') : null,
           sc.length && sel && E.sd.isEl(sel) && sel.type !== 'param'
             ? btn('GRAPH ' + E.nameOf(sel), () => add('scen', sel))
             : null
         )
       );
+      if (runsN > 1 && !S.varies())
+        help('Every run would be the same: give a parameter an uncertainty in the inspector, such as 10% or 2 to 8.');
       if (table && table.doc === E.doc && table.rows.length) {
         const tb = h('table', { cls: 'tbl' });
         tb.append(
@@ -762,15 +1190,21 @@
                   {
                     cls: c.ok === 'low' || c.ok === 'high' ? 'bad' : '',
                     title:
+                      (r.error ? r.error + '. ' : '') +
                       `min ${E.fmt(c.min)}, max ${E.fmt(c.max)}` +
                       (c.inBand === null ? '' : `, inside target ${Math.round(c.inBand * 100)}% of the run`)
                   },
-                  Number.isFinite(c.last) ? E.fmt(c.last) : '–'
+                  Number.isFinite(c.last) ? E.fmt(c.last) : '–',
+                  c.lo === undefined ? null : h('small', {}, `${E.fmt(c.lo)} to ${E.fmt(c.hi)}`),
+                  c.chance === undefined ? null : h('small', {}, `on target ${Math.round(c.chance * 100)}%`)
                 )
               )
             )
           );
         ins.append(h('div', { cls: 'tbw' }, tb));
+        for (const r of table.rows) if (r.error) help(`${r.name} did not run. ${r.error}`);
+        if (table.runsEach)
+          help(`Small figures: the range holding 90% of ${table.runsEach} runs, and how many end inside the target.`);
       }
     }
 

@@ -611,12 +611,16 @@ const TOOLS = [
   {
     name: 'eddy_map',
     description:
-      'Map a whole system: every element with its role (driver, relay, outcome, local, isolated), how much of the system it reaches and is reached by, its loop count, owner, status and target; feedback groups; loops; the dependency matrix as CSV; and, with T, a comparison of the saved scenarios (doc.scen = [{name, over: {parameter: value}}]) from t = 0 to T. Targets come from node.meta = {lo, hi, owner, status, conf, tags, note}.',
+      'Map a whole system: every element with its role (driver, relay, outcome, local, isolated), how much of the system it reaches and is reached by, its loop count, owner, status and target; feedback groups; loops; the dependency matrix as CSV; and, with T, a comparison of the saved scenarios (doc.scen) from t = 0 to T. A scenario is {name, over, eqs, off}: over = {name: number} for parameters and stock starting values; eqs = {name: text} replaces the equation of a flow or variable, the start of a stock, the points of a table or the input of a delay; off = [names] switches a flow off, or holds a variable, table or delay at its starting value so the feedback through it is cut. With runs > 1 each scenario is run that many times over the uncertainty set on the parameters (param prop unc: "10%", "0.5" or "2 to 8") and the noise, giving lo, mid, hi (5th, 50th, 95th percentile of the final value) and chance (share of runs ending inside the target). Targets come from node.meta = {lo, hi, owner, status, conf, tags, note}.',
     inputSchema: {
       type: 'object',
       properties: Object.assign(
         {
           T: { type: 'number', description: 'run scenarios to this time (omit to skip them)' },
+          runs: {
+            type: 'number',
+            description: 'runs per scenario for uncertainty ranges, 20 to 1000 (omit for one run each)'
+          },
           matrix: { type: 'boolean', description: 'include the dependency matrix (default false)' }
         },
         SRC
@@ -646,7 +650,21 @@ const TOOLS = [
           .matrixRows()
           .map(r => r.join(','))
           .join('\n');
-      if (a.T > 0) o.scenarios = plain(E.sysmap.compare(+a.T));
+      if (a.T > 0) {
+        let job = null;
+        if (a.runs > 1) {
+          job = E.sysmap.ensemble(
+            +a.T,
+            E.sysmap.watch().map(n => n._nm),
+            a.runs
+          );
+          job.step(Infinity);
+        }
+        o.scenarios = plain(E.sysmap.compare(+a.T, job));
+        if (job && job.N < 2)
+          o.scenarios.note =
+            'nothing varies: no parameter has an uncertainty and the model has no noise, so each scenario was run once';
+      }
       if (v.problems.length) o.problems = v.problems;
       return o;
     }

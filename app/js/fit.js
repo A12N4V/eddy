@@ -498,7 +498,7 @@
   };
   F.scenario = (r, name) => {
     const s = E.sysmap.capture(name);
-    for (const e of r.est) if (e.kind === 'param') s.over[e.name] = round(e.value);
+    for (const e of r.est) s.over[e.name] = round(e.value);
     return s;
   };
 
@@ -975,11 +975,7 @@
           F.scenario(r, 'fitted');
           E.commit();
           ui.refresh();
-          ui.toast(
-            r.est.some(e => e.kind === 'start')
-              ? 'saved as "fitted" (parameters only: scenarios do not hold starting values)'
-              : 'saved as "fitted"'
-          );
+          ui.toast('saved as "fitted"');
         })
       )
     );

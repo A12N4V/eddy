@@ -223,6 +223,7 @@
       value: { def: 1, kind: 'num', live: true },
       min: { def: 0, kind: 'num' },
       max: { def: 2, kind: 'num' },
+      unc: { def: '', kind: 'text', label: 'uncertainty: 10%, 0.5 or 2 to 8' },
       unit: { def: '', kind: 'text', label: 'unit (optional)' }
     },
     series: n => sd.series(n),

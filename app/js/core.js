@@ -398,6 +398,28 @@ E.rand = () => {
   t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 };
+// the normal distribution: share below z, and its inverse
+E.pnorm = z => {
+  const x = Math.abs(z) / Math.SQRT2,
+    t = 1 / (1 + x / 2),
+    c = [
+      -1.26551223, 1.00002368, 0.37409196, 0.09678418, -0.18628806, 0.27886807, -1.13520398, 1.48851587, -0.82215223,
+      0.17087277
+    ];
+  const e = t * Math.exp(-x * x + c.reduceRight((s, v) => s * t + v, 0));
+  return z > 0 ? 1 - e / 2 : e / 2;
+};
+E.qnorm = p => {
+  if (!(p > 0 && p < 1)) return p === 0 ? -Infinity : p === 1 ? Infinity : NaN;
+  if (p > 0.5) return -E.qnorm(1 - p);
+  const u = Math.sqrt(-2 * Math.log(p));
+  let z = -(u - (2.515517 + u * (0.802853 + u * 0.010328)) / (1 + u * (1.432788 + u * (0.189269 + u * 0.001308))));
+  for (let i = 0; i < 3; i++) {
+    const d = ((E.pnorm(z) - p) * Math.sqrt(2 * Math.PI)) / Math.exp((-z * z) / 2);
+    z -= d / (1 + (z * d) / 2);
+  }
+  return z;
+};
 E.docSeed = () => (E.doc && E.doc.sim && Number.isFinite(+E.doc.sim.seed) ? +E.doc.sim.seed : 1);
 const HELP = {
   random: () => E.rand(),

@@ -164,6 +164,59 @@ const basics = () => {
     const A = E.sysmap.analyse();
     ok(new Set(A.order).size === 4 && A.rows[A.order[0]].name === 'k', 'map: matrix order starts at the cause');
   }
+  // scenarios that change structure, and uncertainty
+  {
+    const map = TOOLS.find(t => t.name === 'eddy_map');
+    const spec = {
+      nodes: [
+        { key: 'k', type: 'param', props: { name: 'k', value: 0.1, unc: '20%' } },
+        { key: 'S', type: 'stock', props: { name: 'S', init: '100' }, meta: { lo: 50 } },
+        { key: 'g', type: 'var', props: { name: 'g', eq: 'k*S' } },
+        { key: 'f', type: 'flow', props: { name: 'f', eq: 'g', from: 'S', to: '' } }
+      ],
+      links: [],
+      scen: [
+        { name: 'start', over: { S: 200 } },
+        { name: 'constant', eqs: { f: '2' } },
+        { name: 'flow off', off: ['f'] },
+        { name: 'loop cut', off: ['g'] },
+        { name: 'bad', eqs: { f: 'nope*2' } },
+        { name: 'gone', over: { zz: 3 } }
+      ]
+    };
+    const near = (a, b, e = 1e-3) => Math.abs(a - b) <= e * Math.max(1, Math.abs(b));
+    let o = map.run({ spec, T: 5 }).scenarios;
+    const last = o.rows.map(r => r.cells[0].last),
+      want = [100 * Math.exp(-0.5), 200 * Math.exp(-0.5), 90, 100, 50];
+    ok(
+      want.every((v, i) => near(last[i], v)),
+      'scenarios: starts, equations and switches ' + last
+    );
+    ok(/nope/.test(o.rows[5].error) && o.rows[6].ignored[0] === 'zz', 'scenarios: errors and lost names are reported');
+    ok(E.doc.nodes.find(n => n.props.name === 'f').props.eq === 'g', 'scenarios: the model is left as it was');
+    o = map.run({ spec, T: 5, runs: 400 }).scenarios;
+    // k is normal with 95% inside 0.08 to 0.12, so the 5th and 95th percentiles of S(5) are known
+    const sd = 0.02 / 1.959964,
+      c = o.rows[0].cells[0];
+    ok(o.runsEach === 400 && near(c.lo, 100 * Math.exp(-5 * (0.1 + 1.644854 * sd)), 5e-3), 'uncertainty: low ' + c.lo);
+    ok(
+      near(c.hi, 100 * Math.exp(-5 * (0.1 - 1.644854 * sd)), 5e-3) && near(c.mid, want[0], 3e-3),
+      'uncertainty: high ' + c.hi
+    );
+    ok(
+      c.chance === 1 && o.rows[2].cells[0].lo === o.rows[2].cells[0].hi,
+      'uncertainty: chance, and a constant scenario'
+    );
+    ok(near(E.qnorm(0.975), 1.959964, 1e-5) && near(E.qnorm(0.001), -3.090232, 1e-4), 'normal quantiles');
+    const doc = docFrom({ spec }).doc;
+    install(doc);
+    E.sysmap.apply(doc.scen[3]);
+    E.sd.compile();
+    ok(
+      E.doc.nodes.find(n => n.props.name === 'g').props.eq === '10',
+      'scenarios: loading writes the change into the model'
+    );
+  }
   // fitting to data: logistic growth with known r = 0.4, K = 100, start 5
   {
     const model = (eq = 'r*S*(1-S/K)', extra = []) => ({

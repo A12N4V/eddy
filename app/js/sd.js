@@ -75,6 +75,12 @@
       }
       byName[nm] = n;
       n._nm = nm;
+      if (n.type === 'param' && n.props.unc)
+        try {
+          E.sysmap.spread(n.props.unc);
+        } catch (e) {
+          rt.err = e.message;
+        }
     }
     // operator blocks (gain, PID, relay…) are visible to equations by name, read live each step
     sd.ext = E.doc.nodes
