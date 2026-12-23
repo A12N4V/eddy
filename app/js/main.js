@@ -61,6 +61,16 @@
     if (nodes.length <= 8 && z < 1 && b.w + 24 <= view.W && b.h + 24 <= view.H) z = 1;
     E.cam = { z, x: b.x + b.w / 2 - view.W / 2 / z, y: b.y + b.h / 2 - view.H / 2 / z };
   };
+  // pan just enough to bring a node on screen
+  view.reveal = n => {
+    if (!n) return;
+    const z = E.cam.z,
+      W = view.W / z,
+      H = view.H / z,
+      p = 24 / z;
+    if (n.x < E.cam.x || n.x + n.w > E.cam.x + W) E.cam.x = n.w > W ? n.x - p : n.x + n.w / 2 - W / 2;
+    if (n.y < E.cam.y || n.y + n.h > E.cam.y + H) E.cam.y = n.h > H ? n.y - p : n.y + n.h / 2 - H / 2;
+  };
   view.inFrame = f =>
     E.doc.nodes
       .filter(
@@ -164,7 +174,7 @@
   const plotAt = (x, y) => {
     for (const n of [...E.doc.nodes].reverse()) {
       const A = R.axCache.get(n);
-      if (!A) continue;
+      if (!A || A.nf) continue;
       const px = x - n.x - A.m.l,
         py = y - n.y - R.TB - A.m.t;
       if (px >= 0 && py >= 0 && px <= A.pw && py <= A.ph && x <= n.x + n.w && y <= n.y + n.h)
@@ -179,7 +189,7 @@
     n.vp = Object.assign({}, n.vp, { xlim: fmtLim(xr[0], xr[1]), ylim: fmtLim(yr[0], yr[1]) });
     E.touch();
   };
-  const zoomPlot = (P, f) => {
+  const zoomPlot = (P, f, xOnly) => {
     const { A, u, v } = P,
       zx = r => {
         const a = fw(r[0], A.lx),
@@ -193,7 +203,7 @@
         c = a + v * (b - a);
       return [bw(c + (a - c) * f, A.ly), bw(c + (b - c) * f, A.ly)];
     };
-    setLims(P.n, zx(A.xr), zy(A.yr));
+    setLims(P.n, zx(A.xr), xOnly ? A.yr : zy(A.yr));
   };
   cv.addEventListener('pointerdown', e => {
     mods(e);
@@ -243,6 +253,12 @@
           E.sel.add(n.id);
         }
         E.ui.refresh();
+        return;
+      }
+      // a selected graph pans by dragging in its plot, unless the view uses the drag itself
+      const P = !e.shiftKey && !t.press && n.type === 'graph' && E.sel.has(n.id) && ly > R.TB && plotAt(x, y);
+      if (P && P.n === n) {
+        drag = { mode: 'vpan', P, x, y, xr: P.A.xr.slice(), yr: P.A.yr.slice() };
         return;
       }
       if (!e.shiftKey && t.press && (t.bare || ly > R.TB || n.type === 'param')) {
@@ -441,7 +457,13 @@
       [x, y] = toWorld(e.clientX - r.left, e.clientY - r.top);
     const n = hitNode(x, y);
     if (!n || (n.type === 'frame' && !frameHead(n, x, y))) E.ui.quickAdd(e.clientX, e.clientY, x, y);
-    else if (y - n.y < R.TB && n.type !== 'frame' && !E.type(n).bare) E.ui.renameInline(n);
+    else if (n.type === 'graph' && n.vp && (n.vp.xlim || n.vp.ylim) && plotAt(x, y)?.n === n) {
+      delete n.vp.xlim;
+      delete n.vp.ylim;
+      E.touch();
+      E.commit();
+      E.ui.refresh();
+    } else if (y - n.y < R.TB && n.type !== 'frame' && !E.type(n).bare) E.ui.renameInline(n);
     else {
       const f = document.querySelector('#insp .row textarea, #insp .row input[type=text]');
       if (f) {
@@ -455,11 +477,13 @@
     e => {
       e.preventDefault();
       const r = cv.getBoundingClientRect();
-      if (e.altKey) {
-        const [x, y] = toWorld(e.clientX - r.left, e.clientY - r.top),
-          P = plotAt(x, y);
-        if (P) {
-          zoomPlot(P, Math.exp(e.deltaY * 0.004));
+      const at = toWorld(e.clientX - r.left, e.clientY - r.top),
+        P = plotAt(at[0], at[1]);
+      if (P && (e.altKey || (P.n.type === 'graph' && E.sel.size === 1 && E.sel.has(P.n.id)))) {
+        // on a Mac, shift turns a vertical wheel into a horizontal one
+        const d = e.shiftKey ? e.deltaY || e.deltaX : e.deltaY;
+        {
+          zoomPlot(P, Math.exp(d * (e.ctrlKey ? 0.012 : 0.004)), e.shiftKey);
           clearTimeout(view._vpT);
           view._vpT = setTimeout(() => {
             E.commit();
@@ -493,8 +517,8 @@
     const r = cv.getBoundingClientRect(),
       [x, y] = toWorld(e.clientX - r.left, e.clientY - r.top);
     const tn = e.dataTransfer.getData('text/eddy-type');
-    if (tn && E.types[tn]) {
-      const t = E.types[tn],
+    if (tn && E.defOf(tn)) {
+      const t = E.defOf(tn),
         n = E.addNode(tn, x - t.w / 2, y - t.h / 2);
       E.ui.keepView = true;
       E.sel.clear();
@@ -620,6 +644,11 @@
       e.preventDefault();
       return;
     }
+    if (k === 'Escape' && E.trace) {
+      E.trace = null;
+      E.ui.refresh();
+      return;
+    }
     if (k === 'Escape' && (view.max || E.solo || view.rec)) {
       if (view.rec) view.recStop();
       else if (view.max) view.maximise(null);
@@ -691,7 +720,7 @@
     }
     // single-letter add at cursor
     if (k.length === 1 && !e.altKey) {
-      const t = Object.values(E.types).find(t => t.key === k && E.shown(t));
+      const t = [...Object.values(E.types), ...Object.values(E.kinds)].find(t => t.key === k && E.shown(t));
       if (!t) return;
       const [x, y] = view.mouse,
         n = E.addNode(t.name, x - t.w / 2, y - t.h / 2);
@@ -841,11 +870,16 @@
       only: mx ? new Set([mx.id]) : null,
       view: mx ? null : { x0: E.cam.x, y0: E.cam.y, x1: E.cam.x + view.W / z, y1: E.cam.y + view.H / z }
     });
-    if (E.solo && !mx) {
+    // trace: read values off the curve under the pointer
+    const tn = !drag && view.hover && view.mouse && E.byId(view.hover);
+    if (tn && !tn.fc) R.drawTrace(ctx, tn, view.mouse[0] - tn.x, view.mouse[1] - tn.y - R.TB);
+    if (E.trace && !E.byId(E.trace.id)) E.trace = null;
+    const dim = E.solo || E.trace;
+    if (dim && !mx) {
       ctx.save();
       ctx.fillStyle = 'rgba(250,250,250,.72)';
       for (const m of E.doc.nodes)
-        if (!E.solo.keep.has(m.id) && m.type !== 'frame') ctx.fillRect(m.x - 2, m.y - 2, m.w + 4, m.h + 4);
+        if (!dim.keep.has(m.id) && m.type !== 'frame') ctx.fillRect(m.x - 2, m.y - 2, m.w + 4, m.h + 4);
       ctx.restore();
     }
     if (view.rec) view.rec.draw();

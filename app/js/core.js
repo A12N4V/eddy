@@ -3,9 +3,10 @@
 const E = (window.E = {});
 E.FONT = '"JetBrainsMono Nerd Font","JetBrains Mono",Menlo,monospace';
 // file format: every saved document carries v; io.load runs the migrations from its v up to E.FORMAT
-E.FORMAT = 2;
+E.FORMAT = 3;
 E.MIGRATIONS = {
   1: d => d // 1 → 2: same shape; speed now scales each node once (it was applied twice to some nodes) and ODE steps follow sim time
+  // 2 → 3: the view nodes became kinds of Graph, the small operators kinds of Operator; E.unalias below does the renaming
 };
 E.migrate = d => {
   let v = Math.max(1, +d.v || 1);
@@ -15,6 +16,7 @@ E.migrate = d => {
     v++;
   }
   d.v = Math.max(v, E.FORMAT);
+  if (Array.isArray(d.nodes)) d.nodes = d.nodes.map(E.unalias);
   return d;
 };
 E.doc = { v: E.FORMAT, title: 'untitled', nodes: [], links: [], sim: { dt: 0.05, method: 'rk4', speed: 1 } };
@@ -31,7 +33,96 @@ E.touch = () => {
 E.uid = p => (p || 'n') + Math.random().toString(36).slice(2, 8);
 E.byId = id => E.doc.nodes.find(n => n.id === id);
 E.linkById = id => E.doc.links.find(l => l.id === id);
-E.type = n => E.types[n.type];
+// ---------- families ----------
+// A family is one node type with several kinds, chosen by one prop: Graph (view) and Operator (op).
+// E.type(n) returns the definition of the kind that is active, so the rest of the app needs no special case.
+E.kinds = {}; // kind name → definition (def.family = the node type it belongs to)
+E.variant = (family, name, def) => {
+  def.name = name;
+  def.family = family;
+  E.kinds[name] = def;
+};
+E.defOf = name => E.types[name] || E.kinds[name];
+// {type:'phase'} (files before format 3, templates, MCP specs) → {type:'graph', props:{view:'phase'}}
+E.unalias = n => {
+  const k = n && !E.types[n.type] && E.kinds[n.type];
+  if (!k) return n;
+  const fam = E.types[k.family];
+  return Object.assign({}, n, { type: k.family, props: Object.assign({ [fam.selector]: k.name }, n.props) });
+};
+const kindMemo = new WeakMap(); // node → {ver, sel, kind, def}
+const sameProp = (a, b) => a && b && a.kind === b.kind && String(a.def) === String(b.def);
+// when a node changes kind it keeps the props both kinds share and parks the rest, so switching back restores them
+const reprop = (n, from, to) => {
+  const mem = n.mem || {};
+  if (from) {
+    const keep = {};
+    for (const k in from.props) if (k in n.props) keep[k] = n.props[k];
+    mem[from.name] = keep;
+    n.mem = mem;
+  }
+  const old = mem[to.name] || {};
+  for (const k in to.props) {
+    const same = from && sameProp(from.props[k], to.props[k]);
+    if (k in n.props && (!from || same || !(k in from.props))) continue;
+    n.props[k] = k in old ? old[k] : to.props[k].def;
+  }
+};
+const merged = (fam, def, auto) => {
+  const slot = auto ? '_auto' : '_fixed';
+  if (def[slot]) return def[slot];
+  const o = Object.create(def);
+  o.props = Object.assign({ [fam.selector]: fam.props[fam.selector] }, fam.common, def.props, fam.common);
+  o.fam = fam;
+  if (auto) {
+    o.accepts = fam.accepts;
+    o.inDesc = fam.inDesc;
+  }
+  return (def[slot] = o);
+};
+E.kindDef = n => {
+  const fam = E.types[n.type];
+  if (!fam || !fam.selector) return fam;
+  const sel = n.props[fam.selector],
+    m = kindMemo.get(n);
+  if (m && m.ver === E.version && m.sel === sel) return m.def;
+  const auto = !(sel in E.kinds) || E.kinds[sel].family !== n.type;
+  const kind = auto ? fam.pick(n) : sel,
+    def = E.kinds[kind];
+  if (!m || m.kind !== kind) {
+    reprop(n, m ? E.kinds[m.kind] : null, def);
+    if (m) {
+      E.rt.delete(n.id);
+      E.R && E.R.axCache.delete(n);
+    }
+  }
+  const out = merged(fam, def, auto);
+  kindMemo.set(n, { ver: E.version, sel, kind, def: out });
+  return out;
+};
+E.kind = n => (E.types[n.type] && E.types[n.type].selector ? E.kindDef(n).name : n.type);
+E.type = E.kindDef;
+// what the palette offers: every type, plus the kinds of a family when searching ("phase" → Graph · Phase portrait)
+E.palette = q => {
+  const all = Object.values(E.types).filter(t => E.shown(t));
+  if (!q) return all;
+  const hay = t => (t.label + ' ' + t.name + ' ' + t.group + ' ' + (t.help || '')).toLowerCase();
+  const hits = all.filter(t => hay(t).includes(q));
+  for (const k of Object.values(E.kinds)) {
+    const fam = E.types[k.family];
+    if (hay(k).includes(q))
+      hits.push(Object.assign(Object.create(k), { label: fam.label + ' · ' + k.label, group: fam.group }));
+  }
+  return hits;
+};
+// every prop a node of this type may carry, given its props (an auto graph may carry any kind's)
+E.propsOf = (type, props) => {
+  const fam = E.types[type];
+  if (!fam || !fam.selector) return (fam && fam.props) || {};
+  const k = E.kinds[(props || {})[fam.selector]],
+    from = k ? [k] : Object.values(E.kinds).filter(q => q.family === type);
+  return Object.assign({}, ...from.map(q => q.props), fam.common, fam.props);
+};
 E.headless = /[?&]thumb=1/.test(location.search);
 E.reg = (name, def) => {
   def.name = name;
@@ -132,27 +223,44 @@ E.redo = () => {
 };
 
 // ---------- nodes ----------
-E.defaults = type => {
-  const t = E.types[type],
+E.defaults = (type, props) => {
+  const alias = !E.types[type] && E.kinds[type],
+    fam = alias ? E.types[alias.family] : E.types[type],
     p = {};
-  for (const k in t.props || {}) p[k] = t.props[k].def;
+  if (fam.selector) {
+    const sel = alias ? type : (props && props[fam.selector]) || fam.props[fam.selector].def;
+    p[fam.selector] = sel;
+    const k = E.kinds[sel];
+    for (const src of [k && k.props, fam.common]) for (const q in src || {}) p[q] = src[q].def;
+    return p;
+  }
+  for (const k in fam.props || {}) p[k] = fam.props[k].def;
   return p;
 };
 E.addNode = (type, x, y, props) => {
-  const t = E.types[type];
+  const t = E.defOf(type);
   const n = {
     id: E.uid(),
-    type,
+    type: t.family || type,
     x: Math.round(x),
     y: Math.round(y),
     w: t.w,
     h: t.h,
-    props: Object.assign(E.defaults(type), props || {})
+    props: Object.assign(E.defaults(type, props), props || {})
   };
   if ('name' in n.props && !props?.name) n.props.name = E.freeName(t.label.toLowerCase());
   E.doc.nodes.push(n);
   E.touch();
   return n;
+};
+// where a w × h node fits: the spot asked for if it is empty, else beside everything, in the row asked for
+E.freeSpot = (x, y, w, h) => {
+  const N = E.doc.nodes.filter(n => n.type !== 'frame'),
+    hits = (a, b) => N.some(n => a < n.x + n.w + 20 && a + w + 20 > n.x && b < n.y + n.h + 20 && b + h + 20 > n.y);
+  if (!hits(x, y)) return [x, y];
+  const R = Math.max(...N.map(n => n.x + n.w)) + 60,
+    T = Math.min(...N.map(n => n.y));
+  return [R, T];
 };
 E.freeName = base => {
   const used = new Set(E.doc.nodes.map(n => n.props.name));
@@ -825,6 +933,11 @@ E.fmt = v => {
   if (a !== 0 && (a < 1e-3 || a >= 1e5)) return v.toExponential(2).replace(/-/g, '−');
   return (+v.toPrecision(4)).toString().replace('-', '−');
 };
+// axis ticks: 1e−4, not 1.00e−4, so they fit beside the axis
+E.fmtTick = v =>
+  E.fmt(v)
+    .replace(/\.?0+e/, 'e')
+    .replace('e+', 'e');
 E.niceTicks = (lo, hi, n = 5) => {
   if (!(hi > lo)) {
     hi = lo + 1;
@@ -835,7 +948,9 @@ E.niceTicks = (lo, hi, n = 5) => {
   const r = step0 / mag,
     step = (r < 1.5 ? 1 : r < 3 ? 2 : r < 7 ? 5 : 10) * mag;
   const out = [];
-  for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9 * step; v += step) out.push(+v.toPrecision(12));
+  // count in whole steps: adding a step at a time turns zero into 5.55e-17
+  for (let k = Math.ceil(lo / step - 1e-9); k * step <= hi + 1e-9 * step; k++)
+    out.push(k ? +(k * step).toPrecision(12) : 0);
   return out;
 };
 E.rng = seed => {

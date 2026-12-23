@@ -296,6 +296,9 @@
       }
       const st = rt.stats;
       ctx.fillStyle = '#000';
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, h - 22, w, 22);
+      ctx.fillStyle = '#000';
       ctx.fillRect(0, h - 22, w, 0.8);
       ctx.font = R.font(8);
       R.text(ctx, `E=${st.E}  ⟨k⟩=${E.fmt(st.k)}  kmax=${st.kmax}  C=${E.fmt(st.C)}`, 6, h - 12, 8);

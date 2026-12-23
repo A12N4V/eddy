@@ -113,19 +113,14 @@
         });
         return it;
       };
-      const rec = palQ ? [] : recents.map(n => E.types[n]).filter(t => t && E.shown(t));
+      const rec = palQ ? [] : recents.map(n => E.defOf(n)).filter(t => t && E.shown(t));
       if (rec.length) {
         const inner = h('div');
         for (const t of rec) inner.append(pi(t, t.group));
         body.append(h('div', { cls: 'pg open' }, iconEl('undo', 10), 'RECENT'), h('div', { cls: 'pgl' }, inner));
       }
       for (const g of GROUPS) {
-        const ts = Object.values(E.types).filter(
-          t =>
-            E.shown(t) &&
-            t.group === g &&
-            (!palQ || (t.label + ' ' + t.name + ' ' + (t.help || '')).toLowerCase().includes(palQ))
-        );
+        const ts = E.palette(palQ).filter(t => t.group === g);
         if (!ts.length) continue;
         const open = palQ || !shut.has(g);
         const head = h('div', { cls: 'pg' + (open ? ' open' : ''), title: E.catNote[g] || '' }),
@@ -150,7 +145,7 @@
     return addC(type);
   };
   const addC = type => {
-    const t = E.types[type],
+    const t = E.defOf(type),
       c = E.view.center();
     const n = E.addNode(type, c[0] - t.w / 2 + (Math.random() - 0.5) * 60, c[1] - t.h / 2 + (Math.random() - 0.5) * 60);
     E.sel.clear();
@@ -167,7 +162,7 @@
   // node type icon (svg), falling back to a letter for types without one
   const glyph = name => {
     const svg = E.typeIcon(name, 14);
-    if (!svg) return (E.types[name]?.label || '?')[0];
+    if (!svg) return (E.defOf(name)?.label || '?')[0];
     const s = document.createElement('span');
     s.className = 'gi';
     s.innerHTML = svg;
@@ -242,7 +237,8 @@
       );
     }
     if (def.kind === 'sel') {
-      const opts = typeof def.opts === 'function' ? def.opts() : def.opts;
+      const opts = typeof def.opts === 'function' ? def.opts() : def.opts,
+        names = def.names && def.names();
       const s = h(
         'select',
         {
@@ -258,7 +254,7 @@
             }
           }
         },
-        opts.map(o => h('option', { value: o, selected: String(o) === String(v) }, String(o)))
+        opts.map(o => h('option', { value: o, selected: String(o) === String(v) }, String((names && names[o]) || o)))
       );
       return field(lab, s);
     }
@@ -277,7 +273,14 @@
         value: v,
         rows: Math.min(8, Math.max(2, String(v).split('\n').length + 1)),
         spellcheck: false,
-        on: { input: e => setProp(n, k, e.target.value, def) }
+        on: {
+          input: e => setProp(n, k, e.target.value, def),
+          change: () => {
+            // a finished expression: undefined names get sliders
+            if (k === 'exprs' && E.calcSliders(n)) E.commit();
+            if (k === 'exprs') ui.refresh();
+          }
+        }
       });
       ui.syncers.push(() => {
         if (document.activeElement !== ta && ta.value !== n.props[k]) ta.value = n.props[k];
@@ -393,6 +396,36 @@
     });
     return box;
   };
+  // values, fits, errors and special points of a calculator graph, live
+  const reportBox = n => {
+    const box = h('div', { cls: 'rep' });
+    let sig = null;
+    const fill = () => {
+      const t = E.type(n);
+      if (!t.report) return;
+      const rows = t.report(n),
+        pts = n.props.poi ? E.getRt(n).geo?.poi || [] : [],
+        s = JSON.stringify([rows, pts]);
+      if (s === sig) return;
+      sig = s;
+      box.textContent = '';
+      for (const r of rows)
+        box.append(h('div', { cls: 'rr' + (r.err ? ' bad' : '') }, h('span', {}, r.k), h('b', {}, r.v)));
+      for (const p of pts.slice(0, 14))
+        box.append(
+          h(
+            'div',
+            { cls: 'rr', title: p.of },
+            h('span', {}, p.kind),
+            h('b', {}, `(${+p.x.toPrecision(5)}, ${+p.y.toPrecision(5)})`)
+          )
+        );
+      if (pts.length > 14) box.append(h('div', { cls: 'rr' }, h('span', {}, `and ${pts.length - 14} more in the CSV`)));
+    };
+    fill();
+    ui.syncers.push(fill);
+    return box;
+  };
   const btn = (ui.btn = (label, fn, cls, icon) => {
     const b = h('button', { cls: cls || '', on: { click: fn } });
     if (icon !== false && !/^[+−-]$|^none$/.test(label)) b.innerHTML = E.icon(icon || E.iconFor(label), 13);
@@ -476,6 +509,7 @@
     add: 'ADD NODES',
     inspect: 'INSPECTOR',
     outline: 'OUTLINE',
+    map: 'SYSTEM MAP',
     theory: 'THEORY',
     templates: 'TEMPLATES'
   };
@@ -507,7 +541,7 @@
     const box = document.getElementById('a11y');
     if (!box) return;
     const name = n => {
-      const t = E.types[n.type] || {};
+      const t = E.type(n) || {};
       return n.label || (t.title ? t.title(n) : (t.label || n.type) + (n.props.name ? ' ' + n.props.name : ''));
     };
     const sel = [...E.sel].map(E.byId).filter(Boolean);
@@ -525,7 +559,7 @@
     const ul = document.createElement('ul');
     for (const n of E.doc.nodes) {
       const li = document.createElement('li');
-      const tp = E.types[n.type];
+      const tp = E.type(n);
       li.textContent =
         name(n) +
         (tp && tp.label && !n.label ? '' : ' (' + ((tp && tp.label) || n.type) + ')') +
@@ -562,6 +596,7 @@
     );
     if (ui.view === 'add') return;
     if (ui.view === 'outline') return outlinePanel(ins);
+    if (ui.view === 'map') return E.sysmap.panel(ins, ui);
     if (ui.view === 'templates') return E.gallery.panel(ins);
     if (ui.view === 'theory') return theoryPanel(ins, sel.length === 1 ? sel[0] : null);
     if (E.selLink) {
@@ -576,16 +611,7 @@
           'div',
           { cls: 'btns' },
           btn('FRAME', () => E.view.frameSel()),
-          btn(
-            'PNG',
-            () =>
-              E.io.pngNodes(
-                sel.map(n => n.id),
-                'eddy_selection'
-              ),
-            '',
-            'image'
-          ),
+          btn('PNG', () => E.io.pngSel(), '', 'image'),
           btn('COPY JSON', () => E.io.copySel()),
           btn(
             'DELETE',
@@ -674,9 +700,16 @@
     else head.append(h('span', { cls: 'id' }, n.id));
     ins.append(head);
     if (t.help) ins.append(h('p', { cls: 'help' }, t.help));
-    for (const k in t.props || {}) ins.append(propInput(n, k, t.props[k]));
+    for (const k in t.props || {}) {
+      const d = t.props[k];
+      if (d.show && !d.show(n)) continue;
+      ins.append(propInput(n, k, d));
+      if (d.note) ins.append(h('p', { cls: 'help' }, d.note));
+      if (k === 'exprs' && t.report) ins.append(reportBox(n));
+    }
     if (E.R.axCache.has(n)) ins.append(viewportBox(n));
     ins.append(connBox(n));
+    if (E.sysmap.isPart(n)) ins.append(E.sysmap.registerBox(n, ui));
     ins.append(accentBox(n));
     // any type with csv(n) -> rows of arrays gets a CSV button (views: phase, hist, spectrum, recurrence, info, …)
     const csvAct =
@@ -742,13 +775,8 @@
           else E.resetNode(n);
         }),
         btn('DUPLICATE', () => E.view.duplicate()),
-        btn(
-          'PNG',
-          () => E.io.pngNodes(t.name === 'frame' ? E.view.inFrame(n).concat(n.id) : [n.id], 'eddy_' + nameOf(n)),
-          '',
-          'image'
-        ),
-        E.theory.types[n.type] ? btn('THEORY', () => ui.setView('theory'), '', 'book') : null,
+        btn('PNG', () => E.io.pngIds([n.id]), '', 'image'),
+        E.theory.types[E.kind(n)] ? btn('THEORY', () => ui.setView('theory'), '', 'book') : null,
         btn(
           'DELETE',
           () => {
@@ -1093,7 +1121,13 @@
         h(
           'label',
           { cls: 'tg' },
-          h('input', { type: 'checkbox', checked: !!vp.grid, on: { change: e => set('grid', e.target.checked) } }),
+          h('input', {
+            type: 'checkbox',
+            checked: E.kind(n) === 'calc' ? !vp.nogrid : !!vp.grid, // the calculator starts with its grid on
+            on: {
+              change: e => (E.kind(n) === 'calc' ? set('nogrid', !e.target.checked) : set('grid', e.target.checked))
+            }
+          }),
           h('span', {}, 'grid')
         ),
         h('span', { style: 'flex:1' }),
@@ -1162,14 +1196,15 @@
     );
     const legSel = h(
       'select',
-      { on: { change: e => set('leg', e.target.value === 'tr' ? '' : e.target.value) } },
+      { on: { change: e => set('leg', e.target.value) } },
       [
+        ['', 'freest corner'],
         ['tr', 'top right'],
         ['tl', 'top left'],
         ['br', 'bottom right'],
         ['bl', 'bottom left'],
         ['off', 'hidden']
-      ].map(([v, l]) => h('option', { value: v, selected: (vp.leg || 'tr') === v }, l))
+      ].map(([v, l]) => h('option', { value: v, selected: (vp.leg || '') === v }, l))
     );
     box.append(
       h(
@@ -1180,12 +1215,22 @@
         h(
           'label',
           { cls: 'tg', title: 'Colour each series (dash styles stay, so it still prints in B&W)' },
-          h('input', { type: 'checkbox', checked: !!vp.color, on: { change: e => set('color', e.target.checked) } }),
+          h('input', {
+            type: 'checkbox',
+            checked: E.R.colorOn(n),
+            on: { change: e => set('color', e.target.checked) }
+          }),
           h('span', {}, 'colour')
         )
       )
     );
-    box.append(h('p', { cls: 'help', style: 'margin-top:2px' }, '⌥ scroll inside the plot to zoom it, ⌥ drag to pan.'));
+    box.append(
+      h(
+        'p',
+        { cls: 'help', style: 'margin-top:2px' },
+        'Select the graph, then scroll in it to zoom and drag to pan (⇧ scroll: x only). Double-click resets. ⌥ does the same without selecting.'
+      )
+    );
     return box;
   };
   ui.renameInline = n => {
@@ -1720,7 +1765,7 @@
           const row = h(
             'div',
             { cls: 'on-row' + (E.sel.has(n.id) ? ' sel' : ''), title: 'click: select · double-click name: rename' },
-            h('span', { cls: 'glyph', style: 'color:' + E.colorOf(n) }, glyph(n.type)),
+            h('span', { cls: 'glyph', style: 'color:' + E.colorOf(n) }, glyph(E.kind(n))),
             h('span', { cls: 'nm' }, nameOf(n)),
             n.props.name !== undefined || n.props.title !== undefined
               ? h('span', { cls: 'dim' }, E.type(n).label.toLowerCase())
@@ -1802,9 +1847,9 @@
   // theory: notes for the selected node, else the complexity map
   const theoryPanel = (ins, n) => {
     const TH = E.theory;
-    if (n && TH.types[n.type]) {
+    if (n && TH.types[E.kind(n)]) {
       const t = E.type(n),
-        x = TH.types[n.type];
+        x = TH.types[E.kind(n)];
       ins.append(
         h(
           'div',
@@ -1829,7 +1874,7 @@
       }
       if (x.read) box.append(h('h4', {}, 'HOW TO READ IT'), h('p', {}, x.read));
       if (x.try) box.append(h('h4', {}, 'TRY'), h('p', {}, x.try));
-      const rel = TH.concepts.filter(c => c.nodes.includes(n.type));
+      const rel = TH.concepts.filter(c => c.nodes.includes(E.kind(n)));
       if (rel.length)
         box.append(
           h('h4', {}, 'SHOWS'),
@@ -1897,7 +1942,7 @@
     );
     for (const c of TH.concepts) {
       const tpl = E.templates.find(t => t.name === c.tpl && E.shownTpl(t));
-      const cn = c.nodes.filter(tp => E.types[tp] && E.shown(E.types[tp]));
+      const cn = c.nodes.filter(tp => E.defOf(tp) && E.shown(E.defOf(tp)));
       if (!cn.length) continue;
       ins.append(
         h(
@@ -1911,9 +1956,9 @@
             cn.map(tp =>
               h(
                 'span',
-                { cls: 'pill', title: 'add ' + E.types[tp].label, on: { click: () => ui.addAtCenter(tp) } },
-                h('span', { cls: 'glyph', style: 'color:' + E.cat[E.types[tp].group] }, glyph(tp)),
-                E.types[tp].label
+                { cls: 'pill', title: 'add ' + E.defOf(tp).label, on: { click: () => ui.addAtCenter(tp) } },
+                h('span', { cls: 'glyph', style: 'color:' + E.cat[E.defOf(tp).group] }, glyph(tp)),
+                E.defOf(tp).label
               )
             ),
             tpl
@@ -1950,11 +1995,15 @@
     const q = h('input', { type: 'text', placeholder: fromId ? 'add + link…' : 'add node…', spellcheck: false });
     const list = h('div', { cls: 'ml' });
     const src = fromId && E.byId(fromId);
-    const types = Object.values(E.types)
+    const types = [
+      ...E.palette(''),
+      ...Object.values(E.kinds).map(k => ({ ...k, label: E.types[k.family].label + ' · ' + k.label, sub: true }))
+    ]
       .filter(t => E.shown(t) && (!src || !t.accepts || t.accepts(src)))
       .map(t => ({
         kind: 'node',
         t,
+        deep: !!t.sub, // a kind of a family: listed only when something is typed
         label: t.label,
         sub: t.group,
         col: E.cat[t.group],
@@ -1969,7 +2018,7 @@
           label: nameOf(n),
           sub: E.type(n).label.toLowerCase() + (E.animated(n) ? (E.isRunning(n) ? ' · running' : ' · paused') : ''),
           col: E.colorOf(n),
-          g: glyph(n.type),
+          g: glyph(E.kind(n)),
           hay: (nameOf(n) + ' ' + n.type + ' ' + E.type(n).label).toLowerCase()
         }))
       : [];
@@ -1990,7 +2039,10 @@
     const render = () => {
       const s = q.value.toLowerCase().trim(),
         f = a => a.filter(x => !s || x.hay.includes(s));
-      items = cmd && !s ? [...types, ...live] : [...f(types), ...f(live), ...f(tpls)];
+      items =
+        cmd && !s
+          ? [...types.filter(x => !x.deep), ...live]
+          : [...f(types).filter(x => s || !x.deep), ...f(live), ...f(tpls)];
       idx = Math.max(0, Math.min(idx, items.length - 1));
       list.innerHTML = '';
       let last = '';
@@ -2170,7 +2222,8 @@
       ['redo', 'Redo', '⌘⇧Z'],
       ['imp', 'Import JSON', '⌘O'],
       ['exp', 'Export JSON', '⌘S'],
-      ['pngv', 'PNG of the view', '⌘E']
+      ['pngv', 'PNG of the view', '⌘⇧E'],
+      ['sheet', 'All graphs as one figure', '']
     ])
       list.append(
         h(
@@ -2183,7 +2236,7 @@
                 e.preventDefault();
                 ui.closeMenu();
                 m.style.width = '';
-                $('#' + id).click();
+                id === 'sheet' ? E.io.sheetAll() : $('#' + id).click();
               }
             }
           },
@@ -2251,8 +2304,8 @@
     const nodes = d.nodes.filter(n => n && E.types[n.type] && n.id),
       skipped = d.nodes.length - nodes.length;
     for (const n of nodes) {
-      const t = E.types[n.type];
-      n.props = Object.assign(E.defaults(n.type), n.props || {});
+      n.props = Object.assign(E.defaults(n.type, n.props), n.props || {});
+      const t = E.defOf(n.props[E.types[n.type].selector]) || E.types[n.type];
       n.w = +n.w || t.w;
       n.h = +n.h || t.h;
       n.x = +n.x || 0;
@@ -2262,7 +2315,7 @@
     const links = (d.links || [])
       .filter(l => l && ids.has(l.from) && ids.has(l.to))
       .map(l => Object.assign({ id: E.uid('l'), sign: '+', bend: 0.12, delay: false }, l));
-    return { nodes, links, skipped, title: d.title, sim: d.sim };
+    return { nodes, links, skipped, title: d.title, sim: d.sim, scen: E.sysmap.cleanScen(d.scen) };
   };
   io.load = (d, name) => {
     const v = io.validate(d);
@@ -2274,6 +2327,8 @@
       links: v.links,
       sim: Object.assign({ dt: 0.05, method: 'rk4', speed: 1 }, v.sim || {})
     };
+    if (v.scen.length) E.doc.scen = v.scen;
+    E.trace = null;
     E.rt.clear();
     E.sel.clear();
     E.selLink = null;
@@ -2420,6 +2475,192 @@
     io.download(slug(name) + '.png', io.themed(io.render(bx, 2, set)).toDataURL('image/png'));
     ui.toast('PNG exported · 2×' + themeTag());
   };
+  // ---------- figures: what a node shows, without its frame, with a title, axis names and a caption ----------
+  const wrap = (g, s, w, max) => {
+    const out = [];
+    let cur = '';
+    for (const word of String(s).split(' ')) {
+      if (cur && g.measureText(cur + ' ' + word).width > w) {
+        out.push(cur);
+        cur = word;
+      } else cur = cur ? cur + ' ' + word : word;
+    }
+    if (cur) out.push(cur);
+    if (out.length > max) {
+      out.length = max;
+      out[max - 1] += ' …';
+    }
+    return out.map(l => E.R.clipText(g, l, w));
+  };
+  // title and caption: which model, with which parameters, at what time
+  io.figText = n => {
+    const t = E.type(n),
+      src = E.inputs(n),
+      nm = m => m.label || m.props.name || E.type(m).label;
+    const title =
+      (n.vp && n.vp.title) ||
+      n.label ||
+      (E.kind(n) === 'calc'
+        ? String(n.props.exprs || '')
+            .split('\n')
+            .filter(l => !/=\s*\[/.test(l)) // table rows name nothing
+            .map(l => (l.split('//')[1] || l).trim())
+            .filter(Boolean)
+            .slice(0, 3)
+            .join(',  ')
+        : '') ||
+      (src.length ? `${t.label}: ${src.slice(0, 4).map(nm).join(', ')}` : n.props.name || t.label);
+    const pars = [];
+    for (const m of src.length ? src : [n]) {
+      if (typeof m.props.params !== 'string') continue;
+      try {
+        for (const p of E.parseParams(m.props.params)) pars.push(`${p.name}\u00a0=\u00a0${E.fmt(p.v)}`);
+      } catch (e) {
+        /* the node shows the parameter error itself */
+      }
+    }
+    if ([n, ...src].some(m => E.sd.isEl(m)))
+      for (const p of E.doc.nodes)
+        if (p.type === 'param' && p._nm) pars.push(`${p._nm}\u00a0=\u00a0${E.fmt(+p.props.value)}`);
+    const time = E.sd.t > 0 && [n, ...src].some(m => E.sd.isEl(m)) ? `t\u00a0=\u00a0${E.fmt(E.sd.t)}` : '';
+    return { title, sub: [E.doc.title, pars.join(', '), time].filter(Boolean).join(' · ') };
+  };
+  io.figure = (n, tag) => {
+    const R = E.R,
+      t = E.type(n),
+      W = n.w,
+      H = n.h - R.TB,
+      cap = E.doc.sim.caption !== false,
+      s = Math.max(2, Math.min(6, 1800 / W)),
+      { title, sub } = io.figText(n);
+    const body = document.createElement('canvas'),
+      g = body.getContext('2d');
+    body.width = Math.ceil(W * s);
+    body.height = Math.ceil(H * s);
+    g.fillStyle = '#fff';
+    g.fillRect(0, 0, body.width, body.height);
+    g.scale(s, s);
+    const ax = R.axCache.get(n),
+      tr = R.trCache.get(n),
+      fig = (R.fig = []);
+    R.initDither(g);
+    R.cur = n;
+    R._clips = 0;
+    try {
+      t.draw(g, n, E.getRt(n), W, H);
+    } catch (e) {
+      R.err(g, n, e);
+    } finally {
+      R.fig = null;
+      R.cur = null;
+      ax ? R.axCache.set(n, ax) : R.axCache.delete(n);
+      tr ? R.trCache.set(n, tr) : R.trCache.delete(n);
+      R.initDither(E.view.ctx);
+    }
+    // plots that draw their own frame name their axes through axes(n)
+    if (fig.length === 1 && t.axes) {
+      const [x, y] = t.axes(n);
+      if (!(n.vp && n.vp.xl)) fig[0].xl = x || fig[0].xl;
+      if (!(n.vp && n.vp.yl)) fig[0].yl = y || fig[0].yl;
+    }
+    const f = 11,
+      pad = 12,
+      left = pad + (fig.some(a => a.yl) ? 16 : 0),
+      FW = W + left + pad;
+    const c = document.createElement('canvas'),
+      q = c.getContext('2d');
+    q.font = R.font(9);
+    const lines = cap ? wrap(q, sub, FW - pad * 2, 3) : [];
+    const top = 32,
+      bot = (fig.some(a => a.xl) ? 18 : 6) + lines.length * 12 + pad;
+    c.width = Math.ceil(FW * s);
+    c.height = Math.ceil((top + H + bot) * s);
+    q.fillStyle = '#fff';
+    q.fillRect(0, 0, c.width, c.height);
+    q.drawImage(body, Math.round(left * s), Math.round(top * s));
+    q.scale(s, s);
+    q.fillStyle = '#000';
+    q.font = R.font(13, 700);
+    q.textBaseline = 'middle';
+    q.fillText(R.clipText(q, (tag ? '(' + tag + ')  ' : '') + title, FW - pad * 2), pad, 17);
+    q.font = R.font(f);
+    q.textAlign = 'center';
+    for (const a of fig) {
+      const x0 = a.q.e / s,
+        y0 = a.q.f / s;
+      if (a.xl)
+        q.fillText(a.xl, left + x0 + a.m.l + (a.W - a.m.l - a.m.r) / 2, top + (fig.length > 1 ? y0 + a.H - 3 : H + 8));
+      if (!a.yl) continue;
+      q.save();
+      q.translate(pad + 5, top + y0 + a.m.t + (a.H - a.m.t - a.m.b) / 2);
+      q.rotate(-Math.PI / 2);
+      q.fillText(a.yl, 0, 0);
+      q.restore();
+    }
+    q.textAlign = 'left';
+    q.font = R.font(9);
+    q.fillStyle = '#555';
+    lines.forEach((l, i) => q.fillText(l, pad, top + H + bot - pad - (lines.length - 1 - i) * 12));
+    return c;
+  };
+  // several figures on one page, lettered, at one width per column
+  io.sheet = nodes => {
+    const k = nodes.length,
+      cols = k <= 3 ? k : Math.ceil(Math.sqrt(k)),
+      CW = Math.min(1500, Math.floor(7200 / cols)),
+      gap = 40;
+    const figs = nodes.map((n, i) => io.figure(n, i < 26 ? String.fromCharCode(97 + i) : i + 1)),
+      hs = figs.map(c => (c.height * CW) / c.width),
+      rows = [];
+    for (let i = 0; i < k; i += cols) rows.push(Math.max(...hs.slice(i, i + cols)));
+    const c = document.createElement('canvas'),
+      q = c.getContext('2d');
+    c.width = cols * CW + (cols - 1) * gap;
+    c.height = rows.reduce((a, b) => a + b, 0) + (rows.length - 1) * gap;
+    q.fillStyle = '#fff';
+    q.fillRect(0, 0, c.width, c.height);
+    let y = 0;
+    rows.forEach((rh, r) => {
+      for (let i = r * cols; i < Math.min(k, (r + 1) * cols); i++)
+        q.drawImage(figs[i], (i % cols) * (CW + gap), y, CW, hs[i]);
+      y += rh + gap;
+    });
+    return c;
+  };
+  const savePng = (c, name, msg) => {
+    io.themed(c).toBlob(b => {
+      if (!b) return ui.toast('this figure is too large to export');
+      const a = h('a', { href: URL.createObjectURL(b), download: slug(name) + '.png' });
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      ui.toast(msg + themeTag());
+    }, 'image/png');
+  };
+  const hasFig = n => {
+    const t = E.type(n);
+    return !!t && !t.bare && !!t.draw;
+  };
+  const byPlace = l => l.slice().sort((a, b) => (Math.abs(a.y - b.y) > 60 ? a.y - b.y : a.x - b.x));
+  // nodes that show something export what they show; frames and diagram symbols export the drawing
+  io.pngIds = ids => {
+    const nodes = ids.map(E.byId).filter(Boolean);
+    if (nodes.length === 1 && hasFig(nodes[0]))
+      return savePng(io.figure(nodes[0]), io.figText(nodes[0]).title, 'figure exported');
+    if (nodes.length > 1 && nodes.every(n => hasFig(n) && E.type(n).group !== 'MODEL'))
+      return savePng(io.sheet(byPlace(nodes)), E.doc.title + '_figures', nodes.length + ' figures on one page');
+    const set = new Set(ids);
+    for (const n of nodes) if (n.type === 'frame') E.view.inFrame(n).forEach(x => set.add(x));
+    io.pngNodes([...set], nodes.length === 1 ? E.nameOf(nodes[0]) : E.doc.title + '_diagram');
+  };
+  io.sheetAll = () => {
+    const g = E.doc.nodes.filter(n => n.type === 'graph');
+    if (!g.length) return ui.toast('no Graph nodes yet: press T to add one');
+    savePng(
+      io.sheet(byPlace(g)),
+      E.doc.title + '_figures',
+      g.length + (g.length > 1 ? ' figures on one page' : ' figure exported')
+    );
+  };
   io.pngFrame = n => {
     io.pngNodes(E.view.inFrame(n).concat(n.id), n.props.fig + '_' + n.props.title);
   };
@@ -2433,12 +2674,7 @@
   io.pngAuto = () => (E.sel.size ? io.pngSel() : io.pngView());
   io.pngSel = () => {
     if (!E.sel.size) return ui.toast('select nodes first (shift-drag)');
-    const ids = new Set(E.sel);
-    for (const id of [...ids]) {
-      const n = E.byId(id);
-      if (n?.type === 'frame') E.view.inFrame(n).forEach(x => ids.add(x));
-    }
-    io.pngNodes([...ids], E.doc.title + '_selection');
+    io.pngIds([...E.sel]);
   };
 
   // ---------- header ----------

@@ -22,6 +22,9 @@ const ORDER = [
   'nodes_view',
   'nodes_cx',
   'nodes_ops',
+  'calc',
+  'nodes_graph',
+  'sysmap',
   'nodes_cyb',
   'nodes_fc',
   'theory',
@@ -126,12 +129,17 @@ const theoryOf = type => {
 };
 const propSpec = type =>
   Object.fromEntries(
-    Object.entries(E.types[type].props || {}).map(([k, p]) => [
-      k,
-      Object.fromEntries(Object.entries(p).filter(([, v]) => typeof v !== 'function'))
-    ])
+    Object.entries(
+      E.types[type]
+        ? E.types[type].selector
+          ? Object.assign({}, E.types[type].props, E.types[type].common)
+          : E.types[type].props || {}
+        : E.kinds[type].props
+    ).map(([k, p]) => [k, Object.fromEntries(Object.entries(p).filter(([, v]) => typeof v !== 'function'))])
   );
 
+// node fields besides props that a document may carry: title, plot window, register entry, colour, paused
+const KEEP = ['label', 'vp', 'meta', 'color', 'accent', 'paused'];
 // same rules as the app's importer (ui.js io.validate) plus the link rules and an engine dry run
 const normalise = d => {
   if (!d || !Array.isArray(d.nodes)) throw new Error('not an EDDY document: it needs a nodes array');
@@ -150,14 +158,15 @@ const normalise = d => {
       problems.push(`node ${n.id}: unknown type "${n.type}" (see eddy_list_types)`);
       continue;
     }
-    const t = E.types[n.type],
-      props = Object.assign(E.defaults(n.type), n.props || {});
+    const props = Object.assign(E.defaults(n.type, n.props), n.props || {}),
+      t = E.kinds[props[E.types[n.type].selector]] || E.types[n.type],
+      can = E.propsOf(n.type, props);
     for (const k of Object.keys(n.props || {}))
-      if (!(k in (t.props || {})) && !['name', 'text'].includes(k))
-        problems.push(
-          `node ${n.id} (${n.type}): prop "${k}" is not one of ${Object.keys(t.props || {}).join(', ') || 'none'}`
-        );
-    nodes.push({ id: String(n.id), type: n.type, x: +n.x || 0, y: +n.y || 0, w: +n.w || t.w, h: +n.h || t.h, props });
+      if (!(k in can) && !['name', 'text'].includes(k))
+        problems.push(`node ${n.id} (${n.type}): prop "${k}" is not one of ${Object.keys(can).join(', ') || 'none'}`);
+    const o = { id: String(n.id), type: n.type, x: +n.x || 0, y: +n.y || 0, w: +n.w || t.w, h: +n.h || t.h, props };
+    for (const k of KEEP) if (n[k] !== undefined) o[k] = n[k];
+    nodes.push(o);
   }
   const ids = new Map(nodes.map(n => [n.id, n]));
   const links = [];
@@ -184,6 +193,8 @@ const normalise = d => {
     links,
     sim: Object.assign({ dt: 0.05, method: 'rk4', speed: 1 }, d.sim || {})
   };
+  const scen = E.sysmap.cleanScen(d.scen);
+  if (scen.length) doc.scen = scen;
   return { doc, problems };
 };
 
@@ -274,6 +285,17 @@ const run = (doc, seconds, points, only) => {
       rt = E.getRt(n),
       name = n.props.name || '';
     if (rt.err) out.errors.push(`${n.id} (${n.type}${name ? ' ' + name : ''}): ${rt.err}`);
+    // calculator graphs: value, error and fit of every line, plus zeros, extrema and crossings
+    if (t.report) {
+      try {
+        const rec = { id: n.id, type: E.kind(n), name, series: [], report: plain(t.report(n)) };
+        if (t.points) rec.points = plain(t.points(n));
+        out.nodes.push(rec);
+      } catch (e) {
+        out.errors.push(`${n.id}: ${e.message}`);
+      }
+      continue;
+    }
     if (!t.series) continue;
     let ser;
     try {
@@ -323,11 +345,11 @@ const build = spec => {
     row = 0;
   for (const [i, s] of (spec.nodes || []).entries()) {
     const key = s.key || s.id || s.props?.name || 'n' + i;
-    if (!E.types[s.type]) {
+    if (!E.defOf(s.type)) {
       problems.push(`node ${key}: unknown type "${s.type}"`);
       continue;
     }
-    const t = E.types[s.type],
+    const t = E.defOf(s.type),
       id = 'n' + (i + 1).toString(36) + '_' + String(key).replace(/[^\w]/g, '').slice(0, 12);
     keyToId[key] = id;
     let x = s.x,
@@ -340,7 +362,12 @@ const build = spec => {
         row++;
       }
     }
-    nodes.push({ id, type: s.type, x, y, w: s.w || t.w, h: s.h || t.h, props: Object.assign({}, s.props || {}) });
+    nodes.push(
+      Object.assign(
+        E.unalias({ id, type: s.type, x, y, w: s.w || t.w, h: s.h || t.h, props: Object.assign({}, s.props || {}) }),
+        Object.fromEntries(KEEP.filter(k => s[k] !== undefined).map(k => [k, s[k]]))
+      )
+    );
   }
   const ref = k => keyToId[k] || k;
   for (const n of nodes)
@@ -348,7 +375,7 @@ const build = spec => {
   const links = (spec.links || []).map((l, i) =>
     Object.assign({}, l, { id: 'l' + i, from: ref(l.from), to: ref(l.to) })
   );
-  const v = normalise({ title: spec.title, sim: spec.sim, nodes, links });
+  const v = normalise({ title: spec.title, sim: spec.sim, scen: spec.scen, nodes, links });
   v.problems.unshift(...problems);
   v.ids = keyToId;
   return v;
@@ -398,7 +425,15 @@ const TOOLS = [
         if (!E.shown(t) || (a.group && t.group !== a.group)) continue;
         (out[t.group] ||= []).push(`${k}: ${(t.help || t.label || '').split('. ')[0]}`);
       }
-      return { groups: E.cat, types: out };
+      const kinds = {};
+      for (const k of Object.values(E.kinds))
+        (kinds[k.family] ||= []).push(`${k.name}: ${(k.help || k.label || '').split('. ')[0]}`);
+      return {
+        groups: E.cat,
+        types: out,
+        kinds,
+        note: 'graph (prop view) and math (prop op) are families. A kind name also works as a type: {type:"phase"} is {type:"graph", props:{view:"phase"}}.'
+      };
     }
   },
   {
@@ -407,7 +442,7 @@ const TOOLS = [
       'Everything about one node type: props with defaults, ranges and choices, what it takes in and sends out, size, and the theory notes (idea, equation, math formulation).',
     inputSchema: { type: 'object', properties: { type: { type: 'string' } }, required: ['type'] },
     run: a => {
-      const t = E.types[a.type];
+      const t = E.defOf(a.type);
       if (!t) throw new Error(`unknown type "${a.type}"`);
       return {
         type: a.type,
@@ -529,6 +564,49 @@ const TOOLS = [
       );
       if (v.problems.length) r.problems = v.problems;
       return r;
+    }
+  },
+  {
+    name: 'eddy_map',
+    description:
+      'Map a whole system: every element with its role (driver, relay, outcome, local, isolated), how much of the system it reaches and is reached by, its loop count, owner, status and target; feedback groups; loops; the dependency matrix as CSV; and, with T, a comparison of the saved scenarios (doc.scen = [{name, over: {parameter: value}}]) from t = 0 to T. Targets come from node.meta = {lo, hi, owner, status, conf, tags, note}.',
+    inputSchema: {
+      type: 'object',
+      properties: Object.assign(
+        {
+          T: { type: 'number', description: 'run scenarios to this time (omit to skip them)' },
+          matrix: { type: 'boolean', description: 'include the dependency matrix (default false)' }
+        },
+        SRC
+      )
+    },
+    run: a => {
+      const v = docFrom(a);
+      install(v.doc);
+      step(1 / 60);
+      const M = E.sysmap.analyse(),
+        nm = i => M.rows[i].name;
+      const o = {
+        elements: M.N,
+        dependencies: M.links,
+        propagation: r4(M.propagation),
+        loops: E.loops.list
+          .slice(0, 40)
+          .map(l => ({ label: l.label, sign: l.sign, nodes: l.nodes.map(id => E.nameOf(E.byId(id))) })),
+        feedbackGroups: M.groups.map(g => g.map(nm)),
+        register: E.sysmap
+          .registerRows()
+          .map(r => r.join(','))
+          .join('\n')
+      };
+      if (a.matrix)
+        o.matrix = E.sysmap
+          .matrixRows()
+          .map(r => r.join(','))
+          .join('\n');
+      if (a.T > 0) o.scenarios = plain(E.sysmap.compare(+a.T));
+      if (v.problems.length) o.problems = v.problems;
+      return o;
     }
   },
   {

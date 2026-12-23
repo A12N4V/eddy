@@ -22,8 +22,9 @@
   const ins = n => inLinks(n).map(r => (r.l.sign === '-' ? -1 : 1) * E.sig(r.m));
 
   const SPARK = 240;
+  const SOLO = new Set(['source', 'pid']); // the rest are kinds of one Operator node
   const op = (name, def) =>
-    E.reg(
+    (SOLO.has(name) ? E.reg : (k, d) => E.variant('math', k, d))(
       name,
       Object.assign(
         {
@@ -84,14 +85,12 @@
             const lines = def.read
               ? def.read(n, rt, u)
               : [u.length ? 'in ' + u.map(v => E.fmt(v)).join(', ') : 'no input', 'y = ' + E.fmt(rt.y)];
-            lines
-              .slice(0, 4)
-              .forEach((s, i) =>
-                R.text(ctx, R.clipText(ctx, s, w - x0 - 6), x0, 16 + i * 12, 8.5, {
-                  c: i === lines.length - 1 ? '#000' : '#555',
-                  w: i === lines.length - 1 ? 700 : 400
-                })
-              );
+            lines.slice(0, 4).forEach((s, i) =>
+              R.text(ctx, R.clipText(ctx, s, w - x0 - 6), x0, 16 + i * 12, 8.5, {
+                c: i === lines.length - 1 ? '#000' : '#555',
+                w: i === lines.length - 1 ? 700 : 400
+              })
+            );
             const sy = h - 26,
               sh = 20;
             ctx.strokeStyle = '#ddd';

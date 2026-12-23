@@ -24,7 +24,10 @@
       if (!t.series) continue;
       for (const q of t.series(s))
         out.push(
-          Object.assign({}, q, { name: (srcs.length > 1 && s.props.name ? s.props.name + '.' : '') + q.name, src: s })
+          Object.assign({}, q, {
+            name: (srcs.length > 1 && s.props.name && s.props.name !== q.name ? s.props.name + '.' : '') + q.name,
+            src: s
+          })
         );
     }
     return out;
@@ -81,7 +84,7 @@
   E.views = { sysOf, firstSys, allSeries, setState };
 
   // ================= PLOT (time series) =================
-  E.reg('plot', {
+  E.variant('graph', 'plot', {
     label: 'Plot',
     group: 'VIEWS',
     w: 340,
@@ -115,9 +118,9 @@
       return S;
     },
     draw(ctx, n, rt, w, h) {
-      const S = E.types.plot.data(n);
+      const S = E.kinds.plot.data(n);
       if (!S.length || !S.some(s => s.t.length)) return hint(ctx, w, h, 'link sources here (drag from a ○ handle)');
-      const O = E.types.plot.obs(n),
+      const O = E.kinds.plot.obs(n),
         Ot = O ? [O.t] : [],
         Oy = O ? [n.props.logy ? O.y.filter(v => v > 0) : O.y] : [];
       const xr = R.range(S.map(s => s.t).concat(Ot), 0),
@@ -176,7 +179,7 @@
       {
         label: 'CSV',
         fn: n => {
-          const S = E.types.plot.data(n);
+          const S = E.kinds.plot.data(n);
           if (!S.length) return;
           const rows = ['t,' + S.map(s => s.name).join(',')],
             L = Math.max(...S.map(s => s.t.length)),
@@ -210,7 +213,7 @@
   };
 
   // ================= PHASE PORTRAIT =================
-  E.reg('phase', {
+  E.variant('graph', 'phase', {
     label: 'Phase portrait',
     group: 'VIEWS',
     w: 320,
@@ -587,7 +590,7 @@
   }
 
   // ================= BIFURCATION =================
-  E.reg('bifur', {
+  E.variant('graph', 'bifur', {
     label: 'Bifurcation',
     group: 'VIEWS',
     w: 380,
@@ -626,7 +629,7 @@
     tick(n, rt) {
       const S = firstSys(n);
       if (!S) return;
-      const c = E.types.bifur.setup(n, rt, S);
+      const c = E.kinds.bifur.setup(n, rt, S);
       if (!c) return;
       if (c.key !== rt.key) {
         Object.assign(rt, { cols: [], lyap: [], i: 0, key: c.key, x: S.rt.x0.slice(), ylo: Infinity, yhi: -Infinity });
@@ -775,7 +778,7 @@
       return 'drag';
     },
     drag(n, x, y) {
-      E.types.bifur.press(n, x, Math.max(y, TB + 1));
+      E.kinds.bifur.press(n, x, Math.max(y, TB + 1));
     },
     actions: [
       {
@@ -788,7 +791,7 @@
   });
 
   // ================= COBWEB =================
-  E.reg('cobweb', {
+  E.variant('graph', 'cobweb', {
     label: 'Cobweb',
     group: 'VIEWS',
     w: 280,
@@ -889,7 +892,7 @@
   });
 
   // ================= HISTOGRAM / DISTRIBUTION =================
-  E.reg('hist', {
+  E.variant('graph', 'hist', {
     label: 'Histogram',
     group: 'VIEWS',
     w: 300,
@@ -917,7 +920,7 @@
       return q ? { v: q.y.slice(-Math.max(10, n.props.last | 0)).filter(Number.isFinite), name: q.name } : null;
     },
     draw(ctx, n, rt, w, h) {
-      const d = E.types.hist.data(n);
+      const d = E.kinds.hist.data(n);
       if (!d || d.v.length < 3)
         return hint(ctx, w, h, d ? 'waiting for samples… (press ▶)' : 'link NETWORK, AUTOMATON or any series');
       const v = d.v,
@@ -1053,7 +1056,7 @@
   });
 
   // ================= POTENTIAL (1-D gradient systems) =================
-  E.reg('potential', {
+  E.variant('graph', 'potential', {
     label: 'Potential well',
     group: 'VIEWS',
     w: 300,
@@ -1173,7 +1176,7 @@
       }
     }
   };
-  E.reg('spectrum', {
+  E.variant('graph', 'spectrum', {
     label: 'Power spectrum',
     group: 'VIEWS',
     w: 300,
@@ -1256,7 +1259,7 @@
   });
 
   // ================= RECURRENCE PLOT =================
-  E.reg('recur', {
+  E.variant('graph', 'recur', {
     label: 'Recurrence plot',
     group: 'VIEWS',
     w: 260,
@@ -1328,7 +1331,7 @@
     min: y => Math.min(...y),
     range: y => Math.max(...y) - Math.min(...y)
   };
-  E.reg('sweep', {
+  E.variant('graph', 'sweep', {
     label: 'Parameter sweep',
     group: 'VIEWS',
     w: 340,
@@ -1538,7 +1541,7 @@
     for (let i = 0; i < L; i++) rows.push([H[0].t[i], ...H.map(q => q.y[i])]);
     return rows;
   };
-  E.types.phase.csv = n => {
+  E.kinds.phase.csv = n => {
     const S = firstSys(n);
     if (S) return sysRows(S);
     const a = allSeries(n);
@@ -1546,7 +1549,7 @@
     const L = Math.min(a[0].y.length, a[1].y.length);
     return [[a[0].name, a[1].name], ...a[0].y.slice(-L).map((v, i) => [v, a[1].y.slice(-L)[i]])];
   };
-  E.types.bifur.csv = n => {
+  E.kinds.bifur.csv = n => {
     const rt = E.getRt(n);
     if (!rt.cols) return null;
     const rows = [['param', 'value', 'lyapunov']];
@@ -1555,13 +1558,13 @@
     });
     return rows;
   };
-  E.types.hist.csv = n => E.getRt(n).out;
-  E.types.potential.csv = n => E.getRt(n).out;
-  E.types.spectrum.csv = n => {
+  E.kinds.hist.csv = n => E.getRt(n).out;
+  E.kinds.potential.csv = n => E.getRt(n).out;
+  E.kinds.spectrum.csv = n => {
     const rt = E.getRt(n);
     return rt.F ? [['f', 'power'], ...rt.F.map((f, i) => [f, rt.P[i]])] : null;
   };
-  E.types.recur.csv = n => {
+  E.kinds.recur.csv = n => {
     const rt = E.getRt(n),
       M = rt.M;
     if (!rt.vals) return null;
@@ -1569,14 +1572,14 @@
     for (let i = 0; i < M; i++) for (let j = 0; j < M; j++) if (rt.vals[(M - 1 - j) * M + i]) rows.push([i, j]);
     return rows;
   };
-  E.types.cobweb.csv = n => {
+  E.kinds.cobweb.csv = n => {
     const S = firstSys(n);
     return S ? sysRows(S) : null;
   };
 
   // ================= 3D PROJECTION =================
   // three series (or the first three variables of a system) drawn in perspective; drag to rotate
-  E.reg('proj3d', {
+  E.variant('graph', 'proj3d', {
     label: '3D view',
     group: 'VIEWS',
     w: 320,
@@ -1611,7 +1614,7 @@
       return { S, t: S[0].t.slice(off[0] + k, off[0] + L), c: S.map((q, i) => q.y.slice(off[i] + k, off[i] + L)) };
     },
     draw(ctx, n, rt, w, h) {
-      const D = E.types.proj3d.pick(n);
+      const D = E.kinds.proj3d.pick(n);
       if (!D) return hint(ctx, w, h, 'link a source with 3+ series (Lorenz, Rössler, RNN…)');
       const rg = D.c.map((a, i) => R.settle(rt, 'a' + i, R.range([a], 0.02))),
         cy = Math.cos(rt.yaw),
@@ -1718,7 +1721,7 @@
       ctx.font = R.font(8);
       R.text(
         ctx,
-        `yaw ${Math.round((rt.yaw * 180) / Math.PI) % 360}°  pitch ${Math.round((rt.pitch * 180) / Math.PI)}°  ·  drag to rotate`,
+        `yaw ${Math.round((rt.yaw * 180) / Math.PI) % 360}°  pitch ${Math.round((rt.pitch * 180) / Math.PI)}°${R.fig ? '' : '  ·  drag to rotate'}`,
         6,
         h - 5,
         8
@@ -1744,7 +1747,7 @@
       }, 400);
     },
     csv(n) {
-      const D = E.types.proj3d.pick(n);
+      const D = E.kinds.proj3d.pick(n);
       return D ? [['t', ...D.S.map(q => q.name)], ...D.t.map((t, i) => [t, D.c[0][i], D.c[1][i], D.c[2][i]])] : null;
     },
     actions: [

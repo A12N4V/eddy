@@ -5,9 +5,17 @@
   const B = () => {
     const doc = { nodes: [], links: [], sim: { dt: 0.05, method: 'rk4', speed: 1 } };
     const N = (type, x, y, props = {}, w, h) => {
-      const t = E.types[type],
+      const t = E.defOf(type),
         id = 'n' + (++ids).toString(36) + Math.random().toString(36).slice(2, 5);
-      doc.nodes.push({ id, type, x, y, w: w || t.w, h: h || t.h, props: Object.assign(E.defaults(type), props) });
+      doc.nodes.push({
+        id,
+        type: t.family || type,
+        x,
+        y,
+        w: w || t.w,
+        h: h || t.h,
+        props: Object.assign(E.defaults(type, props), props)
+      });
       return id;
     };
     const L = (a, b, sign = '+', o = {}) => {

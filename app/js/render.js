@@ -549,6 +549,15 @@
       ctx.textAlign = 'left';
       ctx.fillText(R.clipText(ctx, s, w - 8), 5, n.h + 11.5);
     }
+    // target band from the register: red outline and tag while the value is outside it
+    const tgt = n.meta && !st.export && E.sysmap ? E.sysmap.status(n) : null;
+    if (tgt === 'low' || tgt === 'high') {
+      ctx.strokeStyle = '#dc2626';
+      ctx.lineWidth = 2;
+      rrect(ctx, -1.5, -1.5, n.w + 3, n.h + 3, 9);
+      ctx.stroke();
+      R.text(ctx, tgt === 'low' ? '▼ below target' : '▲ above target', 2, -8, 9, { c: '#dc2626', w: 700, b: 'middle' });
+    }
     if (st.sel && !st.export) {
       if (t.bare) {
         ctx.setLineDash([3, 3]);
@@ -597,6 +606,7 @@
     return v.length === 2 && v.every(Number.isFinite) && v[0] !== v[1] ? (v[0] < v[1] ? v : [v[1], v[0]]) : null;
   };
   R.axCache = new WeakMap();
+  R.trCache = new WeakMap(); // what the last draw of a node put on its axes, for the hover trace
   R._clips = 0;
   R.axes = (ctx, W, H, xr, yr, opt = {}) => {
     const nd = R.cur,
@@ -622,7 +632,11 @@
     const ttl = vp && vp.title,
       uxl = vp && vp.xl,
       uyl = vp && vp.yl;
-    if (!opt.noFrame) {
+    if (R.fig && nd && !opt.noFrame) {
+      const q = ctx.getTransform();
+      R.fig.push({ m, W, H, q, xl: uxl || opt.xl, yl: uyl || opt.yl });
+    }
+    if (!opt.noFrame && !R.fig) {
       if (ttl) m.t += 13;
       if (uxl) m.b += 11;
       if (uyl) m.l += 11;
@@ -639,7 +653,21 @@
       y1 = ty(yr[1]);
     const X = v => m.l + ((tx(v) - x0) / (x1 - x0 || 1)) * pw,
       Y = v => m.t + ph - ((ty(v) - y0) / (y1 - y0 || 1)) * ph;
-    if (nd) R.axCache.set(nd, { xr: xr.slice(), yr: yr.slice(), m, pw, ph, lx, ly });
+    if (nd) {
+      R.axCache.set(nd, { xr: xr.slice(), yr: yr.slice(), m, pw, ph, lx, ly, nf: !!opt.noFrame });
+      R.trCache.set(nd, { c: [], poi: [], names: {}, X, Y });
+    }
+    R._si = 0;
+    const clipTo = () => {
+      if (clip) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(m.l, m.t, pw, ph);
+        ctx.clip();
+        R._clips++;
+      }
+      return { X, Y, m, pw, ph };
+    };
     if (opt.noFrame) return { X, Y, m, pw, ph };
     ctx.save();
     ctx.strokeStyle = '#000';
@@ -699,7 +727,7 @@
       ctx.moveTo(x, m.t + ph);
       ctx.lineTo(x, m.t + ph + 3);
       ctx.stroke();
-      const s = E.fmt(v),
+      const s = E.fmtTick(v),
         tw = ctx.measureText(s).width;
       if (x - tw / 2 < lastR + 4) continue;
       ctx.fillText(s, x, m.t + ph + 4);
@@ -716,8 +744,13 @@
       ctx.lineTo(m.l, y);
       ctx.stroke();
       if (Math.abs(lastY - y) < 10) continue;
-      ctx.fillText(R.clipText(ctx, E.fmt(v), m.l - 7 - (uyl ? 11 : 0)), m.l - 5, y);
+      ctx.fillText(R.clipText(ctx, E.fmtTick(v), m.l - 7 - (uyl && !R.fig ? 11 : 0)), m.l - 5, y);
       lastY = y;
+    }
+    // a figure export writes titles and axis names outside the plot (io.figure)
+    if (R.fig) {
+      ctx.restore();
+      return clipTo();
     }
     if (uxl) {
       ctx.textAlign = 'center';
@@ -748,21 +781,16 @@
       ctx.fillText(R.clipText(ctx, ttl, W - 16), W / 2, 3);
     }
     ctx.restore();
-    if (clip) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(m.l, m.t, pw, ph);
-      ctx.clip();
-      R._clips++;
-    }
-    return { X, Y, m, pw, ph };
+    return clipTo();
   };
   R.DASH = [[], [6, 3], [1.5, 2.5], [8, 3, 1.5, 3], [3, 3], [12, 4]];
   // colour series (Okabe–Ito, colour-blind safe). Dashes are kept so a B&W print still separates the lines.
   R.SER = ['#0072B2', '#D55E00', '#009E73', '#CC79A7', '#E69F00', '#56B4E9', '#7a5c00', '#444444'];
-  R.colorOn = n => !!(n && n.vp && n.vp.color);
+  // graphs are in colour unless switched off; other nodes only when asked
+  R.colorOn = n => !!n && (n.vp && 'color' in n.vp ? !!n.vp.color : n.type === 'graph');
   // style series i of the node being drawn: dash always, colour when the viewport asks for it
   R.serie = (ctx, i, n = R.cur) => {
+    R._si = i;
     ctx.setLineDash(R.DASH[i % R.DASH.length]);
     ctx.strokeStyle = R.colorOn(n) ? R.SER[i % R.SER.length] : '#000';
   };
@@ -771,14 +799,56 @@
     R.colorOn(n)
       ? `hsla(${(210 - 185 * f).toFixed(0)},75%,${(42 + 6 * Math.sin(f * 3.14)).toFixed(0)}%,${a})`
       : `rgba(0,0,0,${(0.18 + 0.82 * f).toFixed(2)})`;
-  // legend box; position from n.vp.leg (tr, tl, br, bl, off), default tr
+  // legend box; position from n.vp.leg (tr, tl, br, bl, off), or the corner that hides the least of the curves
+  const legAt = new WeakMap();
+  // skip = a corner that is already taken; at = where the last choice is remembered
+  const corner = (n, T, def, A, w, hh, skip, at0 = legAt) => {
+    if (!T || !T.c.length || !T.X) return def;
+    const cost = { tr: 0, tl: 0, br: 0, bl: 0 },
+      xl = A.m.l + 4 + w,
+      xr = A.m.l + A.pw - 4 - w,
+      yt = A.m.t + 4 + hh,
+      yb = A.m.t + A.ph - 4 - hh;
+    for (const c of T.c) {
+      const s = Math.max(1, (c.xs.length / 300) | 0);
+      let k = 0,
+        hit = { tr: 0, tl: 0, br: 0, bl: 0 };
+      for (let i = 0; i < c.xs.length; i += s, k++) {
+        const x = T.X(c.xs[i]),
+          y = T.Y(c.ys[i]);
+        if (!(y >= A.m.t && y <= A.m.t + A.ph)) continue;
+        const v = y <= yt ? 't' : y >= yb ? 'b' : '';
+        if (!v) continue;
+        if (x <= xl) hit[v + 'l']++;
+        if (x >= xr) hit[v + 'r']++;
+      }
+      for (const q in cost) cost[q] += hit[q] / Math.max(1, k);
+    }
+    // stay put while the plot moves, unless another corner is clearly freer
+    let at = at0.get(n) || def;
+    if (skip) cost[skip] = Infinity;
+    for (const q in cost) if (cost[q] < cost[at] - 0.03) at = q;
+    at0.set(n, at);
+    return at;
+  };
+  // top left of a w × hh box in the freest corner the legend left over
+  const boxAt = new WeakMap();
+  R.boxAt = (A, w, hh, n = R.cur, def = 'bl') => {
+    const T = R.trCache.get(n),
+      pos = corner(n, T, def, A, w, hh, T && T.leg, boxAt);
+    return [pos[1] === 'r' ? A.m.l + A.pw - 4 - w : A.m.l + 4, pos[0] === 't' ? A.m.t + 4 : A.m.t + A.ph - 4 - hh];
+  };
   R.legend = (ctx, items, A, n = R.cur, def = 'tr') => {
-    const pos = (n && n.vp && n.vp.leg) || def;
-    if (pos === 'off' || !items.length) return;
+    const T = n && R.trCache.get(n);
+    if (T) items.forEach((s, i) => (T.names[s.i ?? i] = s.name));
+    const set = n && n.vp && n.vp.leg;
+    if (set === 'off' || !items.length) return;
     ctx.save();
     ctx.font = R.font(8);
     const w = Math.max(...items.map(s => ctx.measureText(s.name).width)) + 34,
-      hh = items.length * 11 + 4;
+      hh = items.length * 11 + 4,
+      pos = set || corner(n, T, def, A, w, hh);
+    if (T) T.leg = pos;
     const x = pos[1] === 'r' ? A.m.l + A.pw - 4 - w : A.m.l + 4,
       y = pos[0] === 't' ? A.m.t + 4 : A.m.t + A.ph - 4 - hh;
     ctx.fillStyle = '#fff';
@@ -788,6 +858,7 @@
     ctx.strokeRect(x, y, w, hh);
     items.forEach((s, i) => {
       R.serie(ctx, s.i ?? i, n);
+      if (s.dash) ctx.setLineDash(s.dash);
       ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.moveTo(x + 4, y + 8 + i * 11);
@@ -816,7 +887,135 @@
     const d = (hi - lo) * pad;
     return [lo - d, hi + d];
   };
+  R.trace = (n, o) => {
+    const T = n && R.trCache.get(n);
+    if (T && T.c.length < 40) T.c.push(o);
+  };
+  R.tracePoi = (n, poi) => {
+    const T = R.trCache.get(n);
+    if (T) T.poi = poi;
+  };
+  // hover read-out at body coordinates (mx, my): a special point if one is near, else the nearest curve;
+  // curves that share an ordered x (time series) are read together at the pointer's x
+  R.drawTrace = (ctx, n, mx, my) => {
+    const T = R.trCache.get(n),
+      A = R.axCache.get(n);
+    if (!T || !A || A.nf || !(T.c.length || T.poi.length)) return;
+    if (mx < A.m.l || my < A.m.t || mx > A.m.l + A.pw || my > A.m.t + A.ph) return;
+    const f = v => (Number.isFinite(v) ? String(+v.toPrecision(5)) : '–'),
+      lab = (E.type(n).axes && E.type(n).axes(n)) || [];
+    let rows = null,
+      px = 0,
+      py = 0,
+      line = false;
+    let best = 11;
+    for (const p of T.poi) {
+      const d = Math.hypot(T.X(p.x) - mx, T.Y(p.y) - my);
+      if (d < best) {
+        best = d;
+        px = T.X(p.x);
+        py = T.Y(p.y);
+        rows = [p.kind + '  (' + f(p.x) + ', ' + f(p.y) + ')', p.of];
+      }
+    }
+    if (!rows) {
+      const ord = c => {
+        if (c.loose || c.xs.length < 2) return false;
+        if (c.ord === undefined) {
+          c.ord = true;
+          for (let i = 1, s = Math.max(1, c.xs.length >> 9); i < c.xs.length; i += s)
+            if (!(c.xs[i] >= c.xs[i - 1])) return (c.ord = false);
+        }
+        return c.ord;
+      };
+      let hit = null;
+      best = 1e9;
+      const read = [];
+      for (const c of T.c) {
+        if (ord(c)) {
+          // binary search, then linear between samples
+          let lo = 0,
+            hi = c.xs.length - 1;
+          while (hi - lo > 1) {
+            const m = (lo + hi) >> 1;
+            T.X(c.xs[m]) <= mx ? (lo = m) : (hi = m);
+          }
+          const a = T.X(c.xs[lo]),
+            b = T.X(c.xs[hi]);
+          if (mx < a - 3 || mx > b + 3) continue;
+          const u = b > a ? Math.max(0, Math.min(1, (mx - a) / (b - a))) : 0,
+            x = c.xs[lo] + u * (c.xs[hi] - c.xs[lo]),
+            y = c.ys[lo] + u * (c.ys[hi] - c.ys[lo]);
+          if (!Number.isFinite(y)) continue;
+          read.push([c, y]);
+          const d = Math.abs(T.Y(y) - my);
+          if (d < best) {
+            best = d;
+            hit = { c, x, y };
+          }
+        } else {
+          for (let i = 0, s = Math.max(1, Math.floor(c.xs.length / 4000)); i < c.xs.length; i += s) {
+            const d = Math.hypot(T.X(c.xs[i]) - mx, T.Y(c.ys[i]) - my);
+            if (d < best && d < 26) {
+              best = d;
+              hit = { c, x: c.xs[i], y: c.ys[i] };
+            }
+          }
+        }
+      }
+      if (!hit) return;
+      px = T.X(hit.x);
+      py = T.Y(hit.y);
+      line = ord(hit.c);
+      if (E.kind(n) === 'plot' && read.length > 1)
+        rows = [
+          (lab[0] || 'x') + ' = ' + f(hit.x),
+          ...read.slice(0, 9).map(([c, y]) => (T.names[c.i] || 'series') + ' = ' + f(y))
+        ];
+      else {
+        rows = [`(${f(hit.x)}, ${f(hit.y)})`];
+        if (T.names[hit.c.i]) rows.push(T.names[hit.c.i]);
+      }
+    }
+    ctx.save();
+    ctx.translate(n.x, n.y + R.TB);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(A.m.l, A.m.t, A.pw, A.ph);
+    ctx.clip();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+    ctx.setLineDash([2, 3]);
+    ctx.beginPath();
+    if (line) {
+      ctx.moveTo(px, A.m.t);
+      ctx.lineTo(px, A.m.t + A.ph);
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.arc(px, py, 3.4, 0, 7);
+    ctx.fillStyle = '#111';
+    ctx.fill();
+    ctx.restore();
+    ctx.font = R.font(9, 600);
+    rows = rows.map(s => R.clipText(ctx, s, 230));
+    const tw = Math.max(...rows.map(s => ctx.measureText(s).width)) + 12,
+      th = rows.length * 12 + 6;
+    let x = px + 10,
+      y = Math.max(0, Math.min(py - th - 6, A.m.t + A.ph - th));
+    if (x + tw > n.w) x = px - tw - 10;
+    ctx.fillStyle = 'rgba(17,17,17,0.92)';
+    rrect(ctx, x, y, tw, th, 4);
+    ctx.fill();
+    rows.forEach((s, i) => R.text(ctx, s, x + 6, y + 12.5 + i * 12, 9, { c: '#fff', w: i ? 400 : 600 }));
+    ctx.restore();
+  };
   R.poly = (ctx, xs, ys, X, Y) => {
+    if (R.cur && xs.length > 1) {
+      const T = R.trCache.get(R.cur);
+      if (T && T.X === X && T.c.length < 40) T.c.push({ i: R._si, xs, ys });
+    }
     ctx.beginPath();
     let pen = false;
     for (let i = 0; i < xs.length; i++) {

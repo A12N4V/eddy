@@ -53,9 +53,9 @@
       }
     ],
     [
-      'Add a plot',
-      'Open Add → VIEWS → <b>Plot</b>, then link P into it.',
-      () => E.doc.nodes.some(n => n.type === 'plot' && linked(stock(), n))
+      'Add a graph',
+      'Open Add → VIEWS → <b>Graph</b>, then link P into it.',
+      () => E.doc.nodes.some(n => E.kind(n) === 'plot' && linked(stock(), n))
     ],
     [
       'Run it',

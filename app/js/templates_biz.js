@@ -372,7 +372,7 @@
     'learning curve, price cuts and reinvested profit',
     {
       desc: 'Wright’s law: unit cost falls by a fixed fraction every time cumulative production doubles. Here the battery pack follows a 20% learning rate and the rest of the car is fixed cost. Price is a markup on cost, demand rises as price falls, and profit is reinvested in factories. Production compounds through cost, not through time.',
-      look: 'The log plot of cumulative production bends upward while cost per car slides toward the fixed part. The dots are reported deliveries; the model tracks them within about a third. Set learning_rate to 0.05 and output stalls near 120k a year; at 0.25 it runs ahead of the record. Demand, not capacity, sets production once the ramp is under way.',
+      look: 'The log plot of cumulative production bends upward while cost per car slides toward the fixed part. The dots are reported deliveries; the model has the shape but not every year: it is about twice too high in the first years, about 40% low near the middle and about 50% high near the end. Set learning_rate to 0.05 and output stalls near 120k a year; at 0.25 it runs ahead of the record. Demand, not capacity, sets production once the ramp is under way.',
       facts: [
         'Battery packs: about $1,400/kWh (2010) to $139/kWh (2023), BNEF, real terms',
         'Tesla deliveries: about 1.81M in 2023',

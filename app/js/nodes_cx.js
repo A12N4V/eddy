@@ -1015,7 +1015,7 @@
     },
     binIdx
   };
-  E.reg('info', {
+  E.variant('graph', 'info', {
     label: 'Information flow',
     group: 'VIEWS',
     w: 320,
@@ -1168,7 +1168,7 @@
     }
   });
 
-  E.reg('entropy', {
+  E.variant('graph', 'entropy', {
     label: 'Entropy meter',
     group: 'VIEWS',
     w: 290,

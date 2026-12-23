@@ -131,10 +131,20 @@
   .seg button { flex: 1; padding: 4px 0; font-size: 12px; font-weight: 700; color: var(--mid); border-radius: 4px; transition: color .15s, background .15s; }
   .seg button.on { background: var(--bg); color: var(--acc); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
   .conn { margin: 4px 12px; display: flex; flex-wrap: wrap; gap: 4px; }
+  .rep { margin: 4px 12px 8px; display: grid; gap: 1px; font-size: 11px; }
+  .rr { display: flex; gap: 8px; align-items: baseline; justify-content: space-between; padding: 3px 7px; border-radius: 5px; background: var(--soft); min-width: 0; }
+  .rr > :first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; } .rr b { font-variant-numeric: tabular-nums; text-align: right; }
+  .rr.bad, .rr.bad b { color: #dc2626; } .rr.clk, .tbl tr.clk { cursor: pointer; } .rr.clk:hover, .tbl tr.clk:hover td { background: var(--hov); }
+  .rr.sc { align-items: center; } .rr.sc input { flex: 1; border: 0; background: transparent; color: inherit; font: inherit; } .rr.sc button { font-size: 10px; font-weight: 700; color: var(--mid); display: inline-flex; gap: 4px; align-items: center; } .rr.sc button:hover { color: var(--ink); }
+  .tbw { margin: 4px 12px 10px; overflow-x: auto; }
+  .tbl { width: 100%; border-collapse: collapse; font-size: 11px; font-variant-numeric: tabular-nums; }
+  .tbl th { text-align: right; font-weight: 600; color: var(--mid); padding: 3px 5px; } .tbl td { text-align: right; padding: 3px 5px; border-top: 1px solid var(--line); white-space: nowrap; }
+  .tbl th:first-child, .tbl td:first-child { text-align: left; max-width: 130px; overflow: hidden; text-overflow: ellipsis; } .tbl tr.on td { background: var(--accs); } .tbl td.bad { color: #dc2626; font-weight: 700; }
+  .reg { margin: 6px 0; } .reg summary { padding: 6px 12px; font-size: 11px; font-weight: 700; letter-spacing: .12em; color: var(--mid); cursor: pointer; }
   .cx { margin-top: 6px; } .cxl { padding: 0 12px; display: grid; gap: 2px; }
   .iob { padding: 2px 12px 6px; display: grid; gap: 4px; font-size: 11px; line-height: 1.35; color: #444; }
   .ior { display: grid; grid-template-columns: 44px 1fr; gap: 6px; align-items: baseline; } .ik { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: #999; }
-  .ioc { display: flex; flex-wrap: wrap; gap: 3px; } .iob > .ioc { padding-left: 50px; } .chip { font-size: 11px; padding: 1px 6px; border: 1px solid #ddd; border-radius: 4px; color: #555; }
+  .ioc { display: flex; flex-wrap: wrap; gap: 3px; } .iob > .ioc { padding-left: 50px; } .ioc .chip { width: auto; height: auto; font-size: 11px; line-height: 16px; padding: 1px 6px; border: 1px solid var(--line); border-radius: 4px; color: var(--mid); }
   .lnk-ok { } 
   .cxr { display: grid; grid-template-columns: 50px 16px minmax(0, 1fr) auto 16px; align-items: center; gap: 4px; min-height: 22px; }
   .cxr.imp .pill { background: transparent; outline: 1px dashed var(--line); }
@@ -227,9 +237,9 @@
     #sgrip { justify-self: stretch; align-self: start; width: auto; height: 12px; margin: -9px 0 0; cursor: row-resize; }
     #sgrip::after { left: 50%; top: 5px; width: 36px; height: 2px; margin: 0 0 0 -18px; }
     #act { flex-direction: row; justify-content: space-around; padding: 0 6px; }
-    #act { display: grid !important; grid-template-columns: repeat(5, 1fr); justify-items: center; align-items: center; }
+    #act { display: grid !important; grid-template-columns: repeat(6, 1fr); justify-items: center; align-items: center; }
     #act .tb { width: 44px; height: 40px; } #act .rule, #act .grow { display: none; }
-    #act [data-view="inspect"] { order: 1; } #act [data-view="outline"] { order: 2; } #act .tb.add { order: 3; } #act [data-view="theory"] { order: 4; } #act .tb.mods { order: 5; }
+    #act [data-view="inspect"] { order: 1; } #act [data-view="outline"] { order: 2; } #act .tb.add { order: 3; } #act [data-view="map"] { order: 4; } #act [data-view="theory"] { order: 5; } #act .tb.mods { order: 6; }
     #act .tb.add { width: 46px; height: 38px; border-radius: 12px; background: var(--ink); color: var(--bg); } #act .tb.add::before { display: none; }
     #act .tb.add.on { background: var(--acc); }
     #act .tb::before { left: 12px; right: 12px; top: auto; bottom: -4px; width: auto; height: 2px; transform: scaleX(0); } #act .tb.on::before { transform: scaleX(1); }
@@ -307,6 +317,7 @@
     <span class="rule"></span>
     <button class="tb" data-view="inspect" data-tip="Inspect" data-i="inspect"></button>
     <button class="tb" data-view="outline" data-tip="Outline: nodes on the canvas" data-i="outline"></button>
+    <button class="tb" data-view="map" data-tip="System map: structure, targets, scenarios" data-i="map"></button>
     <button class="tb" data-view="theory" data-tip="Theory" data-i="theory"></button>
     <span class="grow"></span>
     <button class="tb mods" id="tplb" data-view="templates" data-tip="Templates" data-i="models"></button>
@@ -345,7 +356,7 @@
         <dt><kbd>F</kbd> <kbd>0</kbd> <kbd>+</kbd> <kbd>−</kbd></dt><dd>fit · 100% · zoom</dd>
         <dt><kbd>G</kbd></dt><dd>wrap selection in a figure frame</dd>
         <dt><kbd>⌘S</kbd> <kbd>⌘O</kbd></dt><dd>export / import JSON</dd>
-        <dt><kbd>⌘E</kbd> <kbd>⌘⇧E</kbd></dt><dd>PNG selection / PNG view (2×)</dd>
+        <dt><kbd>⌘E</kbd> <kbd>⌘⇧E</kbd></dt><dd>figure of the selection / PNG of the view</dd>
         <dt>link: <kbd>+</kbd> <kbd>−</kbd> <kbd>0</kbd> <kbd>D</kbd></dt><dd>polarity · none · delay ‖</dd>
       </dl>
       <h3>ADD KEYS</h3>
@@ -357,37 +368,43 @@
       <p><b>Causal loops.</b> Concepts and signed links. Loops are found automatically (R = reinforcing, B = balancing); click one in the document panel to highlight it. ▲ / ▼ fires a signal that travels with polarity and delay.</p>
       <p><b>Dynamics.</b> ODE: <code>dx/dt = …</code> per line; map: <code>x' = …</code>. Parameters <code>name = value [min, max]</code> become sliders. Views read whatever you link into them.</p>
       <h3>VIEWS</h3>
-      <p>PLOT time series · PHASE vector field, nullclines, fixed points with eigenvalues (click: seed, shift-click: set state) · BIFURCATION sweep + Lyapunov (click sets the parameter) · COBWEB · HISTOGRAM linear / log-log / CCDF with slope · POTENTIAL V = −∫f · SPECTRUM FFT · RECURRENCE plot.</p>
+      <p>One GRAPH node (<kbd>t</kbd>) draws every model: link a source and it picks the view, or choose one: plot, phase plane, bifurcation, cobweb, histogram, potential, spectrum, recurrence, 3D, calculator, dependency matrix, influence map, scenarios. Move over a curve to read it, scroll to zoom, drag to pan, double-click to reset.</p>
+      <p><b>Calculator.</b> One expression per line: <code>y = x^2</code>, <code>y &gt; 2x + 1</code>, <code>x^2 + y^2 = 9</code>, <code>(cos(t), sin(t))</code>, <code>r = 2 cos(3 theta)</code>, tables <code>x1 = [1, 2, 3]</code>, fits <code>y1 ~ m x1 + b</code>. Unknown names become sliders; zeros, extrema and crossings are marked.</p>
+      <h3>SYSTEM MAP</h3>
+      <p>Roles, feedback groups and loops of the whole model. Trace what causes an element or what it affects. Give elements an owner, a status and a target band in the inspector; save parameter sets as scenarios and compare them.</p>
       <h3>RESEARCH EXPORT</h3>
-      <p>Every node, selection, frame or the view exports as a 2× PNG with a caption (toggle in the document panel). Plots export CSV. Wrap a figure in a FRAME (<kbd>G</kbd>) and use PNG FIGURE. Models are plain JSON: import, export, paste.</p>
+      <p>PNG exports what a node shows, not its frame: a figure with title, axis names, legend and a caption with parameters and time. Select several graphs, or use All graphs as one figure in the menu, for a lettered page. Frames (<kbd>G</kbd>), stocks and diagrams export as drawn. Graphs also export CSV. Models are plain JSON.</p>
     </div>
   </div>
 </div></div>
-<script src="js/core.js?v=7724d79e"></script>
-<script src="js/icons.js?v=07e691ee"></script>
+<script src="js/core.js?v=4ed9d767"></script>
+<script src="js/icons.js?v=4c506386"></script>
 <script src="js/lib.js?v=5c4751f9"></script>
-<script src="js/render.js?v=c86bfe3a"></script>
+<script src="js/render.js?v=6470f82a"></script>
 <script src="js/sd.js?v=c6e1ecda"></script>
 <script src="js/nodes_model.js?v=2bc76159"></script>
 <script src="js/nodes_dyn.js?v=21e177cc"></script>
-<script src="js/nodes_sys.js?v=e75a1b4a"></script>
-<script src="js/nodes_view.js?v=27d45fe5"></script>
-<script src="js/nodes_cx.js?v=e1647a41"></script>
-<script src="js/nodes_ops.js?v=88911a6c"></script>
+<script src="js/nodes_sys.js?v=b1ec44af"></script>
+<script src="js/nodes_view.js?v=7cc8936a"></script>
+<script src="js/nodes_cx.js?v=c5a22539"></script>
+<script src="js/nodes_ops.js?v=99ff82df"></script>
+<script src="js/calc.js?v=af2f5479"></script>
+<script src="js/nodes_graph.js?v=0d523033"></script>
+<script src="js/sysmap.js?v=9ba51133"></script>
 <script src="js/nodes_cyb.js?v=f6e909af"></script>
 <script src="js/nodes_fc.js?v=f65e098c"></script>
 <script src="js/theory.js?v=6eb723d5"></script>
 <script src="js/theory_math.js?v=9324be8f"></script>
-<script src="js/ui.js?v=c349baa8"></script>
-<script src="js/templates.js?v=7566f464"></script>
+<script src="js/ui.js?v=58a710a2"></script>
+<script src="js/templates.js?v=ad8940d9"></script>
 <script src="js/templates_cyb.js?v=e14aea94"></script>
 <script src="js/templates_fc.js?v=96d3e86c"></script>
-<script src="js/templates_biz.js?v=42cec73e"></script>
+<script src="js/templates_biz.js?v=4c27a031"></script>
 <script src="js/units.js?v=db4825ef"></script>
 <script src="js/tpl_info.js?v=81127ecf"></script>
-<script src="js/gallery.js?v=dde7c090"></script>
-<script src="js/guide.js?v=78024000"></script>
-<script src="js/tour.js?v=44067c79"></script>
-<script src="js/main.js?v=4d8db435"></script>
+<script src="js/gallery.js?v=96d703c4"></script>
+<script src="js/guide.js?v=292d1b8a"></script>
+<script src="js/tour.js?v=ac6edf70"></script>
+<script src="js/main.js?v=3bd160b4"></script>
 </body>
 </html>

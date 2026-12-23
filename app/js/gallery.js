@@ -351,8 +351,10 @@
     }
     const c = new Map();
     for (const n of d.nodes) {
-      if (!E.types[n.type] || n.type === 'note' || n.type === 'text') continue;
-      c.set(n.type, (c.get(n.type) || 0) + 1);
+      if (!E.defOf(n.type) || n.type === 'note' || n.type === 'text') continue;
+      const sel = E.types[n.type] && E.types[n.type].selector,
+        k = sel && E.kinds[n.props[sel]] ? n.props[sel] : n.type;
+      c.set(k, (c.get(k) || 0) + 1);
     }
     return [...c].sort((a, b) => b[1] - a[1]).map(([ty, k]) => ({ ty, k, n: { type: ty, props: E.defaults(ty) } }));
   };
@@ -473,7 +475,7 @@
               'span',
               { cls: 'pill' },
               h('span', { cls: 'chip', style: 'background:' + E.colorOf(p.n) }),
-              p.k + ' × ' + E.types[p.ty].label.toLowerCase()
+              p.k + ' × ' + E.defOf(p.ty).label.toLowerCase()
             )
           )
         )

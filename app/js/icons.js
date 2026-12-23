@@ -36,6 +36,7 @@
       '<rect x="1.8" y="2" width="4.4" height="3.4" rx=".8"/><path d="M4 5.4v7.1h3.5M4 9h3.5"/><rect x="7.5" y="7.3" width="6.7" height="3.4" rx=".8"/><rect x="7.5" y="10.8" width="6.7" height="3.4" rx=".8"/>',
     theory:
       '<path d="M8 3.6C6.4 2.4 4.2 2.1 1.8 2.4v10.4c2.4-.3 4.6 0 6.2 1.2 1.6-1.2 3.8-1.5 6.2-1.2V2.4c-2.4-.3-4.6 0-6.2 1.2zM8 3.6V14"/><path d="M3.8 6h2.4M3.8 8.5h2.4M9.8 6h2.4" stroke-width="1"/>',
+    map: '<circle cx="3.4" cy="8" r="1.9"/><circle cx="12.2" cy="3.6" r="1.9"/><circle cx="12.2" cy="12.4" r="1.9"/><path d="M5.1 7.1l5.4-2.6M5.1 8.9l5.4 2.6M12.2 5.5v5"/>',
     models: '<path d="M8 1.8 14.5 5 8 8.2 1.5 5z"/><path d="M1.5 8 8 11.2 14.5 8M1.5 11 8 14.2 14.5 11"/>',
     add: '<path d="M8 2.5v11M2.5 8h11" stroke-width="1.8"/>',
     sliders:
@@ -125,6 +126,12 @@
     rnn: '<circle cx="6.5" cy="9.5" r="3"/><path d="M9.5 9.5h5M6.5 6.5V4.8a2.6 2.6 0 0 1 5.2 0v2.4"/><path d="m10.2 6 1.5 1.5L13.2 6"/>',
     landscape:
       '<path d="M1.5 4c3 0 3.5 7.5 6.5 7.5s3.5-7.5 6.5-7.5"/><circle cx="8" cy="9" r="1.4" fill="currentColor" stroke="none"/><path d="M1.5 14.2h13" stroke-width="1"/>',
+    graph: '<path d="M2 8h12M8 2v12"/><path d="M3 13c2-10 4-10 5-5s3 5 5-5"/>',
+    dsm: '<path d="M2 2h12v12H2zM2 6h12M2 10h12M6 2v12M10 2v12"/>',
+    influence: '<path d="M2 2v12h12.5"/><circle cx="6" cy="5.5" r="1.6"/><circle cx="11.5" cy="10" r="1.6"/>',
+    scen: '<path d="M2 2v12h12.5"/><path d="M3 11c4 0 5-7 11-8M3 11c4 0 6-3 11-3.5M3 11c4 0 7 .5 11 .5"/>',
+    calc: '<path d="M2 8h12M8 2v12"/><path d="M3.5 3c1 8 8 8 9 0"/>',
+    math: '<rect x="2" y="2" width="12" height="12" rx="1"/><path d="M4 6h3M5.5 4.5v3M9.5 6h2.5M4.3 9.8l2.2 2.2M6.5 9.8L4.3 12M9.5 10h2.5M9.5 12h2.5"/>',
     plot: '<path d="M2 2v12h12.5"/><path d="M4 11l3-4 3 2 4-6"/>',
     phase:
       '<path d="M2 2v12h12.5"/><path d="M9 11.5c-3 0-4.5-2-4.5-4s2-3.5 4.5-3.5 4 1.6 4 3.4-1.5 3-3.5 3-2.8-1-2.8-2.3"/>',
@@ -151,6 +158,21 @@
     return `<svg class="ic" width="${size}" height="${size}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="${ty ? 1.3 : 1.5}" stroke-linecap="${ty ? 'round' : 'square'}" stroke-linejoin="${ty ? 'round' : 'miter'}" aria-hidden="true">${P[name] || P.dot}</svg>`;
   };
   // pick an icon for an inspector action label
+  const WORD = [
+    ['CAUSES', 'import'],
+    ['EFFECTS', 'export'],
+    ['BOTH', 'swap'],
+    ['MATRIX', 'grid'],
+    ['MAP', 'map'],
+    ['LOAD', 'import'],
+    ['SAVE', 'plus'],
+    ['CLEAR', 'x'],
+    ['COMPARE', '__t_scen'],
+    ['GRAPH', '__t_graph'],
+    ['INFLUENCE', '__t_influence'],
+    ['DEPENDENCE', 'link'],
+    ['LOOPS', 'reset']
+  ];
   E.iconFor = label => {
     const L = String(label).toUpperCase();
     return L.includes('DELETE')
@@ -173,6 +195,6 @@
                       ? 'link'
                       : L.includes('STEP')
                         ? 'step'
-                        : 'bolt';
+                        : (WORD.find(([k]) => L.includes(k)) || [0, 'bolt'])[1];
   };
 })();

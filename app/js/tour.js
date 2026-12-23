@@ -118,9 +118,9 @@
       d: 'Nodes are live: this one integrates its equations every frame. The header shows its kind and state; ports on the sides take links.'
     },
     {
-      node: n => n.type === 'phase',
+      node: n => E.kind(n) === 'phase',
       t: 'Views',
-      d: 'Plot, phase and spectrum nodes read from what they are linked to. Here the phase portrait of the same system.'
+      d: 'One Graph node draws whatever is linked to it, or the expressions you type. Here it shows the phase portrait of the same system.'
     },
     {
       at: '#act [data-view="outline"]',
