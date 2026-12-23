@@ -41,7 +41,7 @@
         kind: 'code',
         live: true,
         label: 'expressions, one per line',
-        note: "y = x^2   ·   y > 2x + 1   ·   x^2 + y^2 = 9   ·   (cos(t), sin(t))   ·   r = 2 cos(3 theta)   ·   f(x) = x^3, then f'(x)   ·   x1 = [1, 2, 3]   ·   (x1, y1)   ·   y1 ~ m x1 + b   ·   y = x^2 {0 < x < 2}   ·   // name for the legend",
+        note: "y = x^2   ·   y > 2x + 1   ·   x^2 + y^2 = 9   ·   (cos(t), sin(t))   ·   r = 2 cos(3 theta)   ·   f(x) = x^3, then f'(x)   ·   x1 = [1, 2, 3]   ·   (x1, y1)   ·   y1 ~ m x1 + b   ·   y = x^2 {0 < x < 2}   ·   z = sin(x) cos(y)   ·   (cos(t), sin(t), t/5)   ·   // name for the legend",
         show: n => n.props.view === 'auto' || n.props.view === 'calc'
       }
     },
@@ -174,6 +174,8 @@
   // square units around the origin; tables and scatter set the window; a curve that misses it moves the y range
   // the window the user set wins over the automatic one, also before the first draw
   const autoWindow = (n, P, pw, ph) => {
+    const held = E.getRt(n).held; // the window stands still while a point is dragged
+    if (held) return held;
     const A = fitWindow(P, pw, ph),
       vp = n.vp || {};
     return { xr: R.lim(vp.xlim) || A.xr, yr: R.lim(vp.ylim) || A.yr };
@@ -201,13 +203,109 @@
     }
     return { xr, yr };
   };
+  // ---------- colours, draggable points, 3D ----------
+  // series number → item, in the order the geometry numbers them
+  const shown = P =>
+    P.items.filter(it =>
+      E.calc3d.is(P)
+        ? ['surf', 'psurf', 'curve3', 'pts3'].includes(it.kind)
+        : ['y', 'x', 'rel', 'param', 'polar', 'points'].includes(it.kind) || (it.kind === 'fit' && it.f)
+    );
+  const paint = (n, P) => R.setTint(n, Object.fromEntries(shown(P).map((it, i) => [i, it.color])));
+  const texOf = (P, it) => (it.tex = it.tex || E.mathset.line(it.src, P.env));
+  // rows for the inspector: the line typeset, its colour and whether it draws anything
+  E.calcLines = n => {
+    const P = compiled(n, E.getRt(n)),
+      S = shown(P);
+    paint(n, P);
+    return P.items
+      .filter(it => !it.err)
+      .map(it => {
+        const i = S.indexOf(it);
+        return {
+          line: it.line,
+          html: E.mathset.html(texOf(P, it)),
+          label: it.label,
+          color: i < 0 ? null : R.serCol(n, i),
+          own: !!it.color
+        };
+      });
+  };
+  const solid = (n, P) => {
+    const rt = E.getRt(n),
+      key = rt.rev + String(n.props.span3 || '');
+    if (rt.skey !== key) {
+      rt.solid = E.calc3d.build(P, n.props.span3);
+      rt.skey = key;
+    }
+    return rt.solid;
+  };
+  // the value a drag of this coordinate sets, or null when the coordinate is computed
+  const target = (n, g) => {
+    if (!g) return null;
+    if (g.num) return { num: true };
+    if (E.calc.setValue(n.props.exprs, g.name, 0) !== null) return { own: g.name };
+    try {
+      const p = E.parseParams(n.props.params).find(q => q.name === g.name);
+      if (p) return { slider: g.name, lo: p.lo, hi: p.hi };
+    } catch (e) {
+      return null;
+    }
+    const s = E.inputs(n).find(q => q.type === 'param' && ident(q.props.name) === g.name);
+    return s ? { node: s, lo: Math.min(s.props.min, s.props.max), hi: Math.max(s.props.min, s.props.max) } : null;
+  };
+  const grips = (n, P) => {
+    const out = [];
+    if (E.calc3d.is(P)) return out;
+    for (const it of P.items)
+      if (it.grip)
+        it.grip.forEach((g, k) => {
+          const to = g.map(q => target(n, q));
+          if (to[0] || to[1]) out.push({ line: it.line, k, to, at: it.pts[k] });
+        });
+    return out;
+  };
+  const gripAt = (n, x, y) => {
+    const T = R.trCache.get(n);
+    if (!T || !T.X) return null;
+    let best = null,
+      d0 = 11;
+    for (const g of grips(n, compiled(n, E.getRt(n)))) {
+      const d = Math.hypot(T.X(g.at[0]) - x, T.Y(g.at[1]) - y);
+      if (d < d0) {
+        d0 = d;
+        best = g;
+      }
+    }
+    return best;
+  };
+  // move a point: snapped to a round step of about a pixel
+  E.calcMove = (n, g, v, step = [0, 0]) => {
+    const p = n.props,
+      put = [null, null];
+    g.to.forEach((t, i) => {
+      if (!t || !Number.isFinite(v[i])) return;
+      let q = step[i] ? Math.round(v[i] / step[i]) * step[i] : v[i];
+      if (t.lo !== undefined && t.hi > t.lo) q = Math.max(t.lo, Math.min(t.hi, q));
+      q = +q.toPrecision(5) + 0;
+      if (t.num) put[i] = q;
+      else if (t.own) p.exprs = E.calc.setValue(p.exprs, t.own, q);
+      else if (t.slider)
+        p.params = E.writeParams(E.parseParams(p.params).map(s => (s.name === t.slider ? { ...s, v: q } : s)));
+      else t.node.props.value = q;
+    });
+    if (put[0] !== null || put[1] !== null) p.exprs = E.calc.movePoint(p.exprs, g.line, g.k, put);
+    E.touch();
+  };
+  E.calcGrips = n => grips(n, compiled(n, E.getRt(n)));
+
   E.variant('graph', 'calc', {
     label: 'Calculator',
     group: 'VIEWS',
     w: 360,
     h: 280,
     sink: true,
-    help: 'Graphing calculator: functions, relations, inequalities, parametric and polar curves, tables, regression, derivatives and integrals. Undefined names become sliders. Linked parameters and series are usable by name; a series P also gives the lists P and t_P.',
+    help: 'Graphing calculator: functions, relations, inequalities, parametric and polar curves, tables, regression, derivatives and integrals. Undefined names become sliders. Points typed as numbers or as sliders can be dragged. z = f(x, y), (x, y, z) points, space curves in t and surfaces in u and v are drawn in 3D: drag to turn. Linked parameters and series are usable by name; a series P also gives the lists P and t_P.',
     accepts: s => s.type === 'param' || !!(E.type(s).series || E.type(s).samples),
     title: n => {
       const ls = String(n.props.exprs || '')
@@ -219,16 +317,66 @@
     props: {
       params: { def: '', kind: 'params', live: true, label: 'sliders  (a = 1 [-10, 10])' },
       deg: { def: false, kind: 'bool', live: true, label: 'angles in degrees' },
-      poi: { def: true, kind: 'bool', live: true, label: 'mark zeros, extrema and intersections' }
+      poi: { def: true, kind: 'bool', live: true, label: 'mark zeros, extrema and intersections' },
+      span3: {
+        def: '',
+        kind: 'text',
+        live: true,
+        label: '3D box  (x = -5 to 5, y = -5 to 5, z = 0 to 1)',
+        show: n => E.calc3d.is(compiled(n, E.getRt(n)))
+      }
     },
     init: () => ({}),
+    grabs(n, x, y) {
+      const P = compiled(n, E.getRt(n));
+      return E.calc3d.is(P) || !!gripAt(n, x, y);
+    },
+    press(n, x, y) {
+      const rt = E.getRt(n);
+      y -= R.TB;
+      if (E.calc3d.is(compiled(n, rt))) rt.drag = { at: [x, y] };
+      else {
+        const g = gripAt(n, x, y),
+          A = R.axCache.get(n);
+        if (!g || !A) return false;
+        rt.drag = { g, A };
+        rt.held = { xr: A.xr.slice(), yr: A.yr.slice() };
+      }
+      return true;
+    },
+    drag(n, x, y) {
+      const rt = E.getRt(n),
+        D = rt.drag;
+      if (!D) return;
+      y -= R.TB;
+      if (D.at) {
+        E.calc3d.turn(n, x - D.at[0], y - D.at[1]);
+        D.at = [x, y];
+        return;
+      }
+      const { A, g } = D,
+        back = (u, r, lg) => (lg ? r[0] * Math.pow(r[1] / r[0], u) : r[0] + (r[1] - r[0]) * u),
+        unit = (r, px, lg) => (lg ? 0 : Math.pow(10, Math.floor(Math.log10((r[1] - r[0]) / px) + 0.7))),
+        cl = v => Math.max(0, Math.min(1, v));
+      E.calcMove(
+        n,
+        g,
+        [back(cl((x - A.m.l) / A.pw), A.xr, A.lx), back(cl(1 - (y - A.m.t) / A.ph), A.yr, A.ly)],
+        [unit(A.xr, A.pw, A.lx), unit(A.yr, A.ph, A.ly)]
+      );
+    },
+    release(n) {
+      const rt = E.getRt(n);
+      rt.drag = rt.held = null;
+    },
     axes: () => ['x', 'y'],
     compiled: n => compiled(n, E.getRt(n)),
     report,
     points(n) {
       const rt = E.getRt(n),
-        P = compiled(n, rt),
-        A = R.axCache.get(n),
+        P = compiled(n, rt);
+      if (E.calc3d.is(P)) return [];
+      const A = R.axCache.get(n),
         w = A || autoWindow(n, P, 300, 200);
       return E.calc.geometry(P, w.xr, w.yr, 300, 200, true).poi;
     },
@@ -239,6 +387,24 @@
         ctx.font = R.font(9);
         const S = ['Type an expression in the inspector,', 'or link a model to graph it.'];
         S.forEach((s, i) => R.text(ctx, s, w / 2, h / 2 - 6 + i * 13, 9, { a: 'center', b: 'middle' }));
+        return;
+      }
+      paint(n, P);
+      if (E.calc3d.is(P)) {
+        R.axCache.delete(n);
+        R.trCache.delete(n);
+        const S = solid(n, P),
+          A3 = { m: { l: 2, t: 2 }, pw: w - 4, ph: h - 4 };
+        E.calc3d.draw(ctx, n, S, w, h, o => (R.colorOn(n) ? R.serCol(n, o.i) : '#8a8a8a'));
+        R.legend(
+          ctx,
+          S.parts.slice(0, 8).map(o => ({ name: o.name, i: o.i, dash: [], tex: o.it.label ? null : texOf(P, o.it) })),
+          A3
+        );
+        const flat = P.items.filter(i => ['y', 'x', 'rel', 'param', 'polar', 'points'].includes(i.kind)).length,
+          bad = P.items.find(i => i.err);
+        if (bad) R.text(ctx, `line ${bad.line + 1}: ${bad.err}`, 6, h - 6, 8.5, { w: 600, c: '#b91c1c' });
+        else if (flat) R.text(ctx, `${flat} flat line${flat > 1 ? 's' : ''} not shown in 3D`, 6, h - 6, 8);
         return;
       }
       const pw = w - 48,
@@ -279,7 +445,7 @@
       }
       ctx.stroke();
       const G = geometry(n, rt, P, xr, yr, A.pw, A.ph),
-        col = i => (R.colorOn(n) ? R.SER[i % R.SER.length] : '#000'),
+        col = i => R.serCol(n, i),
         dashOf = it => (it && it.ops ? (it.strict ? [5, 4] : []) : R.colorOn(n) ? [] : null);
       for (const o of G.curves) {
         if (o.i < 0) continue;
@@ -321,6 +487,15 @@
         }
       }
       ctx.setLineDash([]);
+      // points that can be dragged carry a halo, off in exported figures
+      if (!R.fig)
+        for (const g of grips(n, P)) {
+          const i = shown(P).findIndex(it => it.line === g.line);
+          ctx.beginPath();
+          ctx.arc(A.X(g.at[0]), A.Y(g.at[1]), 7.5, 0, 7);
+          ctx.fillStyle = R.alpha(col(i), 0.22);
+          ctx.fill();
+        }
       for (const q of G.poi) {
         ctx.beginPath();
         ctx.arc(A.X(q.x), A.Y(q.y), 2.6, 0, 7);
@@ -331,13 +506,16 @@
         ctx.stroke();
       }
       ctx.restore();
-      const shown = G.curves.filter(o => o.i >= 0);
+      const drawn = G.curves.filter(o => o.i >= 0);
       R.tracePoi(n, G.poi);
       R.legend(
         ctx,
-        shown
-          .slice(0, 8)
-          .map(o => ({ name: o.name.length > 34 ? o.name.slice(0, 33) + '…' : o.name, i: o.i, dash: dashOf(o.it) })),
+        drawn.slice(0, 8).map(o => ({
+          name: o.name.length > 34 ? o.name.slice(0, 33) + '…' : o.name,
+          i: o.i,
+          dash: dashOf(o.it),
+          tex: o.it.label ? null : texOf(P, o.it)
+        })),
         A
       );
       // values, fits and errors: the freest corner left
@@ -359,8 +537,9 @@
     },
     csv(n) {
       const rt = E.getRt(n),
-        P = compiled(n, rt),
-        A = R.axCache.get(n) || autoWindow(n, P, 300, 200),
+        P = compiled(n, rt);
+      if (E.calc3d.is(P)) return E.calc3d.csv(solid(n, P));
+      const A = R.axCache.get(n) || autoWindow(n, P, 300, 200),
         G = E.calc.geometry(P, A.xr, A.yr, 300, 200, true),
         q = s => '"' + String(s).replace(/"/g, '""') + '"',
         rows = [['curve', 'x', 'y']];

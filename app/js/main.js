@@ -256,12 +256,13 @@
         return;
       }
       // a selected graph pans by dragging in its plot, unless the view uses the drag itself
-      const P = !e.shiftKey && !t.press && n.type === 'graph' && E.sel.has(n.id) && ly > R.TB && plotAt(x, y);
+      const claims = t.press && (!t.grabs || t.grabs(n, lx, ly - R.TB)); // grabs: only some places take the drag
+      const P = !e.shiftKey && !claims && n.type === 'graph' && E.sel.has(n.id) && ly > R.TB && plotAt(x, y);
       if (P && P.n === n) {
         drag = { mode: 'vpan', P, x, y, xr: P.A.xr.slice(), yr: P.A.yr.slice() };
         return;
       }
-      if (!e.shiftKey && t.press && (t.bare || ly > R.TB || n.type === 'param')) {
+      if (!e.shiftKey && claims && (t.bare || ly > R.TB || n.type === 'param')) {
         const res = t.press(n, lx, ly);
         if (res === 'done') {
           E.touch();
@@ -428,6 +429,8 @@
       E.commit();
       E.ui.refresh();
     } else if (d.mode === 'body') {
+      const t = E.type(d.n);
+      if (t.release) t.release(d.n);
       E.commit();
       E.ui.refresh();
     } else if (d.mode === 'marquee') E.ui.refresh();

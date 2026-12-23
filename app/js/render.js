@@ -788,11 +788,15 @@
   R.SER = ['#0072B2', '#D55E00', '#009E73', '#CC79A7', '#E69F00', '#56B4E9', '#7a5c00', '#444444'];
   // graphs are in colour unless switched off; other nodes only when asked
   R.colorOn = n => !!n && (n.vp && 'color' in n.vp ? !!n.vp.color : n.type === 'graph');
+  // colours the reader chose for single lines: node → {series: '#rrggbb'}
+  const tint = new WeakMap();
+  R.setTint = (n, map) => tint.set(n, map);
+  R.serCol = (n, i) => (!R.colorOn(n) ? '#000000' : (tint.get(n) || {})[i] || R.SER[i % R.SER.length]);
   // style series i of the node being drawn: dash always, colour when the viewport asks for it
   R.serie = (ctx, i, n = R.cur) => {
     R._si = i;
     ctx.setLineDash(R.DASH[i % R.DASH.length]);
-    ctx.strokeStyle = R.colorOn(n) ? R.SER[i % R.SER.length] : '#000';
+    ctx.strokeStyle = n ? R.serCol(n, i) : '#000';
   };
   // sequential ramp for ordered families (sweeps): light → dark grey, or a blue → orange ramp in colour
   R.ramp = (f, n = R.cur, a = 1) =>
@@ -845,8 +849,13 @@
     if (set === 'off' || !items.length) return;
     ctx.save();
     ctx.font = R.font(8);
-    const w = Math.max(...items.map(s => ctx.measureText(s.name).width)) + 34,
-      hh = items.length * 11 + 4,
+    // an item with tex, a tree from E.mathset, is drawn as typeset maths
+    const box = items.map(s => (s.tex ? E.mathset.box(ctx, s.tex, 10) : null)),
+      wide = box.map(b => b && b.w > Math.max(60, A.pw * 0.6)), // too long: clipped text instead
+      tall = items.map((s, i) => (box[i] && !wide[i] ? Math.max(11, box[i].up + box[i].dn + 2) : 11)),
+      top = tall.map((_, i) => tall.slice(0, i).reduce((a, b) => a + b, 2));
+    const w = Math.max(...items.map((s, i) => (box[i] && !wide[i] ? box[i].w : ctx.measureText(s.name).width))) + 34,
+      hh = tall.reduce((a, b) => a + b, 4),
       pos = set || corner(n, T, def, A, w, hh);
     if (T) T.leg = pos;
     const x = pos[1] === 'r' ? A.m.l + A.pw - 4 - w : A.m.l + 4,
@@ -861,11 +870,14 @@
       if (s.dash) ctx.setLineDash(s.dash);
       ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.moveTo(x + 4, y + 8 + i * 11);
-      ctx.lineTo(x + 24, y + 8 + i * 11);
+      const mid = y + top[i] + tall[i] / 2;
+      ctx.moveTo(x + 4, mid);
+      ctx.lineTo(x + 24, mid);
       ctx.stroke();
       ctx.setLineDash([]);
-      R.text(ctx, s.name, x + 28, y + 11 + i * 11, 8);
+      const b = box[i];
+      if (b && !wide[i]) E.mathset.draw(ctx, b, x + 28, mid + (b.up - b.dn) / 2);
+      else R.text(ctx, s.name, x + 28, mid + 3, 8);
     });
     ctx.restore();
   };

@@ -396,6 +396,57 @@
     });
     return box;
   };
+  // the lines of a calculator graph as typeset maths, each with its colour
+  const linesBox = n => {
+    const box = h('div', { cls: 'mls' });
+    let sig = null;
+    const put = (r, hex) => {
+      n.props.exprs = E.calc.setColor(n.props.exprs, r.line, hex);
+      E.touch();
+      commitSoon();
+    };
+    const fill = () => {
+      if (E.kind(n) !== 'calc' || box.contains(document.activeElement)) return;
+      const L = E.calcLines(n),
+        s = JSON.stringify(L);
+      if (s === sig) return;
+      sig = s;
+      box.textContent = '';
+      for (const r of L) {
+        const m = h('span', { cls: 'tex', title: r.label });
+        m.innerHTML = r.html;
+        box.append(
+          h(
+            'div',
+            { cls: 'ml' },
+            r.color
+              ? h('input', {
+                  type: 'color',
+                  value: r.color,
+                  title: 'line colour',
+                  'aria-label': 'colour of line ' + (r.line + 1),
+                  on: { input: e => put(r, e.target.value), change: e => (e.target.blur(), fill()) }
+                })
+              : h('span'),
+            m,
+            r.own
+              ? h(
+                  'button',
+                  {
+                    title: 'back to the automatic colour',
+                    on: { click: e => (e.target.blur(), put(r, null), fill()) }
+                  },
+                  '×'
+                )
+              : null
+          )
+        );
+      }
+    };
+    fill();
+    ui.syncers.push(fill);
+    return box;
+  };
   // values, fits, errors and special points of a calculator graph, live
   const reportBox = n => {
     const box = h('div', { cls: 'rep' });
@@ -705,7 +756,7 @@
       if (d.show && !d.show(n)) continue;
       ins.append(propInput(n, k, d));
       if (d.note) ins.append(h('p', { cls: 'help' }, d.note));
-      if (k === 'exprs' && t.report) ins.append(reportBox(n));
+      if (k === 'exprs' && t.report) ins.append(linesBox(n), reportBox(n));
     }
     if (E.R.axCache.has(n)) ins.append(viewportBox(n));
     ins.append(connBox(n));

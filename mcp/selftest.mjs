@@ -217,6 +217,53 @@ const basics = () => {
       'scenarios: loading writes the change into the model'
     );
   }
+  // calculator: colours, typeset maths, draggable points, 3D
+  {
+    const C = E.calc;
+    let P = C.compile('y = x^2 // parabola #c0392b\nz = 3\ny = z x');
+    ok(P.items[0].color === '#c0392b' && P.items[0].label === 'parabola', 'line colour and name in the comment');
+    ok(P.items[1].kind === 'value' && !E.calc3d.is(P), 'z = 3 is still a value');
+    let s = C.setColor('y = x // a', 0, '#112233');
+    ok(s === 'y = x // a #112233' && C.setColor(s, 0, null) === 'y = x // a', 'set and clear a colour: ' + s);
+    ok(C.setColor('y = x', 0, '#112233') === 'y = x // #112233', 'colour without a name');
+    const html = q => E.mathset.html(E.mathset.line(q, C.compile(q).env));
+    ok(
+      html('y = (x+1)/2').includes('class="fr"') && !html('y = (x+1)/2').includes('('),
+      'typeset: fraction, no brackets'
+    );
+    ok(/<sup>2<\/sup>\(/.test(html('y = sin(x)^2')), 'typeset: sin²(x)');
+    ok(html('y = (a - b) - (c - d)').split('(').length === 2, 'typeset: only the brackets that matter');
+    ok(html('y = x^2 {0 < x < 2}').includes('{') && html('y = 3 <b').includes('&lt;'), 'typeset: restriction, escaped');
+    P = C.compile(
+      'z = x^2 - 2xy {x^2 + y^2 < 4}\n(cos(t), sin(t), t/2) {0 < t < 9}\n(1, 2, 3)\n(u cos(v), u sin(v), u) {0 < u < 2}'
+    );
+    ok(
+      P.items.map(i => i.kind).join() === 'surf,curve3,pts3,psurf' && !P.free.length,
+      '3D kinds: ' + P.items.map(i => i.err || i.kind)
+    );
+    ok(P.items[0].f(1, 1) === -1 && Number.isNaN(P.items[0].f(3, 0)), 'surface value and restriction');
+    const B = E.calc3d.build(P, 'x = -3 to 3');
+    ok(
+      B.box[0][0] === -3 && B.parts.length === 4 && B.parts[3].grid.flat().every(p => p[2] <= 2 + 1e-9),
+      '3D box and u range'
+    );
+    const node = E.addNode('graph', 0, 0);
+    Object.assign(node.props, {
+      view: 'calc',
+      exprs: '(1, 2), (a, b)  // pts\nb = 4\n(a + 1, 0)',
+      params: 'a = 1 [0, 5]'
+    });
+    const g = E.calcGrips(node);
+    ok(g.length === 3 && g[2].to[0] === null && g[2].to[1], 'a computed coordinate stays put, a typed one moves');
+    E.calcMove(node, g[0], [2.5, -1]);
+    E.calcMove(node, g[1], [9, 7]);
+    ok(
+      node.props.exprs === '(2.5, -1), (a, b)  // pts\nb = 7\n(a + 1, 0)',
+      'drag rewrites the line: ' + node.props.exprs
+    );
+    ok(E.parseParams(node.props.params)[0].v === 5, 'drag moves the slider, within its range');
+    E.delNodes([node.id]);
+  }
   // strength: y = a^3 / b^2 has elasticities 3 and -2, and a weak driver reaches as far as a strong one
   {
     const spec = {

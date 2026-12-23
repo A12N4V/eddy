@@ -23,6 +23,8 @@ const ORDER = [
   'nodes_cx',
   'nodes_ops',
   'calc',
+  'typeset',
+  'calc3d',
   'nodes_graph',
   'sysmap',
   'fit',

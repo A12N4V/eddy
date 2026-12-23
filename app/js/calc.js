@@ -6,6 +6,9 @@
 //   f(x) = x^3, f'(x)  functions             a = 2                 named value (undefined names become sliders)
 //   x1 = [1, 2, 3]     table column          (x1, y1)              scatter
 //   y1 ~ m x1 + b      regression            int(x^2, 0, 3)        definite integral
+//   z = sin(x) y       surface               (a, b, c)             point in space
+//   (cos(t), sin(t), t) space curve          (u cos(v), u sin(v), v) parametric surface
+//   y = x^2 // name #c0392b                  legend name and line colour, both optional
 'use strict';
 (() => {
   const C = (E.calc = {});
@@ -173,7 +176,7 @@
     parts.push(s.slice(a).trim());
     return { parts, ops };
   };
-  const wholeTuple = s => {
+  const wholeTuple = (s, size = 2) => {
     if (s[0] !== '(' || !s.endsWith(')')) return null;
     let d = 0;
     for (let i = 0; i < s.length; i++) {
@@ -181,8 +184,20 @@
       else if (s[i] === ')' && --d === 0 && i < s.length - 1) return null;
     }
     const q = splitTop(s.slice(1, -1), ',');
-    return q.length === 2 ? q : null;
+    return q.length === size ? q : null;
   };
+  C.text = { uni, splitTop, relations };
+  // colour of a line, kept in its comment: null takes it away
+  C.setColor = (text, line, hex) => {
+    const L = String(text).split('\n');
+    if (L[line] === undefined) return text;
+    const [, body, note = ''] = L[line].match(/^(.*?)(?:\/\/(.*))?$/);
+    const rest = note.replace(HEX, ' ').replace(/\s+/g, ' ').trim(),
+      out = [rest, hex].filter(Boolean).join(' ');
+    L[line] = body.trimEnd() + (out ? ' // ' + out : '');
+    return L.join('\n');
+  };
+  const HEX = /#[0-9a-fA-F]{6}(?![0-9A-Za-z])/;
 
   // ---------- compile one expression to a function of its arguments ----------
   // every free name reads V[name]; only parsed maths reaches Function()
@@ -267,13 +282,19 @@
       .forEach((raw, line) => {
         const cm = raw.match(/\/\/\s*(.*)$/),
           src = raw.replace(/\/\/.*$/, '').trim();
-        if (src && !/^#/.test(src)) items.push({ line, src, label: cm ? cm[1].trim() : '' });
+        if (!src || /^#/.test(src)) return;
+        const note = cm ? cm[1] : '',
+          c = note.match(HEX);
+        items.push({ line, src, label: note.replace(HEX, ' ').replace(/\s+/g, ' ').trim(), color: c ? c[0] : null });
       });
     // names first, so order does not matter
+    const flat = w =>
+      w === 'x' || w === 'y' || (/^[A-Za-z]{1,2}[xy]$/.test(w) && !BUILTIN.has(w) && !(w in (ctx.scalars || {})));
     for (const it of items) {
       const s = uni(it.src);
       let m;
-      if (
+      if ((m = s.match(/^z\s*=(?!=)\s*(.+)$/)) && (m[1].match(/[A-Za-z_]\w*/g) || []).some(flat)) it.surf = m[1];
+      else if (
         (m = s.match(/^([A-Za-z]\w*)\s*\(\s*([A-Za-z]\w*(?:\s*,\s*[A-Za-z]\w*)*)\s*\)\s*=(?!=)/)) &&
         !BUILTIN.has(m[1])
       ) {
@@ -454,8 +475,41 @@
           s = m[1].trim();
           rs = m[2];
         }
+        if (it.surf) {
+          const f = fn(s.replace(/^z\s*=\s*/, ''), ['x', 'y']),
+            ok = rs ? cond(rs, ['x', 'y']) : null;
+          it.kind = 'surf';
+          it.f = ok ? (x, y) => (ok(x, y) ? f(x, y) : NaN) : f;
+          return;
+        }
+        const tri = splitTop(s, ',').map(q => wholeTuple(q, 3));
+        if (tri.length && tri.every(Boolean)) {
+          const ids = [...new Set(tri.flat().flatMap(q => names(parse(q))))],
+            is = v => ids.includes(v) && !env.known.has(v);
+          if (is('t') || is('u') || is('v')) {
+            if (tri.length > 1) throw new SyntaxError('one curve or surface per line');
+            const args = is('t') ? ['t'] : ['u', 'v'],
+              f = tri[0].map(q => fn(q, args)),
+              R = splitTop(rs, ',').filter(Boolean),
+              of = v => span(R.find(q => relations(q).parts[1] === v) || '', v);
+            for (const q of R) if (!args.includes(relations(q).parts[1])) span(q, args[0]);
+            it.kind = is('t') ? 'curve3' : 'psurf';
+            it.at = (...a) => f.map(g => g(...a));
+            it.span = is('t') ? of('t') : [of('u'), of('v')];
+            return;
+          }
+          const lists = ids.filter(q => env.lists.has(q));
+          it.kind = 'pts3';
+          if (lists.length) {
+            const f = tri[0].map(q => codegen(parse(q), lists, env, ctx.deg));
+            it.pts = Array.from({ length: Math.min(...lists.map(q => L[q].length)) }, (_, i) =>
+              f.map(g => g(...lists.map(q => L[q][i])))
+            );
+          } else it.pts = tri.map(t => t.map(q => fn(q, [])()));
+          return;
+        }
         // points, scatter, parametric
-        const tup = splitTop(s, ',').map(wholeTuple);
+        const tup = splitTop(s, ',').map(q => wholeTuple(q));
         if (tup.length && tup.every(Boolean)) {
           const ids = tup.flat().flatMap(q => names(parse(q)));
           if (ids.includes('t') && !env.known.has('t')) {
@@ -474,7 +528,13 @@
               fy = codegen(parse(tup[0][1]), lists, env, ctx.deg);
             const at = i => lists.map(q => L[q][i]);
             it.pts = Array.from({ length: N }, (_, i) => [fx(...at(i)), fy(...at(i))]);
-          } else it.pts = tup.map(q => [fn(q[0], [])(), fn(q[1], [])()]);
+          } else {
+            it.pts = tup.map(q => [fn(q[0], [])(), fn(q[1], [])()]);
+            // what a drag of each point can change: a typed number, or a name with a value of its own
+            it.grip = tup.map(q =>
+              q.map(s => (NUMBER.test(s) ? { num: true } : /^[A-Za-z_]\w*$/.test(s) ? { name: s } : null))
+            );
+          }
           return;
         }
         const { parts, ops } = relations(s);
@@ -537,7 +597,32 @@
         };
       }
     free.forEach(q => parms.has(q) && free.delete(q));
-    return { items, V, L, F, free: [...free], deg: !!ctx.deg };
+    return { items, V, L, F, env, free: [...free], deg: !!ctx.deg };
+  };
+  const NUMBER = /^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/;
+  // the expression list with point k of a line moved: v = [x, y], null keeps that coordinate
+  C.movePoint = (text, line, k, v) => {
+    const L = String(text).split('\n'),
+      m = L[line].match(/^(.*?)(\s*(?:\{.*)?(?:\/\/.*)?)$/),
+      T = splitTop(m[1].trim(), ',').map(q => wholeTuple(q));
+    if (!T[k]) return text;
+    T[k] = T[k].map((s, i) => (v[i] === null ? s : String(v[i])));
+    L[line] = T.map(q => `(${q[0]}, ${q[1]})`).join(', ') + m[2];
+    return L.join('\n');
+  };
+  // the list with "name = number" given a new number; null when no line does that
+  C.setValue = (text, name, v) => {
+    let hit = false;
+    const out = String(text)
+      .split('\n')
+      .map(l => {
+        const m = l.match(/^(\s*([A-Za-z_]\w*)\s*=\s*)([^\s/]+)(\s*(?:\/\/.*)?)$/);
+        if (!m || m[2] !== name || !NUMBER.test(m[3].replace(/[−–]/g, '-'))) return l;
+        hit = true;
+        return m[1] + v + m[4];
+      })
+      .join('\n');
+    return hit ? out : null;
   };
 
   // ---------- least squares (Levenberg–Marquardt, several fixed starts) ----------
