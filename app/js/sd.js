@@ -119,6 +119,7 @@
         } else if (n.type === 'stock') {
           check(n.props.init || '0');
           rt.initFn = E.mkfn(['$V', 't', 'dt'], declAll + `return (${E.prep(n.props.init || '0')});`);
+          rt.needs = E.idents(n.props.init || '').some(x => byName[x] && byName[x].type !== 'param');
         } else if (n.type === 'delay') {
           check(n.props.input || '0');
           check(String(n.props.time ?? '1'));
@@ -168,12 +169,30 @@
     for (const n of els)
       if (n.type === 'delay' && n._nm && sd.aux[n._nm] && stageKeys(n).some(k => !(k in sd.vals))) delete sd.aux[n._nm];
     // new stocks take their initial value
-    for (const n of els)
-      if (n.type === 'stock' && n._nm && E.getRt(n).initFn && !E.getRt(n).inited) {
-        sd.initStock(n);
-      }
-    sd.initAux(sd.vals, false);
-    sd.evalAux(sd.vals, sd.t);
+    sd.settle(
+      els.filter(n => n.type === 'stock' && n._nm && E.getRt(n).initFn && !E.getRt(n).inited),
+      false
+    );
+  };
+  // starting values. A stock may start from a variable or another stock ("init = coverage * demand"), so
+  // stocks and variables are worked out in turn until the stocks stop changing
+  sd.settle = (stocks, all) => {
+    sd.h = +E.doc.sim.dt || 0.05; // the first rates are limited for the coming step
+    const deep = stocks.some(n => E.getRt(n).needs),
+      had = new Set(Object.keys(sd.aux)),
+      rs = E.rngState();
+    for (let i = 0; ; i++) {
+      const was = stocks.map(n => sd.vals[n._nm]);
+      stocks.forEach(sd.initStock);
+      if (deep && i) for (const k of Object.keys(sd.aux)) if (all || !had.has(k)) delete sd.aux[k];
+      E.rngState(rs);
+      sd.initAux(sd.vals, all);
+      sd.evalAux(sd.vals, sd.t);
+      if (!deep || i > stocks.length + 2 || (i && stocks.every((n, j) => Object.is(sd.vals[n._nm], was[j])))) break;
+    }
+    // the first rates shown are the ones a stock that cannot go negative allows, as in every later step
+    const d = Object.fromEntries(sd.stocks().map(n => [n._nm, 0]));
+    for (const x of sd.limit(sd.vals, d)) if (x.q !== x.v) sd.vals[x.nm] = x.q;
   };
   sd.initStock = n => {
     const rt = E.getRt(n);
@@ -333,12 +352,26 @@
         if (dst) inn[dst] = (inn[dst] || 0) + m;
       }
       const k = {};
+      let served = false;
       for (const s of sd.stocks())
         if (s.props.nonneg && out[s._nm] > 0) {
           const avail = Math.max(0, +V[s._nm] || 0) / h + (inn[s._nm] || 0);
-          if (out[s._nm] > avail) k[s._nm] = avail / out[s._nm];
+          if (out[s._nm] <= avail) continue;
+          if (s.props.short !== 'in order') k[s._nm] = avail / out[s._nm];
+          else {
+            // first come, first served: inflows running backwards, then outflows, in the order of the document
+            let left = avail;
+            served = true;
+            for (const back of [true, false])
+              for (const x of fl)
+                if (back ? x.b === s._nm && x.v < 0 : x.a === s._nm && x.v >= 0) {
+                  const m = Math.min(Math.abs(x.q), left);
+                  left -= m;
+                  x.q = Math.sign(x.v) * m;
+                }
+          }
         }
-      if (!Object.keys(k).length) break;
+      if (!served && !Object.keys(k).length) break;
       for (const x of fl) {
         const src = x.v >= 0 ? x.a : x.b;
         if (src in k) x.q *= k[src];
@@ -390,16 +423,16 @@
       for (const s of K) next[s] = V[s] + (h / 6) * (k1[s] + 2 * k2[s] + 2 * k3[s] + k4[s]);
     }
     for (const s of S) if (s.props.nonneg && next[s._nm] < 0) next[s._nm] = 0;
-    // a value that leaves the finite range or jumps past 1e12 is almost always a step that is too large
+    // a value that leaves the finite range or jumps past 1e18 is almost always a step that is too large
     // for the model (stiffness) or a runaway loop: stop here, keep the last good state and say why
     for (const k of K) {
       const v = next[k];
-      if (!Number.isFinite(v) || Math.abs(v) > 1e12) {
+      if (!Number.isFinite(v) || Math.abs(v) > 1e18) {
         const nm = k.split('~')[0],
           node = sd.byName[nm],
           big = Number.isFinite(v);
         const msg =
-          `${nm} ${big ? 'passed 1e12' : 'became ' + v} at t = ${E.fmt ? E.fmt(t) : t}. ` +
+          `${nm} ${big ? 'passed 1e18' : 'became ' + v} at t = ${E.fmt ? E.fmt(t) : t}. ` +
           (method === 'euler'
             ? `Euler with dt = ${h} is likely unstable here: switch to RK4 or reduce dt.`
             : `Reduce dt (now ${h}) or check for a runaway reinforcing loop.`);
@@ -423,7 +456,8 @@
           rt.err = 'eval: ' + e.message;
         }
         a.D = delayTime(n, V, t);
-        while (a.bt.length > 2 && a.bt[1] < sd.t - a.D - h) {
+        // the delay time may grow again later, so old input is only dropped once there is a lot of it
+        while (a.bt.length > 20000 && a.bt[1] < sd.t - a.D - h) {
           a.bt.shift();
           a.bu.shift();
         }
@@ -483,9 +517,10 @@
       sd.aux = {};
       sd.vals = {};
       for (const nm of sd.names || []) sd.vals[nm] = 0;
-      for (const n of sd.nodes) if (n.type === 'stock' && n._nm) sd.initStock(n);
-      sd.initAux(sd.vals, true);
-      sd.evalAux(sd.vals, 0);
+      sd.settle(
+        sd.nodes.filter(n => n.type === 'stock' && n._nm && E.getRt(n).initFn),
+        true
+      );
       const h = +E.doc.sim.dt > 0 ? +E.doc.sim.dt : 0.05,
         N = Math.min(maxSteps, Math.ceil(T / h)),
         every = Math.max(1, Math.floor(N / 300));

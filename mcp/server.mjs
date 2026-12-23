@@ -26,6 +26,7 @@ const ORDER = [
   'nodes_graph',
   'sysmap',
   'fit',
+  'import',
   'nodes_cyb',
   'nodes_fc',
   'theory',
@@ -97,6 +98,7 @@ const box = {
     fonts: { ready: Promise.resolve() }
   },
   navigator: {},
+  TextDecoder,
   Image: function () {},
   Path2D: function () {},
   OffscreenCanvas: function () {
@@ -394,7 +396,13 @@ const docFrom = a => {
   }
   if (a.spec) return build(a.spec);
   if (a.doc) return normalise(typeof a.doc === 'string' ? JSON.parse(a.doc) : plain(a.doc));
-  if (a.path) return normalise(JSON.parse(fs.readFileSync(path.resolve(a.path.replace(/^~/, os.homedir())), 'utf8')));
+  if (a.path) {
+    const p = path.resolve(a.path.replace(/^~/, os.homedir()));
+    if (!E.imp.EXT.test(p)) return normalise(JSON.parse(fs.readFileSync(p, 'utf8')));
+    const m = E.imp.read(E.imp.text(fs.readFileSync(p)), path.basename(p)),
+      v = normalise(plain(m.doc));
+    return Object.assign(v, { imported: { from: m.from, elements: m.count, time: m.time, notes: m.notes } });
+  }
   throw new Error('give one of: template, spec, doc, path');
 };
 const b64url = s =>
@@ -405,7 +413,10 @@ const SRC = {
   template: { type: 'string', description: 'template name (exact or substring)' },
   spec: { type: 'object', description: 'compact spec, as eddy_build takes' },
   doc: { type: ['object', 'string'], description: 'a full EDDY document {title, nodes, links, sim}' },
-  path: { type: 'string', description: 'path to a .eddy.json file' }
+  path: {
+    type: 'string',
+    description: 'path to a .eddy.json file, or a Vensim .mdl, Stella .stmx/.itmx or XMILE .xmile model'
+  }
 };
 const TOOLS = [
   {
@@ -528,6 +539,34 @@ const TOOLS = [
     run: a => {
       const v = build(a);
       return { ok: !v.problems.length, problems: v.problems, ids: v.ids, doc: v.doc };
+    }
+  },
+  {
+    name: 'eddy_import',
+    description:
+      'Read a Vensim (.mdl), Stella (.stmx, .itmx) or XMILE (.xmile, .xml) model file. Returns the EDDY document with `notes`, the parts that were not carried over exactly (tell the user about them), and `errors`, elements that cannot be computed. For a large model give `to`: the document is saved there and left out of the reply. Other tools also take such a file as `path`.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        path: { type: 'string', description: 'the model file' },
+        to: { type: 'string', description: 'optional .eddy.json path to save the document to' }
+      },
+      required: ['path']
+    },
+    run: a => {
+      if (!E.imp.EXT.test(a.path || '')) throw new Error('path must end in .mdl, .stmx, .itmx, .xmile or .xml');
+      const v = docFrom({ path: a.path }),
+        r = run(v.doc, 0.2, 0),
+        o = Object.assign({ title: v.doc.title }, v.imported, {
+          errors: v.problems.concat(r.error ? [r.error] : r.errors)
+        });
+      if (a.to) {
+        o.saved = path.resolve(a.to.replace(/^~/, os.homedir()));
+        if (!/\.json$/.test(o.saved)) throw new Error('to must end in .json');
+        fs.mkdirSync(path.dirname(o.saved), { recursive: true });
+        fs.writeFileSync(o.saved, JSON.stringify(Object.assign({ eddy: 1 }, v.doc, { v: E.FORMAT }), null, 1));
+      } else o.doc = v.doc;
+      return o;
     }
   },
   {

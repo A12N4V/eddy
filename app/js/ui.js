@@ -2220,7 +2220,7 @@
     for (const [id, lab, k] of [
       ['undo', 'Undo', '⌘Z'],
       ['redo', 'Redo', '⌘⇧Z'],
-      ['imp', 'Import JSON', '⌘O'],
+      ['imp', 'Open a model file', '⌘O'],
       ['exp', 'Export JSON', '⌘S'],
       ['pngv', 'PNG of the view', '⌘⇧E'],
       ['sheet', 'All graphs as one figure', '']
@@ -2407,12 +2407,21 @@
     const r = new FileReader();
     r.onload = () => {
       try {
-        io.load(JSON.parse(r.result), file.name.replace(/\.(eddy\.)?json$/, ''));
+        const s = E.imp.text(r.result);
+        if (E.imp.EXT.test(file.name)) {
+          const m = E.imp.read(s, file.name);
+          io.load(m.doc);
+          const k = m.notes.length;
+          ui.toast(
+            `${Object.values(m.count).reduce((a, b) => a + b, 0)} elements from ${m.from}` +
+              (k ? `. ${k} ${k > 1 ? 'things' : 'thing'} to check: see the import note` : '')
+          );
+        } else io.load(JSON.parse(s), file.name.replace(/\.(eddy\.)?json$/, ''));
       } catch (e) {
         ui.toast('import failed: ' + e.message);
       }
     };
-    r.readAsText(file);
+    r.readAsArrayBuffer(file);
   };
   io.loadTemplate = t => {
     try {

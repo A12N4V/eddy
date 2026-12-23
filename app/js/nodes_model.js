@@ -17,6 +17,7 @@
       name: { def: 'stock', kind: 'text' },
       init: { def: '100', kind: 'text', label: 'initial value (expr)' },
       nonneg: { def: true, kind: 'bool', label: 'non-negative' },
+      short: { def: 'share', kind: 'sel', opts: ['share', 'in order'], label: 'outflows when it runs dry' },
       unit: { def: '', kind: 'text' }
     },
     series: n => sd.series(n),

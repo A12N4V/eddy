@@ -235,6 +235,69 @@ const basics = () => {
     ok(P('day,a\n2024-01-03,2\n2024-01-01,1').t.join() === '0,2', 'data: dates sorted, in days from the first');
     ok(P('t,a\n0,"1,200"').cols[0][0] === 1200, 'data: quoted thousands');
   }
+  // import: small files whose results are known
+  {
+    const sim = (text, T, outs, name = 'm.stmx') => {
+      const m = E.imp.read(text, name);
+      install(docFrom({ doc: m.doc }).doc);
+      E.sd.compile();
+      const at = [...Array(T + 1).keys()],
+        r = E.sd.run(
+          null,
+          T + 1,
+          outs.map(o => m.names[o]),
+          0,
+          4000,
+          at
+        );
+      return { m, y: Object.fromEntries(outs.map(o => [o, r[m.names[o]].y])) };
+    };
+    const xm = (vars, dt = 1) =>
+      `<?xml version="1.0"?><xmile version="1.0"><header><name>x</name></header><sim_specs><start>0</start><stop>10</stop><dt>${dt}</dt></sim_specs><model><variables>${vars}</variables></model></xmile>`;
+    const aux = (n, e) => `<aux name="${n}"><eqn>${e}</eqn></aux>`;
+    const near = (a, b) => a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) < 1e-6);
+    let o = sim(
+      xm(
+        `<stock name="S"><eqn>5</eqn><outflow>a</outflow><outflow>b</outflow><non_negative/></stock><flow name="a"><eqn>3</eqn></flow><flow name="b"><eqn>8</eqn></flow>`
+      ),
+      2,
+      ['S', 'a', 'b']
+    );
+    ok(
+      near(o.y.S, [5, 0, 0]) && near(o.y.a, [3, 0, 0]) && near(o.y.b, [2, 0, 0]),
+      'import: a dry stock serves outflows in order'
+    );
+    o = sim(
+      xm(
+        aux('m', '7 MOD 3 * 2') +
+          aux('r', 'ROUND(-2.5)') +
+          aux('d', 'DELAY(TIME, 2 + STEP(2, 3), 9)') +
+          aux('l', '1 AND 0.5') +
+          aux('p', 'PULSE(6, 1, 2)')
+      ),
+      4,
+      ['m', 'r', 'd', 'l', 'p']
+    );
+    ok(o.y.m[0] === 1 && o.y.r[0] === -3 && o.y.l[0] === 1, 'import: MOD, ROUND and AND as Stella has them');
+    ok(near(o.y.d, [9, 9, 0, 1, 2]), 'import: DELAY reads its time once');
+    ok(near(o.y.p, [0, 6, 0, 6, 0]), 'import: PULSE repeats');
+    const mdl = `{UTF-8}\nLevel= INTEG (in-out, 10)\n\t~\tunit\n\t~\t|\nin= 2\n\t~\t~\t|\nout= Level/T1\n\t~\t~\t|\nT1= 5\n\t~\t~\t|\nFINAL TIME = 10\n~~|\nINITIAL TIME = 0\n~~|\nTIME STEP = 1\n~~|\nSAVEPER = 1\n~~|\n`;
+    o = sim(mdl.replace('INTEG (in-out, 10)', 'INTEG (in-out, 20)'), 2, ['Level'], 'm.mdl');
+    ok(near(o.y.Level, [20, 18, 16.4]), 'import: Vensim level');
+    ok(o.m.doc.nodes.filter(n => n.type === 'flow').length === 2, 'import: Vensim flows become pipes');
+    o = E.imp.read(xm(aux('z', 'LOOKUPINV(1, 2)')), 'x.stmx');
+    ok(
+      o.notes.some(n => /not supported/.test(n)),
+      'import: unsupported functions are named'
+    );
+    let msg = '';
+    try {
+      E.imp.read('hello', 'a.mdl');
+    } catch (e) {
+      msg = e.message;
+    }
+    ok(/not a Vensim/.test(msg), 'import: refuses other files');
+  }
 };
 if (shard === 1) basics();
 
