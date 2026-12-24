@@ -54,7 +54,11 @@
       t: 'Document title',
       d: 'Click to rename. It goes into the JSON and onto PNG exports.'
     },
-    { at: '#show', t: 'Showcase', d: 'This tour. Press Esc at any time to stop, ← and → to step, space to pause.' },
+    {
+      at: '#playb',
+      t: 'Play and tutorial',
+      d: 'Play runs and pauses everything that moves. The button beside it walks you through a first model. In this tour, Esc stops, ← and → step and space pauses.'
+    },
     {
       at: '#cmd',
       t: 'Search',
@@ -538,5 +542,9 @@
     if (T.on && steps[step]?.kind === 'ui') run(steps[step]);
   });
   const b = $('#show');
-  if (b) b.onclick = () => T.start();
+  if (b)
+    b.onclick = () => {
+      E.ui.toggleHelp(false);
+      T.start();
+    };
 })();

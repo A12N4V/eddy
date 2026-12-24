@@ -176,7 +176,13 @@ E.togglePause = n => {
   else n.paused = !n.paused;
   E.touch();
 };
-E.anyRunning = () => E.doc.nodes.some(n => E.animated(n) && E.isRunning(n));
+// the stock-and-flow clock also moves what sits inside submodels
+E.anyRunning = () =>
+  E.doc.nodes.some(
+    n =>
+      (E.animated(n) && E.isRunning(n)) ||
+      (!E.doc.sim.sdPaused && (n.type === 'sub' || (E.sd.isEl(n) && n.type !== 'param')))
+  );
 E.setAllRunning = on => {
   for (const n of E.doc.nodes) if (E.animated(n) && n.type !== 'stock') n.paused = !on;
   E.doc.sim.sdPaused = !on;

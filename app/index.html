@@ -64,7 +64,7 @@
   #tour .tb2 .rs { display: none; } #tour .tb2.end .rs { display: inline-block; } #tour .tb2.end [data-a="prev"], #tour .tb2.end [data-a="pause"], #tour .tb2.end [data-a="next"] { display: none; }
   #wrap canvas.gol { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; transition: opacity .6s, filter .35s; z-index: 1; } html.dark #wrap canvas.gol { filter: invert(1) hue-rotate(180deg) brightness(.92); }
   #tour.final .tcard { left: 50% !important; top: auto !important; bottom: 28px; transform: translateX(-50%); }
-  header .show { margin-left: 4px; } header .show .lbl { margin-left: 5px; }
+  header .show { margin-left: 4px; flex: none; } #playb { min-width: 64px; } @media (max-width: 1100px) { #playb { min-width: 28px; } } header .show .lbl { margin-left: 5px; }
   header .sep { width: 1px; height: 14px; background: var(--line); margin: 0 5px; }
   #theme svg { overflow: visible; } #theme .sun, #theme .rays { transform-origin: 8px 8px; transition: transform .6s var(--ease), opacity .4s; }
   #theme .moon { transition: transform .6s var(--ease); }
@@ -325,7 +325,7 @@
 <path d="M36.2,44.0 L37.7,35.2 L45.1,43.4Z" fill="currentColor"/>
 <circle cx="11.8" cy="17.3" r="6.0" fill="none" stroke="currentColor" stroke-width="3.0"/>
 <circle cx="32.0" cy="32.0" r="2.8" fill="currentColor"/>
-</svg><b>EDDY</b></span><input id="title" spellcheck="false" aria-label="document title"><button class="tb show" id="show" data-tip="Showcase: a guided tour of EDDY" data-i="play" data-l="Showcase"></button></div>
+</svg><b>EDDY</b></span><input id="title" spellcheck="false" aria-label="document title"><button class="tb show" id="playb" data-tip="Play or pause the model" data-k="space" aria-label="Play" data-i="play" data-l="Play"></button><button class="tb show" id="tut" data-tip="Tutorial: build your first model" aria-label="Tutorial" data-i="book" data-l="Tutorial"></button></div>
     <button id="cmd" data-tip="Add a node or open a model" data-k="⌘K"><svg class="ic" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg><span>Search nodes and models</span><kbd>⌘K</kbd></button>
     <div class="r">
       <button class="tb" id="undo" data-tip="Undo" data-k="⌘Z" data-i="undo"></button>
@@ -363,7 +363,7 @@
 <div id="tip"></div>
 <div id="menu"></div>
 <div id="help"><div class="card">
-  <div class="ih">Reference <button class="pill" id="learn" style="margin-left:12px">Build your first model (1 min)</button> <span class="id">esc</span></div>
+  <div class="ih">Reference <button class="pill" id="learn" style="margin-left:12px">Build your first model (1 min)</button> <button class="pill" id="show">Guided tour</button> <span class="id">esc</span></div>
   <div class="cols">
     <div>
       <h3>CANVAS</h3>
@@ -412,7 +412,7 @@
     </div>
   </div>
 </div></div>
-<script src="js/core.js?v=3cefe7c1"></script>
+<script src="js/core.js?v=4e5aab2d"></script>
 <script src="js/sys.js?v=4770e020"></script>
 <script src="js/icons.js?v=6ed5cd03"></script>
 <script src="js/lib.js?v=663885b5"></script>
@@ -440,7 +440,7 @@
 <script src="js/nodes_fc.js?v=f65e098c"></script>
 <script src="js/theory.js?v=a1291cb0"></script>
 <script src="js/theory_math.js?v=65aaca23"></script>
-<script src="js/ui.js?v=202ac3b2"></script>
+<script src="js/ui.js?v=873d38f4"></script>
 <script src="js/ui_sub.js?v=7d5079a9"></script>
 <script src="js/templates.js?v=477b48d8"></script>
 <script src="js/templates_cyb.js?v=50cd5407"></script>
@@ -451,7 +451,7 @@
 <script src="js/tpl_info.js?v=1e194352"></script>
 <script src="js/gallery.js?v=0c186222"></script>
 <script src="js/guide.js?v=292d1b8a"></script>
-<script src="js/tour.js?v=ea0835ef"></script>
+<script src="js/tour.js?v=e80d16a0"></script>
 <script src="js/main.js?v=02ea724a"></script>
 </body>
 </html>

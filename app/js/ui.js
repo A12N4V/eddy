@@ -2062,7 +2062,19 @@
     cancelAnimationFrame(rs);
     rs = requestAnimationFrame(ui.refresh);
   };
+  // the header button shows what a press will do
+  let playing = null;
+  ui.playState = () => {
+    const on = E.anyRunning();
+    if (on === playing) return;
+    playing = on;
+    const b = $('#playb'),
+      word = on ? 'Pause' : 'Play';
+    b.innerHTML = E.icon(on ? 'pause' : 'play') + `<span class="lbl">${word}</span>`;
+    b.setAttribute('aria-label', word);
+  };
   ui.sync = () => {
+    ui.playState();
     for (const f of ui.syncers) f();
   };
 
@@ -2306,7 +2318,8 @@
       ['imp', 'Open a model file', '⌘O'],
       ['exp', 'Export JSON', '⌘S'],
       ['pngv', 'PNG of the view', '⌘⇧E'],
-      ['sheet', 'All graphs as one figure', '']
+      ['sheet', 'All graphs as one figure', ''],
+      ['show', 'Guided tour', '']
     ])
       list.append(
         h(
@@ -3000,6 +3013,14 @@
     };
     $('#imp').onclick = () => $('#file').click();
     $('#more').onclick = e => ui.moreMenu(e.currentTarget);
+    $('#tut').onclick = () => E.guide.start();
+    $('#playb').onclick = () => {
+      const on = !E.anyRunning();
+      E.setAllRunning(on);
+      ui.playState();
+      ui.refresh();
+      if (on && !E.anyRunning()) ui.toast('nothing here moves yet: add a block that runs');
+    };
     $('#learn').onclick = () => {
       ui.toggleHelp(false);
       E.guide.start();

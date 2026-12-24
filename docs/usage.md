@@ -24,7 +24,7 @@
   600 dpi, or several on one page.
 - **Templates:** about 90 worked models, including business, neuroscience and AI systems.
 - **Theory:** each block has notes, figures and a math formulation in the Theory view.
-- **Showcase:** a guided tour of the interface.
+- **Play, tutorial and tour:** the top bar plays or pauses the model and starts the tutorial; the guided tour is in the help panel.
 
 ## Links
 

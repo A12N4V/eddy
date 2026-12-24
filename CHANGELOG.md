@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Removed: comments. The Review panel is now Versions, with saved versions and sharing.
+- The top bar has Play/Pause and Tutorial buttons; the guided tour moved to the help panel and the ⋯ menu.
 - Docs site: the interface, thirteen tutorials, theory with live figures, every block and template.
 - Docs link in the Theory tab.
 - Fixed: large networks no longer spill out of their block.
