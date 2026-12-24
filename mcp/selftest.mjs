@@ -1104,13 +1104,14 @@ const attributes = () => {
 });
 
 // every template: no errors, finite values, non-negative stocks stay >= 0, same result twice
+// (a long limit: this checks results, and a shared test machine can be half as fast as a laptop)
 const t0 = Date.now();
 const mine = E.templates.filter((_, i) => i % shards === shard - 1);
 for (const t of mine) {
   let o, o2;
   try {
-    o = run(docFrom({ template: t.name }).doc, 3, 0);
-    o2 = run(docFrom({ template: t.name }).doc, 3, 0);
+    o = run(docFrom({ template: t.name }).doc, 3, 0, null, 90000);
+    o2 = run(docFrom({ template: t.name }).doc, 3, 0, null, 90000);
   } catch (e) {
     ok(false, `${t.name}: threw ${e.message}`);
     continue;

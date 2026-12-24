@@ -291,12 +291,13 @@ const summary = (t, y) => {
   return { settled, trend: r4(trend), period: period === null ? null : r4(period) };
 };
 const r4 = v => (typeof v === 'number' && isFinite(v) ? +v.toPrecision(5) : v);
-const run = (doc, seconds, points, only) => {
+// limit: how long a call may compute, in ms, so an agent is not left waiting
+const run = (doc, seconds, points, only, limit = 20000) => {
   install(doc);
   const frames = Math.max(1, Math.round(seconds * 60)),
     t0 = Date.now();
   let ran = 0;
-  for (; ran < frames && Date.now() - t0 < 20000; ran++) {
+  for (; ran < frames && Date.now() - t0 < limit; ran++) {
     try {
       step(1 / 60);
     } catch (e) {
@@ -312,7 +313,7 @@ const run = (doc, seconds, points, only) => {
     /* units are optional */
   }
   if (E.sd.blowup) out.errors.push('paused, unstable: ' + E.sd.blowup.msg);
-  if (ran < frames) out.errors.push(`stopped after ${ran} of ${frames} frames (20 s compute budget)`);
+  if (ran < frames) out.errors.push(`stopped after ${ran} of ${frames} frames (${limit / 1000} s compute budget)`);
   const want = only && only.length ? new Set(only.map(String)) : null;
   for (const n of E.doc.nodes) {
     const t = E.type(n),
