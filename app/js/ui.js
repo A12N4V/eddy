@@ -576,6 +576,19 @@
       { cls: 'sh' },
       h('span', {}, VIEWS[v]),
       h('span', { style: 'flex:1' }),
+      v === 'theory'
+        ? h(
+            'a',
+            {
+              cls: 'docs',
+              href: 'docs/',
+              target: '_blank',
+              rel: 'noopener',
+              'data-tip': 'Tutorials, theory and the full guide'
+            },
+            'DOCS'
+          )
+        : null,
       v === 'inspect' && E.sel.size
         ? ib('x', 'Deselect', () => {
             E.sel.clear();

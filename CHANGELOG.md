@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Docs site: the interface, thirteen tutorials, theory with live figures, every block and template.
+- Docs link in the Theory tab.
+- Fixed: large networks no longer spill out of their block.
+
 ## 1.0.0
 
 First release.
@@ -24,6 +30,6 @@ First release.
 - MCP server with no dependencies, and a skill that teaches the workflow.
 
 **Reference**
-- About 90 templates, theory notes for every block, and three masterdocs.
+- About 90 templates, and theory notes for every block.
 
 What it cannot do is in [docs/limits.md](docs/limits.md).

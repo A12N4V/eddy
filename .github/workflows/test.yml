@@ -29,3 +29,4 @@ jobs:
           node-version: 22
       - run: npx -y prettier@3.6.2 --check "app/js/*.js" "mcp/*.mjs" "scripts/*.mjs"
       - run: node scripts/bust.mjs --check
+      - run: node scripts/docs.mjs --check

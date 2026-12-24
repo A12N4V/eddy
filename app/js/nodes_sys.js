@@ -111,6 +111,15 @@
     }
     return { N, E: E2 / 2, k: E2 / N, kmax, C: C / N, L: Lc ? Ls / Lc : NaN, lam };
   };
+  // the layout spreads as it settles: scale it back so that every node stays inside the block
+  const netFit = (pos, w, h) => {
+    const axis = (k, from, len) => {
+      const lo = Math.min(0, ...pos.map(p => p[k])),
+        hi = Math.max(1, ...pos.map(p => p[k]));
+      return v => from + ((v - lo) / (hi - lo)) * len;
+    };
+    return [axis(0, 8, w - 16), axis(1, 6, h - 10)];
+  };
   E.reg('network', {
     label: 'Network',
     group: 'SYSTEMS',
@@ -257,9 +266,7 @@
     badge: (n, rt) => n.props.gen.toUpperCase() + ' · N=' + rt.adj.length,
     draw(ctx, n, rt, w, h) {
       const P = rt.pos,
-        sh = h - 26,
-        X = v => 8 + v * (w - 16),
-        Y = v => 6 + v * (sh - 10),
+        [X, Y] = netFit(P, w, h - 26),
         dyn = n.props.dyn;
       ctx.save();
       ctx.strokeStyle = 'rgba(0,0,0,0.35)';
@@ -314,12 +321,11 @@
     press(n, x, y) {
       if (y < R.TB) return false;
       const rt = E.getRt(n),
-        w = n.w,
-        sh = n.h - R.TB - 26;
+        [X, Y] = netFit(rt.pos, n.w, n.h - R.TB - 26);
       let best = -1,
         bd = 12;
       rt.pos.forEach((p, i) => {
-        const d = Math.hypot(8 + p[0] * (w - 16) - x, R.TB + 6 + p[1] * (sh - 10) - y);
+        const d = Math.hypot(X(p[0]) - x, R.TB + Y(p[1]) - y);
         if (d < bd) {
           bd = d;
           best = i;

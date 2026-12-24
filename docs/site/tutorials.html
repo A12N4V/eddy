@@ -1,0 +1,278 @@
+<!--{"nav":"Tutorials","title":"EDDY tutorials: thirteen complex systems, step by step","desc":"Build thirteen complex systems in EDDY, from logistic growth to epidemics, chaos, networks, queues, control and data fitting. Every value to type and the result to expect.","lede":"Thirteen systems, from a first growth curve to a supply chain. Each gives the values to type, what you should see, and why. The first three teach the basics, so start there."}-->
+<section class="mod" id="growth"><header><h2>Your first model</h2><p>Growth that meets a limit. 5 minutes.</p></header><div class="body">
+<p>A population grows faster as it gets larger, until it runs out of room.</p>
+{{shot t-growth|A growth flow into the stock P, parameters r and K, and a graph of an S-shaped curve|The finished model.|}}
+<ol class="steps">
+<li>Open {{tpl Blank canvas|a blank canvas}}. Press <kbd>s</kbd> with the pointer over the canvas to add a stock. In the inspector, name it <code>P</code> and set its initial value to <code>10</code>.</li>
+<li>Click an empty place, then press <kbd>f</kbd> to add a flow to the left of the stock. Name it <code>growth</code> and choose <code>P</code> as the stock it flows <b>to</b>.</li>
+<li>Press <kbd>p</kbd> twice, on empty places, to add two parameters: <code>r</code> = 0.5, and <code>K</code> = 100 with a maximum of 200.</li>
+<li>Give the flow this equation. Dotted links appear, because EDDY reads the names in it.
+<pre><code>r * P * (1 - P / K)</code></pre></li>
+<li>Select <code>P</code> and press <kbd>t</kbd> to add a graph that is linked to it.</li>
+<li>Press <kbd>space</kbd>.</li>
+</ol>
+<div class="callout"><p><b>What to see.</b> An S-shaped curve that settles at 100. Growth is fastest, 12.5 per unit of time, when <code>P</code> is 50, half of <code>K</code>.</p></div>
+<p><b>Try:</b> set the initial value to 150. The stock now falls to 100, so <code>K</code> is where the system settles from both sides.</p>
+<p>{{open growth}}</p>
+<p class="src">Theory: <a href="theory.html#stocks">stocks and growth laws</a>.</p>
+</div></section>
+
+<section class="mod" id="causal"><header><h2>Map a stubborn problem</h2><p>Causal loops, no numbers. 10 minutes.</p></header><div class="body">
+<p>A team works overtime to clear its backlog. The backlog keeps coming back. Draw why.</p>
+{{shot t-causal|Six concepts joined by signed arrows, with one reinforcing loop and two balancing loops marked|One reinforcing loop works against two balancing ones.|}}
+<ol class="steps">
+<li>Double-click the canvas, type <code>concept</code> and add six: <code>backlog</code>, <code>overtime</code>, <code>fatigue</code>, <code>mistakes</code>, <code>hiring</code>, <code>capacity</code>.</li>
+<li>Drag from the right dot of one concept to the next. Select each link and press <kbd>+</kbd> or <kbd>−</kbd>.
+<div class="scroll"><table><thead><tr><th>From</th><th>To</th><th>Sign</th></tr></thead><tbody>
+<tr><td>backlog</td><td>overtime</td><td>+</td></tr>
+<tr><td>overtime</td><td>backlog</td><td>−</td></tr>
+<tr><td>overtime</td><td>fatigue</td><td>+</td></tr>
+<tr><td>fatigue</td><td>mistakes</td><td>+</td></tr>
+<tr><td>mistakes</td><td>backlog</td><td>+</td></tr>
+<tr><td>backlog</td><td>hiring</td><td>+</td></tr>
+<tr><td>hiring</td><td>capacity</td><td>+, delayed (<kbd>D</kbd>)</td></tr>
+<tr><td>capacity</td><td>backlog</td><td>−</td></tr>
+</tbody></table></div></li>
+<li>Click an empty place and read <b>Feedback loops</b> in the inspector. Click a loop to light it up.</li>
+<li>Press the ▲ on <code>backlog</code> to send a push through the map and watch the order in which things react.</li>
+</ol>
+<div class="callout"><p><b>What to see.</b> Three loops. Overtime clears work at once (<b>B</b>). Hiring clears it too, but late (<b>B</b>, with a delay). Overtime also makes people tired, and tired people make more work (<b>R</b>).</p></div>
+<p>This is the pattern called <a href="theory.html#archetypes">fixes that fail</a>. A map like this shows what could happen, not what will. To learn which loop wins, and when, give it stocks and numbers, as in the next tutorial.</p>
+<p>{{open causal}}</p>
+</div></section>
+
+<section class="mod" id="stockroom"><header><h2>A stockroom that overshoots</h2><p>Delay turns a sensible rule into a swing. 10 minutes.</p></header><div class="body">
+<p>You order what you sell, plus enough to refill the shelf. Goods take four days to arrive. On day 5, sales rise from 10 to 15 a day.</p>
+{{shot t-stockroom|A chain from orders to goods on order to stock to sales, with a graph of the swinging stock|Goods on order are a stock too, and that is the lesson.|}}
+<ol class="steps">
+<li>Add two stocks: <code>on_order</code>, starting at 40, and <code>stock</code>, starting at 60.</li>
+<li>Add parameters: <code>goal</code> = 60, <code>adjust</code> = 1, <code>lead</code> = 4, and <code>w</code> = 0 with a range from 0 to 1.</li>
+<li>Add a variable <code>demand</code> and three flows.
+<pre><code>demand    10 + (t > 5 ? 5 : 0)
+orders    max(0, demand + (goal - stock + w * (demand * lead - on_order)) / adjust)
+arrivals  on_order / lead
+sales     demand</code></pre></li>
+<li>Set where they go: <code>orders</code> into <code>on_order</code>, <code>arrivals</code> from <code>on_order</code> to <code>stock</code>, and <code>sales</code> out of <code>stock</code>.</li>
+<li>Add a graph of <code>stock</code>, <code>on_order</code> and <code>orders</code>. Set <b>stop at t</b> to 60 and run.</li>
+<li>Open <b>Map</b> and save this run as a scenario. Set <code>w</code> to 1, save a second one, and compare them.</li>
+</ol>
+<div class="scroll"><table><thead><tr><th></th><th>w = 0: ignore goods on order</th><th>w = 1: count them</th></tr></thead><tbody>
+<tr><td>Stock</td><td>swings from 52.9 to 63.2</td><td>dips to 56.9, then returns to 60</td></tr>
+<tr><td>Goods on order, peak</td><td>70</td><td>62</td></tr>
+<tr><td>Orders, peak</td><td>22</td><td>34</td></tr>
+</tbody></table></div>
+<div class="callout"><p><b>Why.</b> With <code>w</code> = 0 you order the same missing goods every day until they arrive. Counting what is on its way ends the overshoot. The price is one large order at the start.</p></div>
+<p>{{open stockroom}}</p>
+<p class="src">Theory: <a href="theory.html#delay">delay</a>. The rule follows Sterman, <i>Business Dynamics</i>, ch. 17.</p>
+</div></section>
+
+<section class="mod" id="epidemic"><header><h2>An epidemic and a lockdown</h2><p>Compare policies with scenarios. 10 minutes.</p></header><div class="body">
+<p>People move from healthy (<code>S</code>) to infected (<code>I</code>) to recovered (<code>R</code>). When should a lockdown be mild, and when strict?</p>
+{{shot t-epidemic|Three stocks S, I and R joined by infection and recovery flows, with a graph below|Three stocks and two flows.|}}
+<ol class="steps">
+<li>Add stocks <code>S</code> = 999, <code>I</code> = 1 and <code>R</code> = 0.</li>
+<li>Add parameters <code>beta</code> = 0.4, <code>gamma</code> = 0.1, <code>cut</code> = 0, <code>start</code> = 15 and <code>stop</code> = 75.</li>
+<li>Add a variable and two flows: <code>infection</code> from <code>S</code> to <code>I</code>, and <code>recovery</code> from <code>I</code> to <code>R</code>.
+<pre><code>contact    beta * (1 - cut * (t > start && t < stop ? 1 : 0))
+infection  contact * S * I / (S + I + R)
+recovery   gamma * I</code></pre></li>
+<li>Set <b>stop at t</b> to 200 and add a graph of the three stocks.</li>
+<li>In <b>Map → Scenarios</b>, save three cases: <code>cut</code> = 0, 0.5 and 0.8. Run them together.</li>
+</ol>
+<div class="scroll"><table><thead><tr><th>Lockdown, day 15 to 75</th><th>Most ill at once</th><th>Never infected</th></tr></thead><tbody>
+<tr><td>None</td><td>404</td><td>20</td></tr>
+<tr><td>Contacts cut by 50%</td><td>181</td><td>132</td></tr>
+<tr><td>Contacts cut by 80%</td><td>242</td><td>41</td></tr>
+</tbody></table></div>
+<div class="callout"><p><b>Why the strict one does worse here.</b> It leaves almost everyone healthy, so when it ends on day 75 the disease has a full population to spread in. The second wave is larger than the first. A strict lockdown pays off if something changes before it ends, such as a vaccine.</p></div>
+<p>{{open epidemic}} {{open Epidemic with vaccination|See one with a vaccine}}</p>
+<p class="src">Theory: <a href="theory.html#spread">spread</a>. A teaching model, not a forecast for a real disease.</p>
+</div></section>
+
+<section class="mod" id="butterfly"><header><h2>Two skies, one butterfly</h2><p>Chaos in an equation block. 5 minutes.</p></header><div class="body">
+<p>Run the Lorenz equations twice in one block. The starts differ by 0.00001.</p>
+{{shot t-butterfly|An equation block with two Lorenz systems, a graph of both runs and a log graph of the distance between them|Top: both runs. Bottom: the distance between them, on a log axis.|}}
+<ol class="steps">
+<li>Press <kbd>o</kbd> to add an ODE block. Give it these equations.
+<pre><code>dx/dt = s*(y - x)
+dy/dt = x*(r - z) - y
+dz/dt = x*y - b*z
+du/dt = s*(v - u)
+dv/dt = u*(r - w) - v
+dw/dt = u*v - b*w
+d = abs(x - u)</code></pre></li>
+<li>Parameters, one per line: <code>s = 10 [0, 20]</code>, <code>r = 28 [0, 60]</code>, <code>b = 2.667 [0, 5]</code>.</li>
+<li>Initial state: <code>x=1, y=1, z=1, u=1.00001, v=1, w=1</code>.</li>
+<li>Link two graphs. Limit the first to <code>x, u</code>. Limit the second to <code>d</code> and turn on <b>log y</b>.</li>
+</ol>
+<div class="callout"><p><b>What to see.</b> The two curves lie on each other, then part for good. On the log axis the distance climbs along a rough straight line, which means that it grows exponentially, until it is as large as the system itself (about 32).</p></div>
+<p><b>Try:</b> set <code>r</code> to 15. Both runs settle on the same point, and the difference dies out. The equations are the same: chaos depends on the parameters.</p>
+<p>{{open butterfly}}</p>
+<p class="src">Theory: <a href="theory.html#chaos">chaos</a>.</p>
+</div></section>
+
+<section class="mod" id="doubling"><header><h2>From one point to chaos</h2><p>A map with one line. 5 minutes.</p></header><div class="body">
+{{shot t-doubling|A discrete map block linked to a time plot, a bifurcation diagram and a cobweb|One map, three views of it.|}}
+<ol class="steps">
+<li>Press <kbd>m</kbd> to add a map. Equation <code>x' = r*x*(1 - x)</code>, parameter <code>r = 3.2 [2.5, 4]</code>, initial state <code>x=0.2</code>.</li>
+<li>Link three graphs to it. Set their views to <b>plot</b>, <b>bifurcation</b> and <b>cobweb</b>.</li>
+<li>Move the slider of <code>r</code> slowly from 2.8 to 4.</li>
+</ol>
+<div class="scroll"><table><thead><tr><th>r</th><th>The run settles on</th></tr></thead><tbody>
+<tr><td>2.8</td><td>one value, 0.643</td></tr>
+<tr><td>3.2</td><td>2 values in turn</td></tr>
+<tr><td>3.5</td><td>4 values in turn</td></tr>
+<tr><td>3.83</td><td>3 values, a calm window inside chaos</td></tr>
+<tr><td>3.9</td><td>no pattern that repeats</td></tr>
+</tbody></table></div>
+<p>{{open doubling}}</p>
+<p class="src">Theory: <a href="theory.html#tipping">tipping points</a> and <a href="theory.html#chaos">chaos</a>.</p>
+</div></section>
+
+<section class="mod" id="contagion"><header><h2>Two networks, one disease</h2><p>Who is linked to whom matters. 5 minutes.</p></header><div class="body">
+<p>Both networks have 200 people with 4 contacts each on average. In one, a few people have very many. In the other, everyone has the same number.</p>
+{{shot t-contagion|A network with hubs and a ring network, each with a graph of the infected share|Top: a network with hubs. Bottom: a ring.|}}
+<ol class="steps">
+<li>Press <kbd>k</kbd> to add a network. Choose the scale-free (BA) generator with N = 200 and k = 4, and the SIS process with beta 0.15 and gamma 0.5.</li>
+<li>Duplicate it with <kbd>⌘D</kbd> and change the generator to a ring.</li>
+<li>Link a graph to each and run for 60 time units. Then change beta in both.</li>
+</ol>
+<div class="scroll"><table><thead><tr><th>beta</th><th>Infected, with hubs</th><th>Infected, ring</th></tr></thead><tbody>
+<tr><td>0.10</td><td>dies out</td><td>dies out</td></tr>
+<tr><td>0.15</td><td>about 20%</td><td>dies out</td></tr>
+<tr><td>0.20</td><td>about 39%</td><td>dies out</td></tr>
+<tr><td>0.30</td><td>about 51%</td><td>about 34%</td></tr>
+<tr><td>0.60</td><td>about 72%</td><td>about 72%</td></tr>
+</tbody></table></div>
+<div class="callout"><p><b>Why.</b> A hub catches the disease easily and passes it to many. So hubs keep a weak disease alive that a ring would lose. For a strong disease the shape hardly matters.</p></div>
+<p>The spread is random, so your numbers will differ a little. {{open contagion}}</p>
+<p class="src">Theory: <a href="theory.html#networks">networks</a>.</p>
+</div></section>
+
+<section class="mod" id="helpdesk"><header><h2>How many on the help desk?</h2><p>A queue, a cost and a search. 10 minutes.</p></header><div class="body">
+<p>Fifty calls an hour arrive at random. Each takes six minutes on average. How many people should answer them?</p>
+{{shot t-helpdesk|Parameters for calls, staff and costs feeding a queue, a cost variable and a graph|The queue sends out how many wait, and the cost reads it.|}}
+<ol class="steps">
+<li>Add parameters <code>calls</code> = 50, <code>staff</code> = 6, <code>wage</code> = 25 and <code>wait_cost</code> = 40.</li>
+<li>Add a queue named <code>desk</code>: arrivals <code>calls</code>, servers <code>staff</code>, service time <code>0.1</code> hours, exponential, warm-up 5.</li>
+<li>Add a variable <code>cost</code>.
+<pre><code>staff * wage + wait_cost * desk_waiting</code></pre></li>
+<li>Run it to 200 hours with 5, 6, 7 and 8 people.</li>
+<li>Now let EDDY search. In <b>Map → Find the best</b>: goal <code>mean(cost)</code>, smallest; limit <code>mean(desk_waiting) &lt;= 1</code>, to hold in 90% of 30 runs; <code>staff</code> from 4 to 12, whole numbers.</li>
+</ol>
+<div class="scroll"><table><thead><tr><th>Staff</th><th>Load</th><th>Waiting, on average</th></tr></thead><tbody>
+<tr><td>5</td><td>100%</td><td>grows without end</td></tr>
+<tr><td>6</td><td>83%</td><td>3.1</td></tr>
+<tr><td>7</td><td>71%</td><td>0.8</td></tr>
+<tr><td>8</td><td>63%</td><td>0.3</td></tr>
+</tbody></table></div>
+<div class="callout"><p><b>What to see.</b> Five people can do the work on paper, but only if calls came at even intervals. The search picks 7, at about 208 an hour against 270 for 6. In 100 new runs the limit held 94% of the time.</p></div>
+<p>{{open helpdesk}}</p>
+<p class="src">Theory: <a href="theory.html#queues">queues</a>. For 6 people, the Erlang C formula gives 2.9 waiting.</p>
+</div></section>
+
+<section class="mod" id="overload"><header><h2>A service that cannot recover</h2><p>Retries keep an outage alive. 10 minutes.</p></header><div class="body">
+<p>A service answers 100 requests a second and gets 70. A spike of 5 seconds adds 60 more. The spike ends, but the outage does not.</p>
+{{shot t-overload|A queue fed by visits and retries, with late answers feeding back into new requests|Late answers cause retries, and retries cause late answers.|}}
+<ol class="steps">
+<li>Add parameters <code>base</code> = 70, <code>spike</code> = 60, <code>timeout</code> = 0.5 and <code>retries</code> = 0.8.</li>
+<li>Add a queue named <code>api</code>: arrivals <code>visits + again</code>, servers <code>10</code>, service time <code>0.1</code>.</li>
+<li>Add three variables.
+<pre><code>visits  base + (t > 20 && t < 25 ? spike : 0)
+late    api_waiting / 100 > timeout ? 1 : 0
+again   retries * late * api_busy / 0.1</code></pre></li>
+<li>Add a delay named <code>answered</code>: input <code>(1 - late) * api_busy / 0.1</code>, time 1, smooth.</li>
+<li>Set the step to 0.02 and the method to <code>euler</code>, because this model has chance and sudden switches. Run to 60.</li>
+</ol>
+<div class="scroll"><table><thead><tr><th>Change</th><th>After the spike</th></tr></thead><tbody>
+<tr><td>None: 80% retry</td><td>Never recovers. Over 2,000 wait and nobody gets an answer in time</td></tr>
+<tr><td><code>retries</code> = 0.2</td><td>Recovers. At most 223 wait</td></tr>
+<tr><td>Waiting room of 50 in the queue</td><td>Recovers. 174 requests are turned away</td></tr>
+<tr><td>No spike</td><td>Runs well, even at 80% retries</td></tr>
+</tbody></table></div>
+<div class="callout"><p><b>Why.</b> The same settings allow two states, healthy and stuck. The spike pushes the service from one to the other. Turning a few people away early keeps the queue short enough to answer the rest.</p></div>
+<p>{{open overload}} {{open LLM service with autoscaling|See one that adds servers}}</p>
+<p class="src">Theory: <a href="theory.html#tipping">tipping points</a> and <a href="theory.html#queues">queues</a>.</p>
+</div></section>
+
+<section class="mod" id="neuron"><header><h2>A neuron from two equations</h2><p>Read a phase plane. 5 minutes.</p></header><div class="body">
+<p>The FitzHugh–Nagumo model keeps the two things that make a neuron fire: a fast voltage <code>v</code> and a slow recovery <code>w</code>.</p>
+{{shot t-neuron|An equation block with a plot of spikes and a phase plane with a closed loop|Top: spikes over time. Bottom: the same spikes as a loop.|}}
+<ol class="steps">
+<li>Add an ODE block.
+<pre><code>dv/dt = v - v^3/3 - w + I
+dw/dt = eps*(v + a - b*w)</code></pre></li>
+<li>Parameters: <code>I = 0.5 [0, 1.5]</code>, <code>eps = 0.08 [0.01, 0.3]</code>, <code>a = 0.7 [0, 1]</code>, <code>b = 0.8 [0, 1]</code>. Initial state: <code>v=-1.2, w=-0.62</code>.</li>
+<li>Link two graphs, one as <b>plot</b> and one as <b>phase plane</b>.</li>
+<li>Move the slider of <code>I</code>, the current into the cell.</li>
+</ol>
+<div class="scroll"><table><thead><tr><th>Current I</th><th>The cell</th></tr></thead><tbody>
+<tr><td>0</td><td>rests</td></tr>
+<tr><td>0.3</td><td>fires once, then rests</td></tr>
+<tr><td>0.35</td><td>fires again and again, every 46 time units</td></tr>
+<tr><td>0.5</td><td>fires faster, every 40</td></tr>
+<tr><td>1.5</td><td>is blocked: too much current stops the spikes</td></tr>
+</tbody></table></div>
+<div class="callout"><p><b>How to read the phase plane.</b> The two lines show where <code>v</code> and <code>w</code> stop changing. Where they cross, the cell can rest. When that crossing becomes unstable, the state runs around it in a loop, and each round is a spike.</p></div>
+<p>{{open neuron}} {{open Neuron: Hodgkin–Huxley|See the full model}}</p>
+<p class="src">Theory: <a href="theory.html#state">state space</a>.</p>
+</div></section>
+
+<section class="mod" id="thermostat"><header><h2>A room and a slow sensor</h2><p>Why control swings. 10 minutes.</p></header><div class="body">
+<p>The heater works harder the colder the sensor says it is. The sensor is three minutes late.</p>
+{{shot t-thermostat|A heat flow into the room stock, a loss flow out, a delayed reading and a graph|The heater never sees the room, only an old reading of it.|}}
+<ol class="steps">
+<li>Add a stock <code>room</code>, starting at 5, and allow it to go below zero.</li>
+<li>Add parameters <code>setpoint</code> = 20, <code>outside</code> = 5 and <code>gain</code> = 1.</li>
+<li>Add a delay named <code>reading</code>: input <code>room</code>, time 3, pipeline.</li>
+<li>Add two flows, <code>heat</code> into the room and <code>loss</code> out of it.
+<pre><code>heat  min(10, max(0, gain * (setpoint - reading)))
+loss  0.1 * (room - outside)</code></pre></li>
+<li>Add a graph, run to 80, and change <code>gain</code>.</li>
+</ol>
+<div class="scroll"><table><thead><tr><th>gain</th><th>The room</th></tr></thead><tbody>
+<tr><td>0.3</td><td>settles, but at 16.25, not 20</td></tr>
+<tr><td>0.55</td><td>swings that slowly die out</td></tr>
+<tr><td>0.65</td><td>swings that never stop</td></tr>
+<tr><td>1</td><td>large swings, one every 11 minutes</td></tr>
+</tbody></table></div>
+<div class="callout"><p><b>Why.</b> A weak heater stops short: it needs some error to stay on. A strong one acts on old news and goes too far. The limit is a gain of about 0.59. To reach 20 without swings, add an integral term, which keeps pushing while any error is left.</p></div>
+<p>{{open thermostat}} {{open PID loop with dead time|Go on to a PID controller}}</p>
+<p class="src">Theory: <a href="theory.html#control">control</a> and <a href="theory.html#delay">delay</a>.</p>
+</div></section>
+
+<section class="mod" id="lynx"><header><h2>Lynx and hare: fit real data</h2><p>Let the data choose the values. 10 minutes.</p></header><div class="body">
+<p>Fur records from Canada show lynx and hare numbers rising and falling about every ten years. Can the classic model of hunter and prey produce that?</p>
+{{shot fit|The lynx and hare model with observed data as dots and the fitted curves through them|Dots: the records. Lines: the fitted model.|}}
+<ol class="steps">
+<li>Open {{tpl Lynx and hare: fitted to data|the template}}. It has the two stocks, four parameters and the data.</li>
+<li>Open <b>Map → Fit to data</b>. Check that each column is matched to its stock.</li>
+<li>Tick <code>a</code>, <code>b</code>, <code>c</code>, <code>d</code> and the two starting values. Press <b>Fit</b>.</li>
+<li>Read the ranges, not only the values.</li>
+</ol>
+<div class="scroll"><table><thead><tr><th>Parameter</th><th>Meaning</th><th>Value</th><th>95% range</th></tr></thead><tbody>
+<tr><td><code>a</code></td><td>growth of hares</td><td>0.54</td><td>0.37 to 0.76</td></tr>
+<tr><td><code>b</code></td><td>hares caught per lynx</td><td>0.027</td><td></td></tr>
+<tr><td><code>c</code></td><td>lynx gained per hare</td><td>0.024</td><td></td></tr>
+<tr><td><code>d</code></td><td>death of lynx</td><td>0.80</td><td>0.56 to 1.15</td></tr>
+</tbody></table></div>
+<div class="callout"><p><b>What to learn.</b> The curves explain over 90% of the variation, yet <code>a</code> and <code>d</code> have wide ranges. A larger <code>a</code> with a smaller <code>d</code> fits almost as well. The data fixes the rhythm better than either value alone.</p></div>
+<p><b>Then try:</b> hold back the last 25% and fit again. A good fit to the past is not yet a good forecast.</p>
+<p>{{open Lynx and hare: fitted to data}}</p>
+<p class="src">Theory: <a href="theory.html#fitting">models and data</a>.</p>
+</div></section>
+
+<section class="mod" id="chain"><header><h2>A supply chain from one part</h2><p>Submodels. 10 minutes.</p></header><div class="body">
+<p>Four firms follow the same ordering rule. Customers buy a little more, once. What does the factory see?</p>
+{{shot chain|Four copies of one submodel in a row, with a graph of the orders of each firm|Retailer, wholesaler, distributor and factory are copies of one part.|}}
+<ol class="steps">
+<li>Build one firm as in <a href="#stockroom">the stockroom tutorial</a>. Select all its blocks and press <b>Submodel</b>.</li>
+<li>Duplicate it three times. Name the copies <code>retailer</code>, <code>wholesaler</code>, <code>distributor</code> and <code>factory</code>.</li>
+<li>Give each copy the orders of the one before it as its <code>demand</code>, such as <code>retailer_orders</code>.</li>
+<li>Put the four orders in one graph and run.</li>
+<li>Double-click any firm, raise <code>adjust</code>, and go back out. All four change.</li>
+</ol>
+<div class="callout"><p><b>What to see.</b> The peak of orders grows at every step up the chain, though customers changed only once. This is the bullwhip effect. In the end, every firm orders exactly what customers buy.</p></div>
+<p>{{open Supply chain from one submodel|Open the finished chain}} {{open Beer distribution game}}</p>
+<p class="src">Theory: <a href="theory.html#delay">delay</a>. Interface: <a href="interface.html#submodels">submodels</a>.</p>
+</div></section>

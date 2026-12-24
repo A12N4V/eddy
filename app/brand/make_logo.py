@@ -9,7 +9,7 @@ Rules, all computed:
   gates      zone n opens to the digital root of its triangular number T(n) = n(n+1)/2;
              the small numbered bubbles carry T(n), as in a numogram
 
-Run:  python3 make_logo.py   ->  eddy_logo.svg, eddy_logo_ink.svg, eddy_mark.svg, eddy_mark_ink.svg
+Run:  python3 make_logo.py   ->  eddy_logo.svg, eddy_logo_ink.svg, eddy_mark.svg, eddy_mark_ink.svg, eddy_mark_paper.svg
 """
 import math, random, os
 
@@ -193,4 +193,5 @@ if __name__ == "__main__":
     w("eddy_logo_ink.svg", build("#000", "#fff"))
     w("eddy_mark.svg", mark("#fff", "#000"))
     w("eddy_mark_ink.svg", mark("#000", None))
+    w("eddy_mark_paper.svg", mark("#fff", None))
     print("ok")

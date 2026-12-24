@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<!-- Written by scripts/docs.mjs from docs/site/index.html. Edit that file, not this one. -->
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EDDY docs: model, run and explain complex systems</title>
+<meta name="description" content="Documentation for EDDY, a free canvas workbench for complex systems: the interface, step-by-step tutorials, the theory behind the models and a reference for every block.">
+<link rel="canonical" href="https://a12n4v.github.io/eddy/docs/">
+<link rel="icon" href="../brand/eddy_mark.svg" type="image/svg+xml">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="EDDY">
+<meta property="og:title" content="EDDY docs: model, run and explain complex systems">
+<meta property="og:description" content="Documentation for EDDY, a free canvas workbench for complex systems: the interface, step-by-step tutorials, the theory behind the models and a reference for every block.">
+<meta property="og:url" content="https://a12n4v.github.io/eddy/docs/">
+<meta property="og:image" content="https://a12n4v.github.io/eddy/brand/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"EDDY docs: model, run and explain complex systems","description":"Documentation for EDDY, a free canvas workbench for complex systems: the interface, step-by-step tutorials, the theory behind the models and a reference for every block.","url":"https://a12n4v.github.io/eddy/docs/","isPartOf":{"@type":"WebSite","name":"EDDY","url":"https://a12n4v.github.io/eddy/"}}</script>
+<script>try{document.documentElement.dataset.theme=localStorage.getItem('eddy-docs-theme')||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light')}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400..700&family=JetBrains+Mono:wght@400..800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="docs.css?v=ed64122b">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the text</a>
+<div class="spine" aria-hidden="true">EDDY</div>
+<div class="page">
+<div class="top"><a class="mark" href="./" aria-label="EDDY docs"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M12.2,17.7 L14.2,15.5 L16.3,13.7 L18.7,12.1 L21.2,10.8 L23.8,9.8 L26.5,9.1 L29.3,8.8 L32.0,8.8 L34.8,9.1 L37.4,9.7 L39.9,10.6 L42.3,11.9 L44.6,13.3 L46.6,15.1 L48.3,17.0 L49.9,19.1 L51.1,21.4 L52.1,23.8 L52.7,26.3 L53.1,28.8 L53.2,31.3 L53.0,33.8 L52.4,36.2 L51.6,38.5 L50.6,40.7 L49.3,42.8 L47.8,44.6 L46.0,46.3 L44.2,47.7 L42.1,48.8 L40.0,49.8 L37.8,50.4 L35.6,50.8 L33.3,50.9 L31.1,50.7 L28.9,50.3 L26.8,49.7 L24.9,48.8 L23.0,47.7 L21.4,46.3 L19.9,44.9 L18.6,43.2 L17.5,41.5 L16.7,39.6 L16.1,37.7 L15.7,35.7 L15.6,33.8 L15.7,31.8 L16.0,30.0 L16.6,28.1 L17.3,26.4 L18.3,24.8 L19.4,23.4 L20.6,22.1 L22.0,21.0 L23.5,20.1 L25.0,19.4 L26.7,18.8 L28.3,18.5 L29.9,18.4 L31.5,18.5 L33.1,18.7 L34.6,19.2 L36.0,19.8 L37.3,20.6 L38.5,21.4 L39.5,22.5 L40.4,23.6 L41.1,24.8 L41.7,26.0 L42.1,27.3 L42.4,28.6 L42.4,29.8 L42.4,31.1 L42.1,32.3 L41.8,33.4 L41.3,34.4 L40.7,35.4 L40.0,36.2 L39.3,36.9 L43.5,41.7 L44.8,40.3 L45.9,38.8 L46.8,37.2 L47.5,35.4 L48.0,33.5 L48.3,31.6 L48.3,29.7 L48.1,27.7 L47.6,25.7 L46.9,23.8 L46.0,22.0 L44.8,20.3 L43.4,18.7 L41.9,17.3 L40.1,16.1 L38.3,15.1 L36.2,14.3 L34.1,13.8 L32.0,13.5 L29.8,13.5 L27.5,13.8 L25.4,14.3 L23.2,15.1 L21.2,16.1 L19.3,17.4 L17.6,18.9 L16.0,20.6 L14.7,22.5 L13.5,24.6 L12.7,26.8 L12.0,29.1 L11.7,31.5 L11.7,33.9 L11.9,36.3 L12.4,38.7 L13.2,41.0 L14.3,43.2 L15.7,45.3 L17.3,47.2 L19.1,49.0 L21.2,50.5 L23.4,51.7 L25.7,52.7 L28.2,53.4 L30.7,53.9 L33.3,54.0 L35.9,53.8 L38.5,53.3 L41.0,52.4 L43.4,51.3 L45.7,49.9 L47.8,48.3 L49.7,46.4 L51.4,44.2 L52.8,41.9 L53.9,39.4 L54.7,36.8 L55.2,34.1 L55.4,31.3 L55.3,28.6 L54.8,25.8 L54.0,23.1 L52.9,20.5 L51.5,18.1 L49.8,15.8 L47.8,13.7 L45.6,11.9 L43.2,10.4 L40.6,9.1 L37.9,8.1 L35.0,7.5 L32.1,7.2 L29.2,7.3 L26.3,7.7 L23.4,8.4 L20.6,9.5 L18.0,10.9 L15.5,12.7 L13.3,14.7 L11.3,16.9Z" fill="currentColor"/>
+<path d="M36.2,44.0 L37.7,35.2 L45.1,43.4Z" fill="currentColor"/>
+<circle cx="11.8" cy="17.3" r="6.0" fill="none" stroke="currentColor" stroke-width="3.0"/>
+<circle cx="32.0" cy="32.0" r="2.8" fill="currentColor"/></svg><b>EDDY</b></a>
+<nav aria-label="Documentation"><a href="./" aria-current="page">Overview</a><a href="interface.html">Interface</a><a href="tutorials.html">Tutorials</a><a href="theory.html">Theory</a><a href="blocks.html">Blocks</a><a href="files.html">Files</a></nav>
+<button class="theme" type="button" aria-label="Switch between light and dark"></button><a class="cta" href="../">Open EDDY</a></div>
+<main id="main" class="wrap">
+<div class="hero"><h1 aria-label="Overview"><span style="--i:0">o</span><span style="--i:1">v</span><span style="--i:2">e</span><span style="--i:3">r</span><span style="--i:4">v</span><span style="--i:5">i</span><span style="--i:6">e</span><span style="--i:7">w</span><span class="c" style="--i:8" aria-hidden="true">_</span></h1><p class="lede">EDDY is a canvas for complex systems. Draw how the parts affect each other, run the model, and see why it behaves as it does. It runs in your browser and needs no account.</p>
+<ul class="toc"><li><a href="#start">Start in one minute</a></li><li><a href="#choose">Choose a kind of model</a></li><li><a href="#contents">In these docs</a></li></ul></div>
+<section class="mod" id="start"><header><h2>Start in one minute</h2><p>Run a finished model, then change it.</p></header><div class="body">
+<ol class="steps">
+<li><a class="tpl" href="../#tpl=Goal%20seeking%20with%20delay&amp;run=1" target="_blank" rel="noopener">Open the supply line model</a>. It opens in a new tab and starts to run.</li>
+<li>Drag the slider of <code>w</code> from 0 to 1. The swings in the graph die out.</li>
+<li>Click the <code>orders</code> block. The panel on the left shows its equation, what feeds it and what it feeds.</li>
+<li>Press <kbd>space</kbd> to pause and <kbd>⇧R</kbd> to start again from time 0.</li>
+</ol>
+<figure class="shot "><img class="l" src="img/workbench.webp?v=8ed53e22" width="1440" height="860" alt="The EDDY workbench with a supply line model: blocks and links on the canvas, the inspector on the left and a graph on the right" loading="lazy" decoding="async"><img class="d" src="img/workbench-dark.webp?v=08e1ace3" width="1440" height="860" alt="The EDDY workbench with a supply line model: blocks and links on the canvas, the inspector on the left and a graph on the right" loading="lazy" decoding="async"><figcaption>The workbench: tools on the left, the canvas in the middle. Click any picture to enlarge it.</figcaption></figure>
+<p>EDDY saves your work in this browser as you go. Press <kbd>⌘S</kbd> to keep a file. On Windows and Linux, use <kbd>ctrl</kbd> wherever these pages say <kbd>⌘</kbd>.</p>
+</div></section>
+
+<section class="mod" id="choose"><header><h2>Choose a kind of model</h2><p>Start from the question, not from the block.</p></header><div class="body">
+<div class="scroll"><table><thead><tr><th>Your question</th><th>Build it with</th><th>Learn it in</th></tr></thead><tbody>
+<tr><td>What feeds back on what?</td><td>Concepts and signed links</td><td><a href="tutorials.html#causal">Map a stubborn problem</a></td></tr>
+<tr><td>How does an amount build up or drain?</td><td>Stocks and flows</td><td><a href="tutorials.html#growth">Your first model</a></td></tr>
+<tr><td>Why does it overshoot or swing?</td><td>Stocks, flows and a delay</td><td><a href="tutorials.html#stockroom">A stockroom that overshoots</a></td></tr>
+<tr><td>What do these equations do?</td><td>An ODE system or a discrete map</td><td><a href="tutorials.html#butterfly">Two skies</a></td></tr>
+<tr><td>How does it spread between people?</td><td>A network or agents</td><td><a href="tutorials.html#contagion">Two networks</a></td></tr>
+<tr><td>How long will people wait?</td><td>A queue</td><td><a href="tutorials.html#helpdesk">The help desk</a></td></tr>
+<tr><td>Can I hold it at a target?</td><td>A feedback controller</td><td><a href="tutorials.html#thermostat">A slow sensor</a></td></tr>
+<tr><td>Does it match my data?</td><td>Any of these, then a fit</td><td><a href="tutorials.html#lynx">Lynx and hare</a></td></tr>
+</tbody></table></div>
+<p>One canvas can hold all of them. Stocks, queues, networks and equations share a clock and read each other's values by name.</p>
+</div></section>
+
+<section class="mod" id="contents"><header><h2>In these docs</h2></header><div class="body">
+<ul class="cards">
+<li><a href="interface.html"><b>Interface</b><span>Every panel, button and key.</span></a></li>
+<li><a href="tutorials.html"><b>Tutorials</b><span>Thirteen systems to build, with every value to type and the result to expect.</span></a></li>
+<li><a href="theory.html"><b>Theory</b><span>The ideas behind the models, with live figures and sources.</span></a></li>
+<li><a href="blocks.html"><b>Blocks</b><span>What each block takes, sends and does, and all its settings.</span></a></li>
+<li><a href="files.html"><b>Files</b><span>Import, export, links, agents, limits and the full template list.</span></a></li>
+</ul>
+</div></section>
+<nav class="next" aria-label="Next and previous page"><span></span><a href="interface.html"><small>Next</small>Interface</a></nav>
+</main>
+<footer class="wrap"><span>EDDY is free and open source under the MIT licence.</span><a href="https://github.com/A12N4V/eddy">Source on GitHub</a></footer>
+</div>
+<script src="docs.js?v=3eeada92" defer></script>
+</body>
+</html>

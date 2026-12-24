@@ -1,2 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://a12n4v.github.io/eddy/</loc></url></urlset>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://a12n4v.github.io/eddy/</loc></url>
+  <url><loc>https://a12n4v.github.io/eddy/docs/</loc></url>
+  <url><loc>https://a12n4v.github.io/eddy/docs/interface.html</loc></url>
+  <url><loc>https://a12n4v.github.io/eddy/docs/tutorials.html</loc></url>
+  <url><loc>https://a12n4v.github.io/eddy/docs/theory.html</loc></url>
+  <url><loc>https://a12n4v.github.io/eddy/docs/blocks.html</loc></url>
+  <url><loc>https://a12n4v.github.io/eddy/docs/files.html</loc></url>
+</urlset>

@@ -1,0 +1,204 @@
+<!--{"nav":"Interface","title":"The EDDY interface, panel by panel","desc":"Every part of the EDDY workbench: the canvas, inspector, graphs, calculator, system map, scenarios, optimiser, data fitting, review, theory, templates and keyboard shortcuts.","lede":"One canvas, one side panel and one row of tools. This page goes through all of it, from left to right."}-->
+<section class="mod" id="workbench"><header><h2>The workbench</h2><p>Where everything is.</p></header><div class="body">
+{{shot workbench|The whole EDDY window with the inspector open|Top bar, tool rail, side panel, canvas and, at the bottom right, the clock and zoom.|}}
+<div class="scroll"><table><thead><tr><th>Part</th><th>What it holds</th></tr></thead><tbody>
+<tr><td>Top bar</td><td>The model's title, the guided Showcase, search <kbd>⌘K</kbd>, undo and redo, templates, open <kbd>⌘O</kbd>, export <kbd>⌘S</kbd>, picture <kbd>⌘E</kbd>, side bar <kbd>⌘B</kbd>, light and dark.</td></tr>
+<tr><td>Tool rail</td><td>Add, Inspect, Outline, Map, Review and Theory, with Templates at the bottom. Click the open tool again to close the side panel.</td></tr>
+<tr><td>Side panel</td><td>The tool you chose. Drag its edge to change the width.</td></tr>
+<tr><td>Canvas</td><td>Your model. Blocks run where they stand.</td></tr>
+<tr><td>Dock</td><td>The clock, zoom, fit to view, and the keyboard reference.</td></tr>
+</tbody></table></div>
+<p>On a phone, the rail moves to the bottom and the panel opens above it. Building is easier on a larger screen.</p>
+</div></section>
+
+<section class="mod" id="canvas"><header><h2>The canvas</h2><p>Move, link and select.</p></header><div class="body">
+<div class="scroll"><table><thead><tr><th>To do this</th><th>Do this</th></tr></thead><tbody>
+<tr><td>Move the view</td><td>Drag an empty place, or scroll</td></tr>
+<tr><td>Zoom</td><td><kbd>⌘</kbd> and scroll, or pinch. <kbd>F</kbd> fits the model, <kbd>0</kbd> returns to 100%</td></tr>
+<tr><td>Add a block</td><td>Double-click an empty place and type its name</td></tr>
+<tr><td>Link two blocks</td><td>Drag from the dot on the right edge of one block onto the other</td></tr>
+<tr><td>Add and link at once</td><td>Drag from the dot and let go on an empty place</td></tr>
+<tr><td>Select several</td><td><kbd>⇧</kbd> and drag a box around them</td></tr>
+<tr><td>Move without snapping</td><td>Hold <kbd>alt</kbd> while you drag</td></tr>
+<tr><td>Resize</td><td>Select the block and drag its bottom right corner</td></tr>
+</tbody></table></div>
+<h3>What a link means</h3>
+<ul>
+<li>A <b>double line</b> is a flow of material into or out of a stock.</li>
+<li>A <b>solid arrow</b> is a cause. The sign <b>+</b> means both change in the same direction, and <b>−</b> means they change in opposite directions.</li>
+<li>A <b>dotted arrow</b> was read from an equation. You did not draw it, but the equation uses that name.</li>
+<li>Two short bars across a link mark a <b>delay</b>.</li>
+</ul>
+<p>Select a link and press <kbd>+</kbd>, <kbd>−</kbd>, <kbd>0</kbd> or <kbd>D</kbd> to set its sign, clear it, or mark a delay.</p>
+<p>The circles marked <b>R</b> and <b>B</b> are feedback loops: reinforcing and balancing. EDDY finds and labels them for you.</p>
+</div></section>
+
+<section class="mod" id="add"><header><h2>Add</h2><p>The list of blocks.</p></header><div class="body">
+<div class="split"><div>
+<p>Click a block to add it, or drag it to its place. Press <kbd>/</kbd> to filter the list.</p>
+<ul>
+<li><a href="blocks.html#model"><b>Model</b></a>: stocks, flows, variables, parameters, delays, concepts.</li>
+<li><a href="blocks.html#dynamics"><b>Dynamics</b></a>: equation systems, maps and other systems that run on their own.</li>
+<li><a href="blocks.html#systems"><b>Systems</b></a>: networks, agents, queues, automata.</li>
+<li><a href="blocks.html#operators"><b>Operators</b></a>: change a signal on its way.</li>
+<li><a href="blocks.html#flowchart"><b>Flowchart</b></a>: steps and decisions that really run.</li>
+<li><a href="blocks.html#views"><b>Views</b></a>: the graph.</li>
+<li><a href="blocks.html#notation"><b>Notation</b></a>: notes, frames and maths.</li>
+</ul>
+</div>{{shot panel-add|The Add panel with a filter box and the groups of blocks||panel}}</div>
+</div></section>
+
+<section class="mod" id="inspect"><header><h2>Inspect</h2><p>One block, or the whole model.</p></header><div class="body">
+<h3>With a block selected</h3>
+<div class="split"><div>
+<p>The panel shows the settings of the block first. An equation may use the name of any other element, with the usual functions. A mistake is named under the field.</p>
+<ul>
+<li><b>Input / output</b>: what the block accepts and what it sends.</li>
+<li><b>Connections</b>: every link, its sign and its current value. Add links here without dragging.</li>
+<li><b>Register</b>: owner, status and a target range, for models that people manage together.</li>
+<li><b>Comment</b>: a note for reviewers.</li>
+<li><b>Actions</b>: run it alone, enlarge it, save a figure, a video or a CSV, duplicate, or read its theory.</li>
+</ul>
+<p>Select several blocks to make a <b>submodel</b> or a <b>frame</b>, or to export them as one figure.</p>
+</div>{{shot panel-node|The Inspect panel for a flow: name, equation, where it comes from and goes to, inputs, outputs and connections||panel}}</div>
+<h3>With nothing selected</h3>
+<div class="split"><div>
+<p>The panel shows the settings of the model.</p>
+<ul>
+<li><b>Step dt</b>: how much time passes in each calculation. Smaller is more exact and slower.</li>
+<li><b>Method</b>: use <code>rk4</code> for smooth models, <code>euler</code> when the model has chance or sudden switches, and the stiff method when some parts are far faster than others.</li>
+<li><b>Speed</b> and <b>stop at t</b>: how fast to play, and when to stop.</li>
+<li><b>Random seed</b>: the same seed gives the same run.</li>
+<li><b>Check dt</b>: runs the model again with a smaller step and tells you if the answer moves.</li>
+<li><b>Check units</b>: finds equations whose units do not agree.</li>
+<li><b>Feedback loops</b>: every loop. Click one to light it up on the canvas.</li>
+<li><b>Equations</b>: the whole model as text.</li>
+</ul>
+</div>{{shot panel-model|The Inspect panel for the model: simulation settings, display settings and the list of feedback loops||panel}}</div>
+</div></section>
+
+<section class="mod" id="outline"><header><h2>Outline</h2><p>The model as a list.</p></header><div class="body">
+<div class="split"><div>
+<p>All blocks by kind, with their current values. Click one to go to it. Use the outline when a model is too large to see at once.</p>
+<p>From the keyboard, <kbd>]</kbd> and <kbd>[</kbd> step through the blocks and <kbd>Enter</kbd> opens the inspector.</p>
+</div>{{shot panel-outline|The Outline panel listing the blocks of the model||panel}}</div>
+</div></section>
+
+<section class="mod" id="graph"><header><h2>Graph</h2><p>One block draws every model.</p></header><div class="body">
+<div class="split"><div>
+<p>Link anything into a graph and it picks a fitting view. Choose another in the inspector.</p>
+<div class="scroll"><table><tbody>
+<tr><td>Plot</td><td>Values against time</td></tr>
+<tr><td>Phase plane</td><td>One variable against another, with its fixed points</td></tr>
+<tr><td>Bifurcation</td><td>Where a run settles as one parameter changes</td></tr>
+<tr><td>Cobweb</td><td>The steps of a one-variable map</td></tr>
+<tr><td>Histogram, spectrum, recurrence</td><td>How values are spread, which rhythms they hold, when they come back</td></tr>
+<tr><td>Potential, 3D</td><td>A landscape to roll in, or a path in space</td></tr>
+<tr><td>Matrix, influence map, scenarios</td><td>The structure of the model and its compared runs</td></tr>
+</tbody></table></div>
+<p>Move over a curve to read it. Scroll to zoom, drag to pan, double-click to reset. You can limit the series, set a time window, use a log axis and add observed data as dots.</p>
+</div>{{shot panel-graph|The Inspect panel for a graph: view, series, time window, axis and observed data||panel}}</div>
+<h3 id="calculator">Calculator</h3>
+<p>A graph is also a graphing calculator. Write one expression per line:</p>
+<pre><code>y = x^2                     a function
+y > 2x + 1                  an inequality
+x^2 + y^2 = 9               an implicit curve
+(cos(t), sin(t))            a path
+r = 2 cos(3 theta)          a polar curve
+x1 = [1, 2, 3]              a table column
+y1 ~ m x1 + b               a fit to the table</code></pre>
+<p>Names it does not know become sliders. Zeros, extremes and crossings are marked.</p>
+</div></section>
+
+<section class="mod" id="map"><header><h2>Map</h2><p>The structure of the whole model, and what to do with it.</p></header><div class="body">
+<div class="split"><div>
+<p>The map counts elements, links and loops. <b>Propagation</b> is the share of the model that an average change can reach.</p>
+<ul>
+<li><b>Add matrix</b> and <b>Add influence map</b> put the structure on the canvas as a figure.</li>
+<li><b>Trace</b> shows only what causes the selected element, or only what it affects.</li>
+<li><b>Targets</b> lists the elements with a target range and says which are outside it.</li>
+<li><b>Strength</b> nudges each element in test runs and records how far the others move.</li>
+<li><b>Elements</b> is a table of every element, its role, owner and status.</li>
+</ul>
+</div>{{shot panel-map|The Map panel with the counts of elements, links and loops, trace, targets and scenarios||panel}}</div>
+<h3 id="scenarios">Scenarios</h3>
+<p>Set the sliders and press <b>Save current</b>. Do it again for the next case. Then run them all from time 0 and compare them in one graph. A scenario can also replace an equation or switch an element off. If parameters have an uncertainty, set <b>runs each</b> above 1 and each scenario gets a range as well as a line.</p>
+<h3 id="best">Find the best</h3>
+<div class="split"><div>
+<p>State a goal, such as <code>mean(cost)</code> as small as possible. Add limits, one per line, such as <code>mean(desk_waiting) &lt;= 1</code>. Tick the parameters that may change, and press <b>Search</b>.</p>
+<p>If the model has chance in it, the limits must hold in the share of runs you ask for. The winner is then tested on new runs that the search did not see.</p>
+<p>Try it in <a href="tutorials.html#helpdesk">the help desk tutorial</a>.</p>
+</div>{{shot panel-best|The Find the best section: goal, limits, runs per choice and the parameters that may change||panel}}</div>
+<h3 id="fit">Fit to data</h3>
+<div class="split"><div>
+<p>Load a CSV with time in the first column and one series in each other column. Say what each column measures, tick what the data should decide, and press <b>Fit</b>.</p>
+<p>Each value comes back with a 95% range, or with a warning when the data does not settle it. <b>Hold back</b> keeps the last part of the data out of the fit, to test the prediction.</p>
+<p>Try it in <a href="tutorials.html#lynx">the lynx and hare tutorial</a>.</p>
+</div>{{shot panel-fit|The Fit to data section: pasted data, what each column measures and the parameters to fit||panel}}</div>
+</div></section>
+
+<section class="mod" id="submodels"><header><h2>Submodels</h2><p>Build a part once, use it many times.</p></header><div class="body">
+<div class="split"><div>
+<p>Select some blocks and press <b>Submodel</b>. They become one block with inputs. Double-click to go inside.</p>
+<ul>
+<li>Duplicate the block to get another copy. A change inside reaches every copy.</li>
+<li>Each copy has its own inputs and starting values.</li>
+<li><b>Replace an equation in this copy</b> changes one copy only.</li>
+<li><b>Make separate</b> cuts a copy loose. <b>Ungroup</b> puts the blocks back on the canvas.</li>
+</ul>
+<p>Read a value inside a copy by joining the names: <code>retailer_orders</code>.</p>
+</div>{{shot panel-sub|The Inspect panel for a submodel copy: its inputs, starting values and replaced equations||panel}}</div>
+</div></section>
+
+<section class="mod" id="review"><header><h2>Review</h2><p>Comments, versions and sharing.</p></header><div class="body">
+<div class="split"><div>
+<ul>
+<li><b>Comments</b> belong to a block or to the whole model. They stay inside the model: nobody sees them until you send it.</li>
+<li><b>Save version</b> keeps a named state. You can list what changed since then, and go back.</li>
+<li><b>Copy link</b> packs the whole model into a web address.</li>
+<li><b>Save file</b> also carries every version.</li>
+<li><b>Combine with a file</b> merges a colleague's copy. When both of you changed the same thing, you choose.</li>
+</ul>
+<p>There is no server, so there are no accounts and no live editing.</p>
+</div>{{shot panel-review|The Review panel with comments, versions and sharing||panel}}</div>
+</div></section>
+
+<section class="mod" id="theory"><header><h2>Theory</h2><p>What the selected block means.</p></header><div class="body">
+<div class="split"><div>
+<p>Select a block and open Theory to read the idea, the equation, how to read its picture, something to try, and a source. Open <b>Math formulation</b> for the full equations.</p>
+<p>With nothing selected, the panel shows the main ideas of complexity. The <b>Docs</b> link at the top right brings you to this site. The <a href="theory.html">theory page</a> tells the longer story.</p>
+</div>{{shot panel-theory|The Theory panel for a flow, with its idea, equation and a figure||panel}}</div>
+</div></section>
+
+<section class="mod" id="templates"><header><h2>Templates</h2><p>Worked models to run and take apart.</p></header><div class="body">
+<div class="split"><div>
+<p>Search by name or idea, or choose a subject. Opening a template replaces the canvas. <kbd>⌘Z</kbd> brings your own model back.</p>
+<p>The <a href="files.html#templates">full list</a> has a link to each one.</p>
+</div>{{shot templates|The Templates panel with a search box, subjects and previews||panel}}</div>
+</div></section>
+
+<section class="mod" id="figures"><header><h2>Figures</h2><p>Pictures for papers and slides.</p></header><div class="body">
+<p>Select a graph and press <kbd>⌘E</kbd>. You get the figure, not a screenshot of the block: title, axis names, legend, and a caption with the parameters and the time. It is one journal column wide (89 mm) at 600 dpi.</p>
+<p>Select several graphs first to get one page with lettered parts. <kbd>⌘⇧E</kbd> saves the canvas as you see it. Graphs also save as CSV.</p>
+</div></section>
+
+<section class="mod" id="keys"><header><h2>Keys</h2><p>Press the keyboard button in the dock to see them in the app.</p></header><div class="body">
+<div class="scroll"><table><tbody>
+<tr><td><kbd>space</kbd></td><td>Run or pause</td></tr>
+<tr><td><kbd>⇧R</kbd></td><td>Reset to time 0</td></tr>
+<tr><td><kbd>⌘K</kbd></td><td>Search blocks and models</td></tr>
+<tr><td><kbd>tab</kbd></td><td>Quick add at the pointer</td></tr>
+<tr><td><kbd>⌘Z</kbd> <kbd>⌘⇧Z</kbd></td><td>Undo, redo</td></tr>
+<tr><td><kbd>⌘D</kbd> <kbd>⌘A</kbd> <kbd>⌘C</kbd></td><td>Duplicate, select all, copy</td></tr>
+<tr><td><kbd>del</kbd></td><td>Delete the selected blocks or link</td></tr>
+<tr><td><kbd>F</kbd> <kbd>0</kbd> <kbd>+</kbd> <kbd>−</kbd></td><td>Fit, 100%, zoom in, zoom out</td></tr>
+<tr><td><kbd>G</kbd></td><td>Put a frame around the selection</td></tr>
+<tr><td><kbd>⌘S</kbd> <kbd>⌘O</kbd></td><td>Save a file, open a file</td></tr>
+<tr><td><kbd>⌘E</kbd> <kbd>⌘⇧E</kbd></td><td>Figure of the selection, picture of the view</td></tr>
+<tr><td><kbd>⌘B</kbd></td><td>Show or hide the side panel</td></tr>
+</tbody></table></div>
+<h3>Add with one letter</h3>
+<p>The block appears at the pointer. If a block is selected, the new one is linked to it.</p>
+<p><kbd>s</kbd> stock · <kbd>f</kbd> flow · <kbd>v</kbd> variable · <kbd>p</kbd> parameter · <kbd>c</kbd> concept · <kbd>o</kbd> ODE · <kbd>m</kbd> map · <kbd>k</kbd> network · <kbd>a</kbd> automaton · <kbd>r</kbd> RNN · <kbd>l</kbd> landscape · <kbd>n</kbd> note · <kbd>g</kbd> frame</p>
+<p>Graphs: <kbd>t</kbd> plot · <kbd>h</kbd> phase · <kbd>b</kbd> bifurcation · <kbd>w</kbd> cobweb · <kbd>d</kbd> histogram · <kbd>u</kbd> potential · <kbd>q</kbd> spectrum · <kbd>e</kbd> recurrence</p>
+</div></section>

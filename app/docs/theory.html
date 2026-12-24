@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<!-- Written by scripts/docs.mjs from docs/site/theory.html. Edit that file, not this one. -->
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Complex systems theory, with live figures</title>
+<meta name="description" content="The theory behind EDDY in plain words: state space, stocks, feedback, delay, control, tipping points, chaos, networks, synchrony, epidemics, queues, strategy, cybernetics, archetypes and data fitting.">
+<link rel="canonical" href="https://a12n4v.github.io/eddy/docs/theory.html">
+<link rel="icon" href="../brand/eddy_mark.svg" type="image/svg+xml">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="EDDY">
+<meta property="og:title" content="Complex systems theory, with live figures">
+<meta property="og:description" content="The theory behind EDDY in plain words: state space, stocks, feedback, delay, control, tipping points, chaos, networks, synchrony, epidemics, queues, strategy, cybernetics, archetypes and data fitting.">
+<meta property="og:url" content="https://a12n4v.github.io/eddy/docs/theory.html">
+<meta property="og:image" content="https://a12n4v.github.io/eddy/brand/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Complex systems theory, with live figures","description":"The theory behind EDDY in plain words: state space, stocks, feedback, delay, control, tipping points, chaos, networks, synchrony, epidemics, queues, strategy, cybernetics, archetypes and data fitting.","url":"https://a12n4v.github.io/eddy/docs/theory.html","isPartOf":{"@type":"WebSite","name":"EDDY","url":"https://a12n4v.github.io/eddy/"}}</script>
+<script>try{document.documentElement.dataset.theme=localStorage.getItem('eddy-docs-theme')||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light')}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400..700&family=JetBrains+Mono:wght@400..800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="docs.css?v=ed64122b">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the text</a>
+<div class="spine" aria-hidden="true">EDDY</div>
+<div class="page">
+<div class="top"><a class="mark" href="./" aria-label="EDDY docs"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M12.2,17.7 L14.2,15.5 L16.3,13.7 L18.7,12.1 L21.2,10.8 L23.8,9.8 L26.5,9.1 L29.3,8.8 L32.0,8.8 L34.8,9.1 L37.4,9.7 L39.9,10.6 L42.3,11.9 L44.6,13.3 L46.6,15.1 L48.3,17.0 L49.9,19.1 L51.1,21.4 L52.1,23.8 L52.7,26.3 L53.1,28.8 L53.2,31.3 L53.0,33.8 L52.4,36.2 L51.6,38.5 L50.6,40.7 L49.3,42.8 L47.8,44.6 L46.0,46.3 L44.2,47.7 L42.1,48.8 L40.0,49.8 L37.8,50.4 L35.6,50.8 L33.3,50.9 L31.1,50.7 L28.9,50.3 L26.8,49.7 L24.9,48.8 L23.0,47.7 L21.4,46.3 L19.9,44.9 L18.6,43.2 L17.5,41.5 L16.7,39.6 L16.1,37.7 L15.7,35.7 L15.6,33.8 L15.7,31.8 L16.0,30.0 L16.6,28.1 L17.3,26.4 L18.3,24.8 L19.4,23.4 L20.6,22.1 L22.0,21.0 L23.5,20.1 L25.0,19.4 L26.7,18.8 L28.3,18.5 L29.9,18.4 L31.5,18.5 L33.1,18.7 L34.6,19.2 L36.0,19.8 L37.3,20.6 L38.5,21.4 L39.5,22.5 L40.4,23.6 L41.1,24.8 L41.7,26.0 L42.1,27.3 L42.4,28.6 L42.4,29.8 L42.4,31.1 L42.1,32.3 L41.8,33.4 L41.3,34.4 L40.7,35.4 L40.0,36.2 L39.3,36.9 L43.5,41.7 L44.8,40.3 L45.9,38.8 L46.8,37.2 L47.5,35.4 L48.0,33.5 L48.3,31.6 L48.3,29.7 L48.1,27.7 L47.6,25.7 L46.9,23.8 L46.0,22.0 L44.8,20.3 L43.4,18.7 L41.9,17.3 L40.1,16.1 L38.3,15.1 L36.2,14.3 L34.1,13.8 L32.0,13.5 L29.8,13.5 L27.5,13.8 L25.4,14.3 L23.2,15.1 L21.2,16.1 L19.3,17.4 L17.6,18.9 L16.0,20.6 L14.7,22.5 L13.5,24.6 L12.7,26.8 L12.0,29.1 L11.7,31.5 L11.7,33.9 L11.9,36.3 L12.4,38.7 L13.2,41.0 L14.3,43.2 L15.7,45.3 L17.3,47.2 L19.1,49.0 L21.2,50.5 L23.4,51.7 L25.7,52.7 L28.2,53.4 L30.7,53.9 L33.3,54.0 L35.9,53.8 L38.5,53.3 L41.0,52.4 L43.4,51.3 L45.7,49.9 L47.8,48.3 L49.7,46.4 L51.4,44.2 L52.8,41.9 L53.9,39.4 L54.7,36.8 L55.2,34.1 L55.4,31.3 L55.3,28.6 L54.8,25.8 L54.0,23.1 L52.9,20.5 L51.5,18.1 L49.8,15.8 L47.8,13.7 L45.6,11.9 L43.2,10.4 L40.6,9.1 L37.9,8.1 L35.0,7.5 L32.1,7.2 L29.2,7.3 L26.3,7.7 L23.4,8.4 L20.6,9.5 L18.0,10.9 L15.5,12.7 L13.3,14.7 L11.3,16.9Z" fill="currentColor"/>
+<path d="M36.2,44.0 L37.7,35.2 L45.1,43.4Z" fill="currentColor"/>
+<circle cx="11.8" cy="17.3" r="6.0" fill="none" stroke="currentColor" stroke-width="3.0"/>
+<circle cx="32.0" cy="32.0" r="2.8" fill="currentColor"/></svg><b>EDDY</b></a>
+<nav aria-label="Documentation"><a href="./">Overview</a><a href="interface.html">Interface</a><a href="tutorials.html">Tutorials</a><a href="theory.html" aria-current="page">Theory</a><a href="blocks.html">Blocks</a><a href="files.html">Files</a></nav>
+<button class="theme" type="button" aria-label="Switch between light and dark"></button><a class="cta" href="../">Open EDDY</a></div>
+<main id="main" class="wrap">
+<div class="hero"><h1 aria-label="Theory"><span style="--i:0">t</span><span style="--i:1">h</span><span style="--i:2">e</span><span style="--i:3">o</span><span style="--i:4">r</span><span style="--i:5">y</span><span class="c" style="--i:6" aria-hidden="true">_</span></h1><p class="lede">The ideas behind the models, in plain words. Move the sliders, then open a model that shows the same thing at full size. Each section names its sources.</p>
+<ul class="toc"><li><a href="#state">State and rule</a></li><li><a href="#stocks">Stocks and growth</a></li><li><a href="#delay">Delay</a></li><li><a href="#control">Control</a></li><li><a href="#tipping">Tipping points</a></li><li><a href="#chaos">Chaos</a></li><li><a href="#networks">Networks</a></li><li><a href="#emergence">Order from many parts</a></li><li><a href="#spread">Spread</a></li><li><a href="#queues">Queues</a></li><li><a href="#strategy">Strategy</a></li><li><a href="#cybernetics">Cybernetics</a></li><li><a href="#archetypes">Patterns that repeat</a></li><li><a href="#fitting">Models and data</a></li><li><a href="#method">How to build a model</a></li></ul></div>
+<section class="mod" id="state"><header><h2>State and rule</h2><p>What a dynamical system is.</p></header><div class="body">
+<p>A dynamical system has two parts. The <b>state</b> is everything you must know now to work out what comes next. The <b>rule</b> turns the state into its change.</p>
+<pre class="eq">dx/dt = f(x)          smooth time
+x(t+1) = f(x(t))      steps</pre>
+<p>Draw the state as a point and the rule moves it along a path. If the rule is smooth and fixed, two paths never cross, since each point has only one future. That limits what can happen in the long run:</p>
+<ul>
+<li>a <b>fixed point</b>: the system rests;</li>
+<li>a <b>limit cycle</b>: it repeats, and returns to the same rhythm after a push;</li>
+<li>a <b>strange attractor</b>: it never repeats, yet stays inside one shape. In smooth time this needs three variables or more.</li>
+</ul>
+<p>The set of starting points that lead to one of these is its <b>basin</b>. A system with two basins has two futures, and history decides between them.</p>
+<p><b>Near a fixed point</b>, replace the rule by its slope. In one dimension, a negative slope pulls back and a positive one pushes away. In more dimensions, the eigenvalues of the slope matrix say the same, and complex ones add a rotation.</p>
+<p><a class="open" href="../#tpl=Van%20der%20Pol&amp;run=1" target="_blank" rel="noopener">A limit cycle</a> <a class="open" href="../#tpl=Genetic%20toggle%20switch&amp;run=1" target="_blank" rel="noopener">Two basins</a></p>
+<p class="src">Strogatz, <i>Nonlinear Dynamics and Chaos</i>, ch. 2, 5–7. Ashby, <i>An Introduction to Cybernetics</i>, part I.</p>
+</div></section>
+
+<section class="mod" id="stocks"><header><h2>Stocks and growth</h2><p>Where systems keep their memory.</p></header><div class="body">
+<p>A <b>stock</b> is an amount you could count if time stopped: water, cash, people, trust. A <b>flow</b> is a rate that changes it. Only flows change a stock, so a stock cannot jump. It carries the past into the present.</p>
+<pre class="eq">stock(t) = stock(0) + ∫ (inflow − outflow) dt</pre>
+<p>A common mistake is to expect a stock to follow its inflow. It does not. A stock peaks when inflow equals outflow, not when the inflow peaks. Debt still grows while the deficit shrinks.</p>
+<p>Two loops and their mix explain most curves:</p>
+<figure class="demo" data-demo="growth"><canvas role="img" aria-label="Three curves: exponential growth, approach to a goal, and an S-shaped curve"></canvas><div class="ctl"></div><figcaption>Three basic shapes. Growth starts at 5, and the limit is 100.</figcaption></figure>
+<div class="scroll"><table><thead><tr><th>Loop</th><th>Rule</th><th>Useful number</th></tr></thead><tbody>
+<tr><td>Reinforcing (R)</td><td>change = g × S</td><td>doubles every 0.69 / g</td></tr>
+<tr><td>Balancing (B)</td><td>change = (goal − S) / τ</td><td>95% of the gap is closed after 3 τ</td></tr>
+<tr><td>Both</td><td>change = g × S × (1 − S / K)</td><td>steepest at half of K</td></tr>
+</tbody></table></div>
+<p><b>To find the type of a loop</b>, count its negative links. An even number makes it reinforcing, an odd number balancing. Reinforcing does not mean good, and balancing does not mean stable.</p>
+<p><a class="open" href="../#tpl=Logistic%20growth&amp;run=1" target="_blank" rel="noopener">Logistic growth</a> <a class="open" href="../#tpl=Bass%20diffusion&amp;run=1" target="_blank" rel="noopener">Bass diffusion</a></p>
+<p class="src">Sterman, <i>Business Dynamics</i>, ch. 5–9. Try it: <a href="tutorials.html#growth">your first model</a>.</p>
+</div></section>
+
+<section class="mod" id="delay"><header><h2>Delay</h2><p>Why good corrections overshoot.</p></header><div class="body">
+<p>A balancing loop that acts on old information keeps correcting after the goal is reached. Take the simplest case, a correction of strength g that is τ late:</p>
+<pre class="eq">dy/dt = −g × y(t − τ)</pre>
+<figure class="demo" data-demo="delay"><canvas role="img" aria-label="The error over time for a balancing loop with a delay"></canvas><div class="ctl"></div><figcaption>Only the product of gain and delay matters for the shape.</figcaption></figure>
+<p>Below g τ = 1/e, about 0.37, it settles smoothly. Below π/2, about 1.57, it overshoots and settles. Above that, each swing is larger than the last. At the edge, one swing takes four delays.</p>
+<p>So there are two cures: <b>shorten the delay</b>, or <b>correct more gently</b>. Reacting harder to a late signal makes it worse. A third is to count what is already on its way.</p>
+<p>In a supply chain, each firm adds its own delay and the swings grow from firm to firm. If a firm forecasts with an average of the last p periods and waits L periods for goods, the variance of its orders is larger than that of its demand by at least</p>
+<pre class="eq">1 + 2L/p + 2L²/p²</pre>
+<p><a class="open" href="../#tpl=Goal%20seeking%20with%20delay&amp;run=1" target="_blank" rel="noopener">Goal seeking with delay</a> <a class="open" href="../#tpl=Beer%20distribution%20game&amp;run=1" target="_blank" rel="noopener">Beer distribution game</a></p>
+<p class="src">Sterman, ch. 11 and 17. Chen, Drezner, Ryan and Simchi-Levi, <i>Management Science</i> (2000). Try it: <a href="tutorials.html#stockroom">the stockroom</a>.</p>
+</div></section>
+
+<section class="mod" id="control"><header><h2>Control</h2><p>Hold a system where you want it.</p></header><div class="body">
+<p>A controller measures, compares with a goal, and acts on the difference. This lets it reject disturbances that it never sees directly. The usual controller adds three terms:</p>
+<ul>
+<li><b>Proportional</b>: act on the error now. Alone, it often stops short of the goal.</li>
+<li><b>Integral</b>: act on the error so far. It removes that last gap, but adds overshoot.</li>
+<li><b>Derivative</b>: act on where the error is heading. It calms swings, but amplifies noise.</li>
+</ul>
+<p><b>There is no free win.</b> With S the share of a disturbance that gets through, and T the share of sensor noise that gets through, S + T = 1 at every frequency. A loop cannot ignore both.</p>
+<h3>Requisite variety</h3>
+<p>Ashby put a limit on every regulator. It needs at least as many different responses as the disturbances demand. If 8 kinds of trouble meet 4 responses, at least 2 different outcomes remain. A manager with one tool for every problem meets this law daily.</p>
+<pre class="eq">variety of outcomes ≥ variety of disturbances / variety of responses</pre>
+<p>Conant and Ashby added that the simplest best regulator of a system behaves as a <b>model</b> of it. That is a reason to build models at all.</p>
+<p><a class="open" href="../#tpl=Thermostat%3A%20relay%20vs%20PID&amp;run=1" target="_blank" rel="noopener">Thermostat: relay vs PID</a> <a class="open" href="../#tpl=PID%20loop%20with%20dead%20time&amp;run=1" target="_blank" rel="noopener">PID loop with dead time</a></p>
+<p class="src">Ashby, <i>An Introduction to Cybernetics</i>, ch. 11. Wiener, <i>Cybernetics</i>, ch. 4. Conant and Ashby (1970). Try it: <a href="tutorials.html#thermostat">a slow sensor</a>.</p>
+</div></section>
+
+<section class="mod" id="tipping"><header><h2>Tipping points</h2><p>Small change, new behaviour.</p></header><div class="body">
+<p>Move a parameter slowly and most systems change slowly. At a <b>bifurcation</b>, the set of possible long-run states itself changes.</p>
+<div class="scroll"><table><thead><tr><th>Name</th><th>What happens</th><th>Example</th></tr></thead><tbody>
+<tr><td>Fold</td><td>A stable state meets an unstable one and both vanish: a jump</td><td>ice sheets, collapse of a fishery</td></tr>
+<tr><td>Transcritical</td><td>Two states swap stability</td><td>an epidemic at R₀ = 1</td></tr>
+<tr><td>Pitchfork</td><td>One state splits into two</td><td>a group that takes sides</td></tr>
+<tr><td>Hopf</td><td>A rest state starts to oscillate</td><td>a neuron that begins to fire</td></tr>
+</tbody></table></div>
+<p>After a fold, moving the parameter back a little does not bring the old state back. You must go much further. This is <b>hysteresis</b>, and it is why prevention is cheaper than repair.</p>
+<h3>Early warning</h3>
+<p>Near a fold a system recovers ever more slowly from small shocks. With recovery rate λ and noise σ, its variance grows as σ²/2λ, and each value looks more like the one before. The signal has limits: it can miss a sudden shock, and it can appear without any tipping point.</p>
+<p><a class="open" href="../#tpl=Ice%E2%80%93albedo%20tipping%20point&amp;run=1" target="_blank" rel="noopener">Ice–albedo tipping point</a> <a class="open" href="../#tpl=Pitchfork%20bifurcation&amp;run=1" target="_blank" rel="noopener">Pitchfork bifurcation</a> <a class="open" href="../#tpl=Hopf%3A%20Brusselator&amp;run=1" target="_blank" rel="noopener">Hopf: Brusselator</a></p>
+<p class="src">Strogatz, ch. 3 and 8. Scheffer et al., <i>Nature</i> (2009). Try it: <a href="tutorials.html#overload">a service that cannot recover</a>.</p>
+</div></section>
+
+<section class="mod" id="chaos"><header><h2>Chaos</h2><p>Fixed rules, no long forecast.</p></header><div class="body">
+<p>A chaotic system has no chance in it. The same start gives the same run. But two starts that almost agree move apart exponentially, and you never know a start exactly.</p>
+<figure class="demo" data-demo="lorenz"><canvas role="img" aria-label="Two runs of the Lorenz system from almost the same start"></canvas><div class="ctl"></div><figcaption>Lorenz equations, twice. The second run starts a little to the side.</figcaption></figure>
+<p>If differences grow at rate λ, a start known to δ₀ gives useful forecasts up to</p>
+<pre class="eq">T ≈ (1/λ) ln(tolerance / δ₀)</pre>
+<p>The logarithm is the bad news: each tenfold gain in precision adds the same fixed time. For the Lorenz system λ is about 0.906, so it adds about 2.5 time units.</p>
+<h3>The road to chaos</h3>
+<figure class="demo" data-demo="logistic"><canvas role="img" aria-label="Bifurcation diagram of the logistic map with a line at the chosen r"></canvas><div class="ctl"></div><figcaption>The logistic map, x′ = r x (1 − x). Grey: all long-run values for each r. Orange: the r you chose.</figcaption></figure>
+<p>One value splits into 2, then 4, then 8, ever sooner. The gaps between splits shrink by a factor that tends to 4.669, the same for a whole class of maps. Chaos begins near r = 3.57.</p>
+<p>A forecast of one path fails, but the shape of the attractor and its averages can still be known. That is the difference between weather and climate.</p>
+<p><a class="open" href="../#tpl=Lorenz%20in%203D&amp;run=1" target="_blank" rel="noopener">Lorenz in 3D</a> <a class="open" href="../#tpl=Logistic%20map&amp;run=1" target="_blank" rel="noopener">Logistic map</a> <a class="open" href="../#tpl=Reservoir%20computer%20forecasts%20Lorenz&amp;run=1" target="_blank" rel="noopener">Reservoir computer forecasts Lorenz</a></p>
+<p class="src">Lorenz (1963). Feigenbaum (1978). Strogatz, ch. 9–10. Try it: <a href="tutorials.html#butterfly">two skies</a>.</p>
+</div></section>
+
+<section class="mod" id="networks"><header><h2>Networks</h2><p>The pattern of links.</p></header><div class="body">
+<p>Averages hide who is linked to whom. Three patterns recur:</p>
+<ul>
+<li><b>Random</b>: most nodes have about the same number of links.</li>
+<li><b>Small world</b>: friends know each other, and a few long links make every path short.</li>
+<li><b>Scale-free</b>: new nodes prefer nodes that already have many links, so a few hubs appear. In the basic model, the share of nodes with k links falls as k⁻³.</li>
+</ul>
+<p>For spread on a network, the number that counts is Λ, the largest eigenvalue of its link matrix. Something spreads when infection ÷ recovery exceeds about 1/Λ. Hubs raise Λ, so they lower the threshold. Protecting hubs does more than protecting random people.</p>
+<p><b>Be careful with power laws.</b> Many claimed ones fit another skewed curve equally well. Test them before you build on them.</p>
+<h3>Large is not always stable</h3>
+<p>May showed that a random community of n species, with a share C of them linked at strength σ, is stable only if σ√(nC) is below the self-limiting of each species. Real communities last because their links are not random.</p>
+<p><a class="open" href="../#tpl=SIS%20epidemic%20on%20scale-free&amp;run=1" target="_blank" rel="noopener">SIS epidemic on scale-free</a> <a class="open" href="../#tpl=Voter%20model%20on%20grid&amp;run=1" target="_blank" rel="noopener">Voter model on grid</a></p>
+<p class="src">Watts and Strogatz (1998). Barabási and Albert (1999). May (1972). Clauset, Shalizi and Newman (2009). Try it: <a href="tutorials.html#contagion">two networks</a>.</p>
+</div></section>
+
+<section class="mod" id="emergence"><header><h2>Order from many parts</h2><p>Nobody is in charge.</p></header><div class="body">
+<p>Simple parts that react to their neighbours can produce order that no part contains. Fireflies flash together, birds turn as one, spins line up.</p>
+<p>In the Kuramoto model, each clock has its own speed and is pulled towards the others with strength K. Synchrony r runs from 0, no order, to 1, all together.</p>
+<figure class="demo" data-demo="kuramoto"><canvas role="img" aria-label="Synchrony against coupling strength, zero up to a threshold and rising above it"></canvas><div class="ctl"></div><figcaption>A very large group whose speeds follow a Lorentz curve of width 1. The threshold is K = 2.</figcaption></figure>
+<p>Nothing happens until K passes a threshold. Then order appears. Physicists call this a <b>phase transition</b>. The Ising model of a magnet has one at temperature 2.269. At that point patches of every size exist, and a small push can travel anywhere.</p>
+<p>Some models, like the sandpile, move to such a point by themselves. Whether brains, quakes or markets do so is still debated.</p>
+<p><a class="open" href="../#tpl=Kuramoto%20synchrony&amp;run=1" target="_blank" rel="noopener">Kuramoto synchrony</a> <a class="open" href="../#tpl=Ising%20criticality&amp;run=1" target="_blank" rel="noopener">Ising criticality</a> <a class="open" href="../#tpl=Flocking&amp;run=1" target="_blank" rel="noopener">Flocking</a> <a class="open" href="../#tpl=Sandpile%20(SOC)&amp;run=1" target="_blank" rel="noopener">Sandpile (SOC)</a></p>
+<p class="src">Kuramoto (1984). Onsager (1944). Bak, Tang and Wiesenfeld (1987). Vicsek et al. (1995).</p>
+</div></section>
+
+<section class="mod" id="spread"><header><h2>Spread</h2><p>Disease, news, products.</p></header><div class="body">
+<p>In the SIR model, each infected person infects β others per day and is ill for 1/γ days. Their product is the number that decides everything:</p>
+<pre class="eq">R₀ = β / γ</pre>
+<figure class="demo" data-demo="sir"><canvas role="img" aria-label="Healthy and infected shares over time in an SIR epidemic"></canvas><div class="ctl"></div><figcaption>Blue: still healthy. Orange: infected.</figcaption></figure>
+<div class="scroll"><table><tbody>
+<tr><td>It grows if</td><td>R₀ > 1</td></tr>
+<tr><td>Most ill at once</td><td>1 − (1 + ln R₀) / R₀</td></tr>
+<tr><td>Immune share that stops growth</td><td>1 − 1/R₀</td></tr>
+</tbody></table></div>
+<p>The formulas assume that everyone meets everyone. Age, homes, travel and changing behaviour all move the numbers, which is why EDDY also has versions by age, by agent and by network.</p>
+<p>Products spread in much the same way, with one more route: some people buy without having met a user. That is the Bass model.</p>
+<p><a class="open" href="../#tpl=One%20epidemic%2C%20three%20kinds%20of%20model&amp;run=1" target="_blank" rel="noopener">One epidemic, three kinds of model</a> <a class="open" href="../#tpl=Epidemic%20by%20age%2C%20with%20hospitals&amp;run=1" target="_blank" rel="noopener">Epidemic by age, with hospitals</a></p>
+<p class="src">Kermack and McKendrick (1927). Bass (1969). Sterman, ch. 9. Try it: <a href="tutorials.html#epidemic">a lockdown</a>.</p>
+</div></section>
+
+<section class="mod" id="queues"><header><h2>Queues</h2><p>Why the last bit of capacity costs so much.</p></header><div class="body">
+<p>When work arrives at random, waiting does not grow in step with load. For one server and random service times:</p>
+<pre class="eq">wait = ρ / (1 − ρ) × service time</pre>
+<figure class="demo" data-demo="queue"><canvas role="img" aria-label="Waiting time against load, rising steeply near full load"></canvas><div class="ctl"></div><figcaption>At 50% load you wait one service time. At 90%, nine.</figcaption></figure>
+<p>A team planned to be 100% busy has an endless queue. Spare time is what absorbs chance.</p>
+<p><b>Little's law</b> holds for almost any steady queue: the number in the system equals the arrival rate times the time spent in it. With 20 open tasks and 4 finished a week, a new task takes 5 weeks. To finish sooner, start less.</p>
+<p><a class="open" href="../#tpl=Contact%20centre%20staffing&amp;run=1" target="_blank" rel="noopener">Contact centre staffing</a> <a class="open" href="../#tpl=Staffing%20at%20the%20lowest%20cost&amp;run=1" target="_blank" rel="noopener">Staffing at the lowest cost</a></p>
+<p class="src">Erlang (1917). Little (1961). Try it: <a href="tutorials.html#helpdesk">the help desk</a>.</p>
+</div></section>
+
+<section class="mod" id="strategy"><header><h2>Strategy</h2><p>When the parts think.</p></header><div class="body">
+<p>People and firms respond to each other, and to your policy. Game theory asks where that stops. In a <b>Nash equilibrium</b> nobody gains by changing alone. It need not be good for anyone: in the prisoner's dilemma, both sides choose the worse result.</p>
+<ul>
+<li><b>Repeat the game</b> and cooperation can last, if the future matters enough and cheating is noticed.</li>
+<li><b>Let strategies evolve</b> and those that do better than average spread. This can settle, or circle for ever, as in rock, paper, scissors.</li>
+<li><b>Expect a reply.</b> An arms race is two sides that each answer the other. A bank run is a sound choice for every single depositor.</li>
+</ul>
+<p>Before you trust a policy test, ask who in the model would act differently once the policy exists.</p>
+<p><a class="open" href="../#tpl=Rock%E2%80%93paper%E2%80%93scissors&amp;run=1" target="_blank" rel="noopener">Rock–paper–scissors</a> <a class="open" href="../#tpl=Richardson%20arms%20race&amp;run=1" target="_blank" rel="noopener">Richardson arms race</a> <a class="open" href="../#tpl=SVB%20bank%20run%20(2023)&amp;run=1" target="_blank" rel="noopener">SVB bank run (2023)</a></p>
+<p class="src">Nash (1950). Axelrod, <i>The Evolution of Cooperation</i> (1984). Richardson (1960).</p>
+</div></section>
+
+<section class="mod" id="cybernetics"><header><h2>Cybernetics</h2><p>Regulation in machines, animals and firms.</p></header><div class="body">
+<p>Cybernetics studies how systems steer themselves, whatever they are made of.</p>
+<div class="scroll"><table><tbody>
+<tr><td>Wiener</td><td>Purpose can be explained by feedback. Control and communication are one subject.</td></tr>
+<tr><td>Ashby</td><td>Treat the system as a black box and study what it does. An <b>ultrastable</b> system changes its own settings, at random if it must, until it is stable again.</td></tr>
+<tr><td>Simon</td><td>Complex things that last are built from parts that are strong inside and weakly linked. You can then study a part on its own, for a while.</td></tr>
+<tr><td>von Foerster</td><td>The observer is part of the system. A model says something about the person who drew its boundary.</td></tr>
+<tr><td>Beer</td><td>The purpose of a system is what it does, not what it says it does.</td></tr>
+</tbody></table></div>
+<h3>The Viable System Model</h3>
+<p>Beer asked what any organisation needs in order to survive. His answer is five functions:</p>
+<div class="scroll"><table><thead><tr><th>System</th><th>Job</th><th>If it is missing</th></tr></thead><tbody>
+<tr><td>1</td><td>Do the work</td><td>nothing is produced</td></tr>
+<tr><td>2</td><td>Stop the units from getting in each other's way</td><td>clashes, swings between units</td></tr>
+<tr><td>3</td><td>Run the present: share out resources, check results</td><td>units drift apart. Its direct check, 3*, finds what reports leave out</td></tr>
+<tr><td>4</td><td>Watch the outside and the future</td><td>a change in the market comes as a surprise</td></tr>
+<tr><td>5</td><td>Decide who we are, and balance 3 against 4</td><td>no direction, endless argument</td></tr>
+</tbody></table></div>
+<p>The model is <b>recursive</b>: each unit in System 1 is itself a viable system with the same five functions. Alarms may skip every level and go straight to the top. Teams of software agents have the same needs, which makes this a useful checklist for them too.</p>
+<p><a class="open" href="../#tpl=Ashby%20homeostat&amp;run=1" target="_blank" rel="noopener">Ashby homeostat</a> <a class="open" href="../#tpl=Viable%20System%20Model%20(Beer)&amp;run=1" target="_blank" rel="noopener">Viable System Model (Beer)</a> <a class="open" href="../#tpl=Agent%20team%20pipeline&amp;run=1" target="_blank" rel="noopener">Agent team pipeline</a></p>
+<p class="src">Wiener, <i>Cybernetics</i> and <i>The Human Use of Human Beings</i>. Ashby, <i>Design for a Brain</i>. Simon, <i>The Sciences of the Artificial</i>, ch. 8. von Foerster, <i>Observing Systems</i>. Beer, <i>Brain of the Firm</i>.</p>
+</div></section>
+
+<section class="mod" id="archetypes"><header><h2>Patterns that repeat</h2><p>Eight traps, and where to push.</p></header><div class="body">
+<div class="scroll"><table><thead><tr><th>Trap</th><th>What happens</th><th>Way out</th></tr></thead><tbody>
+<tr><td>Limits to growth</td><td>Growth slows, and people push harder</td><td>Loosen the limit instead</td></tr>
+<tr><td>Fixes that fail</td><td>A quick fix has a late side effect that brings the problem back</td><td>Count the side effect, treat the cause</td></tr>
+<tr><td>Shifting the burden</td><td>Relief removes the wish, then the ability, to cure</td><td>Use relief only to buy time for the cure</td></tr>
+<tr><td>Eroding goals</td><td>The goal is lowered to meet the result</td><td>Tie the goal to something outside</td></tr>
+<tr><td>Escalation</td><td>Each side answers the other</td><td>One side stops, or both agree on a limit</td></tr>
+<tr><td>Success to the successful</td><td>The winner gets the means to win again</td><td>Share out by need or potential</td></tr>
+<tr><td>Tragedy of the commons</td><td>Each user gains, and all lose the resource</td><td>Make the cost visible, agree on rules</td></tr>
+<tr><td>Growth and underinvestment</td><td>Weak service lowers demand, so capacity seems unneeded</td><td>Invest ahead, against a fixed standard</td></tr>
+</tbody></table></div>
+<h3>Where to push</h3>
+<p>Meadows ranked twelve places to intervene. People argue most about the weakest: numbers, such as taxes and budgets. From weak to strong, in short:</p>
+<ol>
+<li>numbers, buffers and the physical layout;</li>
+<li>the length of delays and the strength of loops;</li>
+<li>who gets which information, and when;</li>
+<li>the rules, and the power to change them;</li>
+<li>the goal, and the beliefs behind it.</li>
+</ol>
+<p>Information is often the cheapest strong one. It adds a loop that was not there.</p>
+<p><a class="open" href="../#tpl=Limits%20to%20growth&amp;run=1" target="_blank" rel="noopener">Limits to growth</a> <a class="open" href="../#tpl=Shifting%20the%20burden&amp;run=1" target="_blank" rel="noopener">Shifting the burden</a> <a class="open" href="../#tpl=Brooks%E2%80%99%20law&amp;run=1" target="_blank" rel="noopener">Brooks’ law</a></p>
+<p class="src">Senge, <i>The Fifth Discipline</i> (1990). Meadows, <i>Leverage Points</i> (1999). Try it: <a href="tutorials.html#causal">map a stubborn problem</a>.</p>
+</div></section>
+
+<section class="mod" id="fitting"><header><h2>Models and data</h2><p>What a good fit does and does not show.</p></header><div class="body">
+<p>To fit is to search for the values that bring a model closest to the data. Three questions come first:</p>
+<ul>
+<li><b>Can the data settle it?</b> If two parameters can trade places without changing the curve, no amount of the same data will separate them. Look at the ranges.</li>
+<li><b>Is the model too free?</b> More parameters always fit the past better. Compare models with a penalty for each parameter, such as AIC or BIC.</li>
+<li><b>Does it predict?</b> Hold back some data. Fit without it, then test on it.</li>
+</ul>
+<p>A model that passes is not true. It is not yet refuted, for this use. Sterman's tests go beyond the curve: do the units agree, does each equation make sense at extremes, does the behaviour come from the right loops, does the advice hold when the unsure values move?</p>
+<p><a class="open" href="../#tpl=Lynx%20and%20hare%3A%20fitted%20to%20data&amp;run=1" target="_blank" rel="noopener">Lynx and hare: fitted to data</a></p>
+<p class="src">Sterman, ch. 21. Burnham and Anderson, <i>Model Selection and Multimodel Inference</i> (2002). Try it: <a href="tutorials.html#lynx">lynx and hare</a>.</p>
+</div></section>
+
+<section class="mod" id="method"><header><h2>How to build a model</h2><p>From a question to an answer you can defend.</p></header><div class="body">
+<ol class="steps">
+<li><b>Ask one question.</b> "Why does X behave like Y over this period?" A model of everything answers nothing.</li>
+<li><b>Draw the curve</b> you want to explain, and decide what stays outside the model.</li>
+<li><b>Map the loops</b> and mark the delays. <a href="interface.html#canvas">Concepts and links</a> are enough.</li>
+<li><b>Add stocks, flows and units.</b> Run <b>Check units</b>.</li>
+<li><b>Find the resting state</b> by hand if you can. Start the model there: it should not move.</li>
+<li><b>Run it, then distrust it.</b> Halve the step with <b>Check dt</b>. Change the method. The answer must stay.</li>
+<li><b>Break it.</b> Set demand to zero, and prices to a million. Nonsense shows a missing loop.</li>
+<li><b>See what matters.</b> Use <a href="interface.html#map">Strength</a> and uncertainty ranges to find the few values that change the conclusion.</li>
+<li><b>Ask who would react</b> to your policy, and add them.</li>
+<li><b>Compare scenarios</b>, choose, and say which signs would prove you wrong.</li>
+</ol>
+<p>Keep the step dt below a tenth of the shortest time constant in the model when you use Euler's method.</p>
+<p class="src">After Sterman, ch. 3 and 21.</p>
+</div></section>
+<nav class="next" aria-label="Next and previous page"><a href="tutorials.html"><small>Before</small>Tutorials</a><a href="blocks.html"><small>Next</small>Blocks</a></nav>
+</main>
+<footer class="wrap"><span>EDDY is free and open source under the MIT licence.</span><a href="https://github.com/A12N4V/eddy">Source on GitHub</a></footer>
+</div>
+<script src="docs.js?v=3eeada92" defer></script>
+</body>
+</html>

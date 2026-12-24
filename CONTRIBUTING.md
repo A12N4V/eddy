@@ -24,7 +24,8 @@ answers.
 | `app/js/templates*.js` | the worked models |
 | `app/js/theory*.js` | theory notes and maths |
 | `mcp/` | the MCP server, and the tests |
-| `docs/src/` | sources of the masterdocs |
+| `docs/site/` | sources of the docs site, and the tutorial models |
+| `app/docs/` | the built docs site |
 
 ## Before a pull request
 
@@ -33,5 +34,5 @@ answers.
 3. `npm test`
 4. For a new template or block, check that no text overlaps, in the light and dark themes.
 
-Keep text short and plain. If you change a masterdoc, `npm run docs` checks its figures and rebuilds the PDFs (needs
-Chrome).
+Keep text short and plain. If you change the docs, a template or a block, `npm run docs` checks the tutorial models
+and rebuilds the site. `scripts/shots.mjs` retakes its pictures (needs Chrome).
