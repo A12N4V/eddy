@@ -748,11 +748,11 @@
     },
     draw(ctx, n, rt, w, h) {
       const D = E.kinds.fit.look(n);
-      if (!D)
-        return R.text(ctx, rt.bad || 'Load data in the MAP panel, then link a matched element.', w / 2, h / 2, 9, {
-          a: 'center',
-          c: '#777'
-        });
+      if (!D) {
+        const s = rt.bad || 'Load data in the MAP panel, then link a matched element.';
+        R.empty(s);
+        return R.text(ctx, s, w / 2, h / 2, 9, { a: 'center', c: '#777' });
+      }
       const sh = a => a.map(t => t + D.t0),
         band = D.fit && D.fit.lo.every(Number.isFinite),
         ys = [D.pts.map(p => p.y), D.y];
@@ -805,6 +805,12 @@
         ctx.stroke();
       }
       ctx.restore();
+      if (R.fig) {
+        L.push({ name: 'data', dot: true, c: '#c2410c', i: 8 });
+        if (D.split != null && D.pts.some(p => p.t > D.split))
+          L.push({ name: 'data held back from the fit', dot: true, hollow: true, c: '#c2410c', i: 9 });
+        if (band) R.note(ctx, 'shaded: 95% range for new readings');
+      }
       R.legend(ctx, L, A);
     }
   });

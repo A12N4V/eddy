@@ -57,7 +57,7 @@
     params: 'a = 1 [0.1, 5]\nk = 0.1 [0.02, 0.5]\nn = 10 [2, 16]',
     init: 'x=0.1, y=0.2, z=2.5',
     dt: 0.05,
-    note: 'Goodwin 1965: negative feedback through a chain of three steps. Oscillates only for Hill n > 8 (with equal decay rates): the core of circadian clock models.'
+    note: 'Goodwin 1965: negative feedback through a chain of three steps. With equal decay rates it oscillates only for Hill n > 8.'
   });
   add('Autoregulation (negative)', 'gene regulation', {
     eqs: 'dx/dt = b*hillr(x, K, n) - a*x',

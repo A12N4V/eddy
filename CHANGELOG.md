@@ -1,0 +1,29 @@
+# Changelog
+
+## 1.0.0
+
+First release.
+
+**Modelling**
+- Stock and flow, ODEs and maps, reactions, queues, agents, networks, automata, control loops and runnable flowcharts on one canvas and one clock.
+- Equation language with lists, tables, sums, your own functions, events, noise and a stiff method.
+- Submodels: one definition, many copies, each with its own inputs.
+- Import from Vensim, Stella and XMILE.
+
+**Analysis**
+- One Graph node for time plots, phase planes, bifurcations, spectra, recurrence and 3D. It is also a graphing calculator.
+- System map: roles, feedback loops, dependency matrix, cause tracing, effect strength, a register of owners and targets.
+- Scenarios with uncertainty bands, sensitivity, unit check.
+- Fit to data with 95% ranges and a held-back test. Find the best within limits.
+
+**Sharing**
+- PNG figures one journal column wide (89 mm) at 600 dpi, with title and caption, one per node or several on a sheet.
+- Comments, named versions, compare, combine and share links, with no server.
+
+**For agents**
+- MCP server with no dependencies, and a skill that teaches the workflow.
+
+**Reference**
+- About 90 templates, theory notes for every block, and three masterdocs.
+
+What it cannot do is in [docs/limits.md](docs/limits.md).

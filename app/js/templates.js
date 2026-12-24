@@ -5,6 +5,7 @@
   const B = () => {
     const doc = { nodes: [], links: [], sim: { dt: 0.05, method: 'rk4', speed: 1 } };
     const N = (type, x, y, props = {}, w, h) => {
+      if (type === 'note' && props && props.text) h = noteH(props, w || E.defOf(type).w);
       const t = E.defOf(type),
         id = 'n' + (++ids).toString(36) + Math.random().toString(36).slice(2, 5);
       doc.nodes.push({
@@ -38,6 +39,26 @@
     return { doc, N, L, F };
   };
   E.tplB = B;
+  // the height a note's text takes, wrapped as the note node wraps it (the font is monospaced: 0.6 em a character)
+  function noteH(props, w) {
+    const px = +props.size || 10;
+    let y = 6 + px;
+    for (const raw of props.text.split('\n')) {
+      const sz = raw.startsWith('#') ? px * 1.25 : px,
+        most = Math.floor((w - 14) / (sz * 0.6));
+      let len = 0,
+        lines = 1;
+      for (const wd of raw.replace(/^#+\s*/, '').split(' ')) {
+        const n = [...wd].length;
+        if (len && len + 1 + n > most) {
+          lines++;
+          len = n;
+        } else len += (len ? 1 : 0) + n;
+      }
+      y += lines * sz * 1.35;
+    }
+    return Math.ceil((y - px * 0.75) / 5) * 5;
+  }
   const T = (E.templates = []);
   const add = (group, name, note, build, extra = {}) => T.push(Object.assign({ group, name, note, build }, extra));
 
@@ -377,7 +398,7 @@
         320,
         410,
         {
-          text: '# LORENZ 1963\nẋ = σ(y − x), ẏ = x(ρ − z) − y, ż = xy − βz\nρ > 24.74 → chaos. Drag ρ in the ODE inspector; Lyapunov λ₁ ≈ 0.9.'
+          text: '# LORENZ 1963\nẋ = σ(y − x), ẏ = x(ρ − z) − y, ż = xy − βz\nρ > 24.74 → chaos. Drag ρ in the inspector.\nLyapunov exponent λ₁ ≈ 0.9.'
         },
         380,
         80
@@ -851,7 +872,7 @@
         820,
         40,
         {
-          text: '# DEMOGRAPHIC NOISE\nSame β, γ, N on both sides. The ODE always takes off when R₀ = β/γ > 1; with 2 initial cases a run dies out early with probability about (1/R₀)² ≈ 0.11.\nThe ensemble mean peaks lower and later than the ODE: averaging runs is not the same as the mean-field equation. NEW SEED reruns.'
+          text: '# DEMOGRAPHIC NOISE\nSame β, γ, N on both sides. The ODE always takes off when R₀ > 1; with 2 first cases, about (1/R₀)² ≈ 11% of runs die out.\nThe mean of the runs peaks lower and later than the ODE. NEW SEED reruns.'
         },
         300,
         190
@@ -895,7 +916,7 @@
         830,
         40,
         {
-          text: '# AGENTS, NOT AVERAGES\nEach dot walks and infects within its contact radius. Bottom: 70% never move, so infection has to travel through the few who do.\nCompare the peak and the final size R. Click a dot to infect it, or lower the step length to see waves.'
+          text: '# AGENTS, NOT AVERAGES\nEach dot walks and infects within its contact radius. Bottom: 70% never move.\nCompare the peak and the final size R. Click a dot to infect it.'
         },
         300,
         170
@@ -972,7 +993,7 @@
       L(m, cw);
       const bf = N('bifur', 610, 40, { lyap: true }, 420, 320);
       L(m, bf);
-      const pl = N('plot', 300, 350, { window: 60 });
+      const pl = N('plot', 300, 380, { window: 60 });
       L(m, pl);
       N(
         'note',
@@ -1225,7 +1246,7 @@
         40,
         260,
         {
-          text: '# RESERVOIR COMPUTING\nA fixed random network echoes x; only a linear readout learns, by recursive least squares, to predict x five samples ahead.\nWatch NRMSE fall. Turn learning off: the frozen readout keeps forecasting. Push ahead to 300 (three time units, about 2.7 Lyapunov times) and it fails, as chaos says it must.'
+          text: '# RESERVOIR COMPUTING\nA fixed random network echoes x; a linear readout learns to predict it five samples ahead.\nWatch NRMSE fall. Turn learning off: it keeps forecasting. Push ahead to 300 (about 2.7 Lyapunov times) and it fails.'
         },
         250,
         200
@@ -1242,6 +1263,7 @@
       const { doc, N, L } = B();
       const l = N('landscape', 40, 40, {}, 340, 340);
       const pl = N('plot', 420, 40, { logy: true, vars: 'loss' });
+      doc.nodes.find(n => n.id === pl).vp = { title: 'Loss: Rosenbrock' };
       L(l, pl);
       const l2 = N(
         'landscape',
@@ -1252,6 +1274,7 @@
         300
       );
       const p2 = N('plot', 760, 290, { logy: true, vars: 'loss' });
+      doc.nodes.find(n => n.id === p2).vp = { title: 'Loss: quadratic bowl' };
       L(l2, p2);
       N(
         'note',
@@ -1321,7 +1344,7 @@
     N(
       'note',
       40,
-      400,
+      460,
       {
         text: '# SELF-ORGANISATION\nNo blueprint: local reaction + diffusion at two rates make global form (Turing 1952).\nSwitch preset, drag F and k, click the dish to seed.'
       },
@@ -1338,7 +1361,7 @@
     N(
       'note',
       40,
-      400,
+      490,
       {
         text: '# CRITICALITY\nT < Tc: order (|m| → 1).  T > Tc: disorder.  T ≈ Tc: fractal clusters, diverging correlation length, slow fluctuations.\nDrag T across 2.27 and watch |m|.'
       },

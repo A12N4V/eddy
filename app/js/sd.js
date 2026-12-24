@@ -963,7 +963,12 @@
     });
   };
   loops.drawLabels = (ctx, vis) => {
-    const seen = {};
+    const put = [],
+      boxes = E.doc.nodes.filter(n => n.type !== 'frame' && vis(n));
+    // a mark hides nothing: true when it is clear of every node and of the marks already drawn
+    const clear = (x, y) =>
+      put.every(p => Math.hypot(p[0] - x, p[1] - y) > 27) &&
+      boxes.every(n => x + 14 < n.x || x - 14 > n.x + n.w || y + 14 < n.y || y - 14 > n.y + n.h);
     loops.list.forEach((L, i) => {
       const ns = L.nodes.map(E.byId).filter(Boolean);
       if (ns.length < 2 || !ns.every(vis)) return;
@@ -979,9 +984,16 @@
       }
       cx /= ns.length;
       cy /= ns.length;
-      const key = Math.round(cx / 20) + ',' + Math.round(cy / 20);
-      const k = (seen[key] = (seen[key] || 0) + 1);
-      cy += (k - 1) * 26;
+      // start at the middle of the loop and spiral out to the nearest clear spot
+      const ox = cx,
+        oy = cy;
+      for (let k = 0; k < 160 && !clear(cx, cy); k++) {
+        const r = 6 + k * 1.2;
+        cx = ox + r * Math.cos(k * 2.4);
+        cy = oy + r * Math.sin(k * 2.4);
+      }
+      if (!clear(cx, cy)) [cx, cy] = [ox, oy];
+      put.push([cx, cy]);
       const hi = loops.sel === i;
       ctx.save();
       ctx.lineWidth = hi ? 2 : 1.2;

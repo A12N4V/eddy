@@ -18,8 +18,8 @@
     'SaaS unit economics',
     'CAC, churn, LTV and the cash runway',
     {
-      desc: 'A subscription software company. Marketing buys customers at a cost per customer (CAC). Customers pay ARPU every month and leave at the churn rate. Cash falls by marketing, serving cost and fixed cost, and rises by revenue. The customer base settles where new customers per month equal customers lost, so growth stops at (marketing / CAC) / churn whatever you do.',
-      look: 'With the defaults the cash stock reaches zero before revenue covers cost. Cut CAC to 1.0 or churn to 2% and the business turns profitable before the money runs out. Watch the LTV/CAC readout cross 3.',
+      desc: 'Marketing buys customers, customers pay monthly, some leave. The base levels off at (marketing / CAC) / churn.',
+      look: 'By default cash runs out first. Cut CAC to 1.0 or churn to 2% and the business survives.',
       facts: [
         'Steady customers = (marketing / CAC) / churn',
         'LTV = (ARPU − serving cost) / churn',
@@ -94,8 +94,8 @@
     'Two-sided marketplace',
     'ride-hailing: critical mass, wait times and driver subsidies',
     {
-      desc: 'A ride-hailing network with riders and drivers. More drivers cut the wait (roughly 1/√drivers), which keeps riders. More riders fill drivers’ hours, which raises their earnings and attracts more drivers. Below a critical mass both sides drain away; above it the network grows to the market. A per-driver subsidy is the classic way to cross the gap.',
-      look: 'Run with subsidy 0: drivers earn less than their reservation wage, quit, waits grow and riders leave. Raise the subsidy to about 1200 and the same network takes off. The phase portrait shows the two outcomes as separate basins.',
+      desc: 'Drivers cut waits, which keeps riders; riders raise earnings, which keep drivers. Below a critical mass both sides drain away.',
+      look: 'Subsidy 0 collapses; about 1200 takes off. The phase plot shows both basins.',
       facts: [
         'wait ≈ 15 / √drivers minutes',
         'Driver earnings = trips × fare × keep / drivers + subsidy',
@@ -148,7 +148,7 @@
       L(er, dj);
       L(rs, dj, '-');
       L(D, dj, '+', { bend: 0.3 });
-      N('symbol', 400, 260, { kind: 'reinforcing loop R', caption: 'network effect' }, 110, 90);
+      N('symbol', 455, 245, { kind: 'reinforcing loop R', caption: 'network effect' }, 100, 80);
       const p1 = vp(doc, N('plot', 960, 40, { legend: true, logy: true }, 360, 200), {
         title: 'Riders and drivers',
         yl: 'people'
@@ -189,8 +189,8 @@
     'Netflix: price shock and content flywheel',
     'subscriptions, a 60% price rise, and content reinvestment',
     {
-      desc: 'Subscribers sign up faster when the content library is more appealing, and revenue funds the library. In July 2011 Netflix split DVD and streaming, a 60% price rise for customers who wanted both. Churn here reacts to price relative to a reference price that customers slowly get used to, so the shock is sharp and then fades, while the content loop keeps compounding.',
-      look: 'The dots are the record: growth to month 6, the Q3 2011 dip after the hike, then recovery as the reference price catches up. Over 10 years the base saturates near the 80M market; content_share mostly sets how big the library grows (0.2 gives about 5k, 0.6 about 16k). Raise market to let the flywheel drive subscribers too.',
+      desc: 'Revenue funds content and content brings subscribers. In July 2011 a 60% price rise hits, and customers slowly get used to it.',
+      look: 'Dots are the record: growth, the Q3 2011 dip, recovery. Raise market to let the flywheel keep running.',
       facts: [
         'Q3 2011: about 800k US subscribers lost after the price split',
         'Content spending about $17B in 2024',
@@ -246,12 +246,12 @@
       L(ha, pr);
       L(pr, ad);
       L(Rp, ad, '-');
-      N('symbol', 390, 240, { kind: 'reinforcing loop R', caption: 'content flywheel' }, 100, 80);
+      N('symbol', 455, 255, { kind: 'reinforcing loop R', caption: 'content flywheel' }, 100, 80);
       const p1 = vp(
         doc,
         N(
           'plot',
-          1100,
+          1160,
           40,
           { legend: true, obs: 'reported US members | 3:23.6, 6:24.6, 9:23.8, 12:24.4, 15:26.1' },
           360,
@@ -260,13 +260,13 @@
         { title: 'Subscribers', yl: 'millions' }
       );
       L(S, p1);
-      const p2 = vp(doc, N('plot', 1100, 250, { legend: true }, 360, 160), {
+      const p2 = vp(doc, N('plot', 1160, 250, { legend: true }, 360, 160), {
         title: 'Price vs what customers are used to',
         yl: '$'
       });
       L(pr, p2);
       L(Rp, p2);
-      const p3 = vp(doc, N('plot', 1100, 430, { legend: true }, 360, 160), {
+      const p3 = vp(doc, N('plot', 1160, 430, { legend: true }, 360, 160), {
         title: 'Signups and cancels',
         yl: 'M / month'
       });
@@ -292,8 +292,8 @@
     'Amazon flywheel',
     'selection, sellers, scale and lower prices',
     {
-      desc: 'The flywheel Jeff Bezos sketched in 2001: lower prices and more selection improve the customer experience, which brings traffic, which brings third-party sellers, which adds selection. Growth spreads fixed costs, which lowers cost per order, which allows lower prices. Two reinforcing loops share the customer stock.',
-      look: 'Slow start, then both stocks take off together once selection is wide enough. Raise margin and the wheel turns slower; lower the learning exponent and the price loop goes quiet, leaving only the seller loop.',
+      desc: 'Two reinforcing loops share the customer base: sellers widen selection, and scale lowers prices (Bezos’s 2001 sketch).',
+      look: 'A slow start, then take-off. Raise margin and the wheel slows.',
       facts: [
         'Flywheel sketch: 2001, after a session with Jim Collins',
         'Third-party sellers: about 60% of units sold by the 2020s',
@@ -343,12 +343,12 @@
       L(le, uc, '-');
       L(uc, pr);
       L(mg, pr);
-      N('symbol', 160, 200, { kind: 'reinforcing loop R', caption: 'R1 selection' }, 100, 80);
+      N('symbol', 190, 200, { kind: 'reinforcing loop R', caption: 'R1 selection' }, 100, 80);
       N('symbol', 640, 140, { kind: 'reinforcing loop R', caption: 'R2 scale → price' }, 100, 80);
-      const p1 = vp(doc, N('plot', 1100, 40, { legend: true }, 360, 200), { title: 'Customers and sellers' });
+      const p1 = vp(doc, N('plot', 1160, 40, { legend: true }, 360, 200), { title: 'Customers and sellers' });
       L(C, p1);
       L(S, p1);
-      const p2 = vp(doc, N('plot', 1100, 260, { legend: true }, 360, 170), { title: 'Price and experience' });
+      const p2 = vp(doc, N('plot', 1160, 260, { legend: true }, 360, 170), { title: 'Price and experience' });
       L(pr, p2);
       L(ux, p2);
       note(
@@ -371,8 +371,8 @@
     'Tesla and Wright’s law',
     'learning curve, price cuts and reinvested profit',
     {
-      desc: 'Wright’s law: unit cost falls by a fixed fraction every time cumulative production doubles. Here the battery pack follows a 20% learning rate and the rest of the car is fixed cost. Price is a markup on cost, demand rises as price falls, and profit is reinvested in factories. Production compounds through cost, not through time.',
-      look: 'The log plot of cumulative production bends upward while cost per car slides toward the fixed part. The dots are reported deliveries; the model has the shape but not every year: it is about twice too high in the first years, about 40% low near the middle and about 50% high near the end. Set learning_rate to 0.05 and output stalls near 120k a year; at 0.25 it runs ahead of the record. Demand, not capacity, sets production once the ramp is under way.',
+      desc: 'Each doubling of output cuts battery cost by 20%. Lower prices raise demand, and profit builds factories.',
+      look: 'Dots are reported deliveries. The model gets the shape, not every year: about 2× high early, 40% low midway, 50% high at the end.',
       facts: [
         'Battery packs: about $1,400/kWh (2010) to $139/kWh (2023), BNEF, real terms',
         'Tesla deliveries: about 1.81M in 2023',
@@ -468,8 +468,8 @@
     'Kodak and the digital camera',
     'disruption: good-enough performance overtakes the incumbent',
     {
-      desc: 'Christensen’s disruption pattern. Digital image quality starts far below film and improves along an S-curve. Customers switch once digital is good enough for what they need, and the need itself rises only slowly. Kodak’s revenue depends on film share and on how much of the digital market it captures, set by the pivot slider.',
-      look: 'Adoption barely moves for a decade, then flips within a few years once digital crosses the need line. With pivot 0.1 revenue collapses after the crossover; at 0.6 Kodak keeps most of it.',
+      desc: 'Digital starts far below film and improves along an S-curve. Customers switch once it is good enough, not once it is better.',
+      look: 'Nothing for a decade, then a flip. Raise pivot from 0.1 to 0.6 and Kodak keeps most of its revenue.',
       facts: [
         'First digital camera prototype: Steve Sasson at Kodak, 1975',
         'Kodak revenue peaked near $16B in 1996',
@@ -537,8 +537,8 @@
     'SVB bank run (2023)',
     'uninsured deposits, fear contagion and fire sales',
     {
-      desc: 'Silicon Valley Bank, March 2023. Most deposits were uninsured and the bond book carried large unrealised losses. After the March 8 announcement, fear spread through a concentrated, well-connected depositor base. Withdrawals drain liquid assets; the bank sells bonds at a haircut to pay them, which turns paper losses into real ones. A deposit guarantee stops the run by removing the reason to leave.',
-      look: 'Liquid assets cross zero around day 1.5, between the March 9 run and the March 10 closure. Drag guarantee_at to 1 and the run stalls; lower uninsured to 0.3 and fear never builds a run. A larger haircut makes each sale cost more.',
+      desc: 'Fear spreads among uninsured depositors. The bank sells bonds at a loss to pay them, and paper losses become real.',
+      look: 'Cash runs out near day 1.5, as in March 2023. Set guarantee_at to 1 and the run stalls.',
       facts: [
         'About $42B withdrawn on March 9, 2023, with about $100B more queued for March 10',
         'Roughly 94% of deposits uninsured at end of 2022',
@@ -590,7 +590,7 @@
       L(un, sp);
       L(ui, un);
       L(ga, un, '-');
-      N('symbol', 640, 160, { kind: 'reinforcing loop R', caption: 'panic' }, 90, 80);
+      N('symbol', 710, 160, { kind: 'reinforcing loop R', caption: 'panic' }, 90, 80);
       const p1 = vp(doc, N('plot', 1160, 40, { legend: true }, 360, 200), {
         title: 'Deposits and liquid assets',
         yl: '$B'

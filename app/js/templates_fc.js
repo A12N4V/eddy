@@ -27,7 +27,7 @@
     'ALGORITHMS',
     'Bubble sort',
     'nested loops, swaps, O(n²) comparisons',
-    'Bubble sort as a runnable flowchart. The token walks the outer loop (i) and the inner loop (j), compares neighbours and swaps them. The Watch shows the array as bars with i and j marked; the plot counts comparisons and swaps, which grow as n² / 2.',
+    'A runnable flowchart: compare neighbours, swap, repeat. The Watch shows the array; the plot counts comparisons and swaps.',
     () => {
       const { doc, N, L, C, A } = kit();
       const s = C('fc_start', 360, 40, {
@@ -85,8 +85,8 @@
   add(
     'ALGORITHMS',
     'Binary search',
-    'halve the interval: ⌈log₂ n⌉ probes',
-    'Binary search on a sorted array. Each probe compares the middle element with the target and throws away half of the interval. The Watch marks lo, mid and hi on the array; the run prints how many probes it took (never more than ⌈log₂(n + 1)⌉). The target changes on every restart.',
+    'halve the interval: ⌈log₂(n + 1)⌉ probes',
+    'Each probe compares the middle of a sorted array with the target and discards half. Every restart picks a new target.',
     () => {
       const { doc, N, L, C, A } = kit();
       const s = C('fc_start', 360, 40, {
@@ -158,7 +158,7 @@
     'ALGORITHMS',
     'Euclid’s algorithm',
     'gcd(a, b) = gcd(b, a mod b)',
-    'The oldest algorithm still in use (Euclid, c. 300 BC). Replace (a, b) by (b, a mod b) until b is 0; a is then the greatest common divisor. The number of steps is at most about 5 × the digits of the smaller number (Lamé, 1844). New random inputs on every restart.',
+    'Replace (a, b) by (b, a mod b) until b is 0; a is the greatest common divisor (c. 300 BC). Every restart picks new numbers.',
     () => {
       const { doc, N, L, C, A } = kit();
       const s = C('fc_start', 300, 40, {
@@ -199,7 +199,7 @@
     'ALGORITHMS',
     'Newton’s method for √S',
     'quadratic convergence: digits double each step',
-    'Newton–Raphson on f(x) = x² − S. Each step replaces x by (x + S/x) / 2. The plot (log scale) shows the error |x² − S| collapsing: the number of correct digits roughly doubles per step, the signature of quadratic convergence.',
+    'Each step replaces x by (x + S/x)/2. The plot shows the error |x² − S| on a log scale.',
     () => {
       const { doc, N, L, C, A } = kit();
       const s = C('fc_start', 300, 40, {
@@ -245,7 +245,7 @@
     'ALGORITHMS',
     'TCP congestion control (AIMD)',
     'slow start, additive increase, halve on loss',
-    'How the internet shares bandwidth (Jacobson 1988, TCP Reno). Each round trip the sender grows its window: doubling in slow start, +1 in congestion avoidance. A loss (the window overshoots the link’s capacity) halves it. The plot shows the famous sawtooth; AIMD is what makes competing flows converge to a fair share.',
+    'How a sender shares a link (TCP Reno): double the window in slow start, then add 1 per round trip, and halve it on loss.',
     () => {
       const { doc, N, L, C, A } = kit();
       const s = C('fc_start', 360, 40, {
@@ -312,7 +312,7 @@
     'ARCHITECTURES',
     'Transformer (GPT-2 small)',
     'decoder-only: run it to count the 124 M parameters',
-    'A decoder-only transformer drawn as a runnable flowchart. The token passes the embeddings, then loops through L blocks of LayerNorm, masked multi-head attention, a residual add, LayerNorm, a feed-forward net and a second residual add (dashed arrows are the residual paths). Each block adds its parameter count, so a full run gives the real total: 124,439,808 for GPT-2 small. Change d, L, h, n in the setup to size other models (d = 12288, L = 96, n = 2048 gives GPT-3’s 175 B).',
+    'A decoder-only transformer as a runnable flowchart that counts parameters: 124,439,808 for GPT-2 small. Set d = 12288, L = 96, n = 2048 for GPT-3’s 175 B.',
     () => {
       const { doc, N, L, C, A } = kit(),
         X = 400,
@@ -429,7 +429,7 @@
     'ARCHITECTURES',
     'Convolutional net (LeNet-5)',
     'feature maps shrink, channels grow: shapes and params',
-    'LeCun’s LeNet-5 (1998) for 32 × 32 digit images, as a runnable flowchart. Each block updates the tensor shape H × W × C and adds its parameters: convolutions share a small kernel across the image, so they are cheap; the fully connected layers hold most of the 61,706 weights (with every C3 map connected to every S2 map).',
+    'LeCun’s 1998 digit reader as a runnable flowchart. Each block updates the tensor shape and adds its share of 61,706 parameters.',
     () => {
       const { doc, N, L, C, A } = kit(),
         X = 300,

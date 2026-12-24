@@ -268,77 +268,109 @@
   };
 
   // ---------- figures: tiny SVG plots generated from code ----------
+  // One frame for all: y name and legend above the plot, x name and end values below it.
   const W = 270,
-    H = 118,
-    M = { l: 26, r: 8, t: 10, b: 20 };
-  const svg = (inner, xl, yl) =>
-    `<svg viewBox="0 0 ${W} ${H}" class="tfig"><g stroke="currentColor" fill="none" stroke-width="1" opacity=".28"><path d="M${M.l},${M.t}V${H - M.b}H${W - M.r}"/></g>${inner}` +
-    (xl ? `<text x="${W - M.r}" y="${H - 6}" text-anchor="end" class="tl">${xl}</text>` : '') +
-    (yl ? `<text x="${M.l - 4}" y="${M.t + 2}" text-anchor="end" class="tl">${yl}</text>` : '') +
+    H = 134,
+    M = { l: 10, r: 10, t: 22, b: 20 };
+  const CH = 4.8; // width of one label character
+  const len = t => [...t.replace(/<[^>]*>/g, '')].length * CH;
+  const sub = t => `<tspan dy="2" font-size="6">${t}</tspan>`;
+  const text = (x, y, t, a = 'start') =>
+    `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${a}" class="tl">${t}</text>`;
+  const num = x => String(+x.toPrecision(2)).replace('-', '−');
+  const svg = (inner, xl, yl, range) =>
+    `<svg viewBox="0 0 ${W} ${H}" class="tfig"><path d="M${M.l},${M.t}V${H - M.b}H${W - M.r}" stroke="currentColor" fill="none" opacity=".28"/>${inner}` +
+    (xl ? text(W / 2, H - 7, xl, 'middle') : '') +
+    (yl ? text(M.l, 12, yl) : '') +
+    (range ? text(M.l, H - 7, num(range[0])) + text(W - M.r, H - 7, num(range[1]), 'end') : '') +
     '</svg>';
   const scale = (x0, x1, y0, y1) => [
     x => M.l + ((x - x0) / (x1 - x0)) * (W - M.l - M.r),
     y => H - M.b - ((y - y0) / (y1 - y0)) * (H - M.t - M.b)
   ];
-  const path = (pts, sx, sy) =>
-    pts
-      .filter(p => Number.isFinite(p[1]))
-      .map((p, k) => (k ? 'L' : 'M') + sx(p[0]).toFixed(1) + ',' + sy(p[1]).toFixed(1))
-      .join('');
-  const STY = ['', 'stroke-dasharray="4 3" opacity=".7"', 'opacity=".45"', 'stroke-dasharray="1.5 2.5"'];
-  const lab = (x, y, t, a = 'start') =>
-    `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${a}" class="tl">${t}</text>`;
-  // curves: [[f, label]], x range, y range
-  const curves = (cs, x0, x1, y0, y1, xl, yl, extra = () => '') => {
+  // a gap (non-finite value) lifts the pen
+  const path = (pts, sx, sy) => {
+    let pen = false,
+      d = '';
+    for (const [x, y] of pts) {
+      if (Number.isFinite(y)) d += (pen ? 'L' : 'M') + sx(x).toFixed(1) + ',' + sy(y).toFixed(1);
+      pen = Number.isFinite(y);
+    }
+    return d;
+  };
+  const STY = ['', 'stroke-dasharray="5 3"', 'stroke-dasharray="1.5 2.5"', 'opacity=".45"'];
+  const legend = items => {
+    let x = W - M.r,
+      g = '';
+    for (const [l, st] of items.slice().reverse()) {
+      x -= len(l);
+      g += text(x, 12, l);
+      if (items.length > 1) {
+        x -= 17;
+        g += `<path d="M${x.toFixed(1)},9.5h13" stroke="currentColor" fill="none" stroke-width="1.4" ${st}/>`;
+      }
+      x -= 9;
+    }
+    return g;
+  };
+  // curves: [[f, label, style?]], x range, y range; a curve is cut where it leaves the frame
+  const curves = (cs, x0, x1, y0, y1, xl, yl, extra = () => '', more = []) => {
     const [sx, sy] = scale(x0, x1, y0, y1);
     let g = '';
-    cs.forEach(([f, l], k) => {
-      const pts = [];
-      for (let j = 0; j <= 160; j++) {
-        const x = x0 + ((x1 - x0) * j) / 160,
+    const key = [];
+    cs.forEach(([f, l, style], k) => {
+      const pts = [],
+        N = 480,
+        st = style || STY[k % 4];
+      for (let j = 0; j <= N; j++) {
+        const x = x0 + ((x1 - x0) * j) / N,
           y = f(x);
-        pts.push([x, Math.max(y0 - (y1 - y0) * 0.05, Math.min(y1 + (y1 - y0) * 0.05, y))]);
+        pts.push([x, y < y0 - 1e-9 || y > y1 + 1e-9 ? NaN : y]);
       }
-      g += `<path d="${path(pts, sx, sy)}" stroke="currentColor" fill="none" stroke-width="1.4" ${STY[k % 4]}/>`;
-      if (l) {
-        const xl2 = x0 + (x1 - x0) * (0.62 + 0.1 * k);
-        g += lab(sx(xl2) + 3, sy(f(xl2)) - 4, l);
-      }
+      g += `<path d="${path(pts, sx, sy)}" stroke="currentColor" fill="none" stroke-width="1.4" stroke-linejoin="round" ${st}/>`;
+      if (l) key.push([l, st]);
     });
-    return svg(g + extra(sx, sy), xl, yl);
+    return svg(g + legend(key.concat(more)) + extra(sx, sy), xl, yl, [x0, x1]);
   };
-  const pts2 = (P, xl, yl, dots) => {
-    // P: [[x,y],…] polyline (or points if dots)
+  // series of points fitted to the frame: [[[x,y],…],…], drawn as lines or dots
+  const series = (S, xl, yl, { dots, names = [] } = {}) => {
     let x0 = Infinity,
       x1 = -Infinity,
       y0 = Infinity,
       y1 = -Infinity;
-    for (const [x, y] of P) {
+    for (const [x, y] of S.flat()) {
       x0 = Math.min(x0, x);
       x1 = Math.max(x1, x);
       y0 = Math.min(y0, y);
       y1 = Math.max(y1, y);
     }
-    const px = (x1 - x0) * 0.04 || 1,
-      py = (y1 - y0) * 0.06 || 1;
-    const [sx, sy] = scale(x0 - px, x1 + px, y0 - py, y1 + py);
-    const g = dots
-      ? P.map(
-          ([x, y]) =>
-            `<rect x="${sx(x).toFixed(1)}" y="${sy(y).toFixed(1)}" width=".9" height=".9" fill="currentColor"/>`
-        ).join('')
-      : `<path d="${path(P, sx, sy)}" stroke="currentColor" fill="none" stroke-width="1"/>`;
-    return svg(g, xl, yl);
+    const py = (y1 - y0) * 0.05 || 1;
+    const [sx, sy] = scale(x0, x1, y0 - py, y1 + py);
+    const g = S.map((P, k) =>
+      dots
+        ? `<path d="${P.map(([x, y]) => `M${sx(x).toFixed(1)},${sy(y).toFixed(1)}h.8`).join('')}" stroke="currentColor" stroke-width=".8"/>`
+        : `<path d="${path(P, sx, sy)}" stroke="currentColor" fill="none" stroke-width="1.1" stroke-linejoin="round" ${['', 'opacity=".45"'][k]}/>`
+    ).join('');
+    return svg(g + legend(names.map((l, k) => [l, ['', 'opacity=".45"'][k]])), xl, yl, [x0, x1]);
   };
-  const grid = (nx, ny, on, cap) => {
-    const cw = (W - 20) / nx,
-      ch = (H - 8) / ny;
-    let g = '';
+  const pts2 = (P, xl, yl, dots) => series([P], xl, yl, { dots });
+  const grid = (nx, ny, on, square) => {
+    const gh = H - 2 * M.l,
+      gw = square ? gh : W - 2 * M.l,
+      left = (W - gw) / 2,
+      cw = gw / nx,
+      ch = gh / ny;
+    let d = '';
     for (let y = 0; y < ny; y++)
-      for (let x = 0; x < nx; x++)
-        if (on(x, y))
-          g += `<rect x="${(10 + x * cw).toFixed(2)}" y="${(4 + y * ch).toFixed(2)}" width="${(cw + 0.3).toFixed(2)}" height="${(ch + 0.3).toFixed(2)}" fill="currentColor"/>`;
-    return `<svg viewBox="0 0 ${W} ${H}" class="tfig">${g}</svg>`;
+      for (let x = 0; x < nx; x++) {
+        if (!on(x, y)) continue;
+        let e = x + 1;
+        while (e < nx && on(e, y)) e++;
+        const w = ((e - x) * cw).toFixed(2);
+        d += `M${(left + x * cw).toFixed(2)},${(M.l + y * ch).toFixed(2)}h${w}v${(ch + 0.15).toFixed(2)}h-${w}z`;
+        x = e;
+      }
+    return `<svg viewBox="0 0 ${W} ${H}" class="tfig"><path d="${d}" fill="currentColor"/></svg>`;
   };
   const rk = (f, x, dt, n, every = 1) => {
     const out = [x.slice()];
@@ -360,8 +392,8 @@
     stock: () =>
       curves(
         [
-          [t => 10 * (1 - Math.exp(-t / 2)), 'S: in = 5, out = S/2'],
-          [t => 10 + 8 * Math.exp(-t / 2), 'from S₀ = 18']
+          [t => 10 * (1 - Math.exp(-t / 2)), 'from 0'],
+          [t => 10 + 8 * Math.exp(-t / 2), 'from 18']
         ],
         0,
         10,
@@ -396,7 +428,7 @@
                   : x < 0.8
                     ? 0.55 + ((x - 0.5) / 0.3) * 0.4
                     : 0.95,
-            'ℓ(x), piecewise linear'
+            'linear between points'
           ]
         ],
         0,
@@ -419,14 +451,14 @@
     delay: () =>
       curves(
         [
-          [t => (t >= 1 ? 1 : 0), 'input u'],
-          [t => (t >= 3 ? 1 : 0), 'pipeline D=2'],
+          [t => (t >= 1 ? 1 : 0), 'input'],
+          [t => (t >= 3 ? 1 : 0), 'pipeline'],
           [
             t => {
               const u = Math.max(0, (3 * (t - 1)) / 2);
               return 1 - Math.exp(-u) * (1 + u + (u * u) / 2);
             },
-            'smooth₃'
+            'smooth'
           ]
         ],
         0,
@@ -446,20 +478,16 @@
         w += gauss() * 0.2;
         o += -o * 0.08 + gauss() * 0.25;
         P.push([k, w]);
-        Q.push([k, o - 4]);
+        Q.push([k, o]);
       }
-      const all = P.concat(Q);
-      return pts2(
-        all.map((p, j) => (j === P.length ? [NaN, NaN] : p)).filter(p => Number.isFinite(p[0])),
-        'step',
-        'walk ↑ / OU ↓'
-      );
+      return series([P, Q], 'step', 'value', { names: ['walk', 'OU'] });
     },
     sweep: () =>
       curves(
         [0.3, 0.5, 0.8, 1.2, 2].map((r, k) => [
           t => 100 / (1 + 99 * Math.exp(-r * t)),
-          k === 0 ? 'r = 0.3' : k === 4 ? 'r = 2' : ''
+          k === 0 ? 'r = 0.3' : k === 4 ? 'r = 2' : '',
+          `opacity="${0.35 + 0.16 * k}"`
         ]),
         0,
         20,
@@ -473,14 +501,14 @@
       return pts2(
         P.map(([x, y]) => [x, y]),
         'x',
-        'ẋ  (Van der Pol, μ = 1.5)'
+        'ẋ'
       );
     },
     phase: () => FIG.ode(),
     map: () => FIG.bifur(),
     bifur: () => {
       const P = [];
-      for (let r = 2.8; r <= 4; r += 0.004) {
+      for (let r = 2.8; r <= 4; r += 0.005) {
         let x = 0.5;
         for (let k = 0; k < 300; k++) x = r * x * (1 - x);
         for (let k = 0; k < 40; k++) {
@@ -488,7 +516,7 @@
           P.push([r, x]);
         }
       }
-      return pts2(P, 'r  (logistic map)', 'x*');
+      return pts2(P, 'r', 'x*', true);
     },
     cobweb: () => {
       const r = 3.3,
@@ -505,7 +533,8 @@
       return svg(
         `<path d="${path(f, sx, sy)}" stroke="currentColor" fill="none" stroke-width="1.4"/><path d="M${sx(0)},${sy(0)}L${sx(1)},${sy(1)}" stroke="currentColor" opacity=".4"/><path d="${d}" stroke="currentColor" fill="none" stroke-width=".8" opacity=".75"/>`,
         'xₙ',
-        'xₙ₊₁'
+        'xₙ₊₁',
+        [0, 1]
       );
     },
     ca: () => {
@@ -537,7 +566,7 @@
       ),
     landscape: () => {
       const f = x => x * x;
-      const [sx, sy] = scale(-2, 2, -0.1, 4.2);
+      const [sx, sy] = scale(-2, 2, 0, 4);
       let x = -1.9,
         g = '';
       for (let k = 0; k < 8; k++) {
@@ -545,11 +574,11 @@
         g += `<path d="M${sx(x)},${sy(f(x))}L${sx(nx)},${sy(f(nx))}" stroke="currentColor" opacity=".7" stroke-dasharray="3 2"/><circle cx="${sx(x)}" cy="${sy(f(x))}" r="2.2" fill="currentColor"/>`;
         x = nx;
       }
-      return curves([[f, 'L(θ) = θ²,  η = 0.8']], -2, 2, -0.1, 4.2, 'θ', 'L', () => g);
+      return curves([[f, 'L = θ², η = 0.8']], -2, 2, 0, 4, 'θ', 'L', () => g);
     },
     ising: () =>
       curves(
-        [[T => (T < 2.269 ? Math.pow(1 - Math.pow(Math.sinh(2 / T), -4), 1 / 8) : 0), 'Onsager |m|(T)']],
+        [[T => (T < 2.269 ? Math.pow(1 - Math.pow(Math.sinh(2 / T), -4), 1 / 8) : 0), 'exact, 2-D']],
         0.5,
         4,
         0,
@@ -558,23 +587,19 @@
         '|m|',
         (sx, sy) =>
           `<path d="M${sx(2.269)},${sy(0)}V${sy(1.05)}" stroke="currentColor" opacity=".35" stroke-dasharray="2 2"/>` +
-          lab(sx(2.269) + 3, sy(0.9), 'T꜀ ≈ 2.269')
+          text(sx(2.269) + 5, sy(0.9), `T${sub('c')}<tspan dy="-2"> ≈ 2.27</tspan>`)
       ),
-    kuramoto: () => curves([[K => (K > 1 ? Math.sqrt(1 - 1 / K) : 0), 'r = √(1 − K꜀/K)']], 0, 5, 0, 1, 'K / K꜀', 'r'),
-    boids: () => curves([[e => 1 / (1 + Math.exp((e - 0.5) / 0.07)), 'polarisation φ']], 0, 1, 0, 1.05, 'noise η', 'φ'),
+    kuramoto: () => curves([[K => (K > 1 ? Math.sqrt(1 - 1 / K) : 0), '']], 0, 5, 0, 1, `K / K${sub('c')}`, 'r'),
+    boids: () => curves([[e => 1 / (1 + Math.exp((e - 0.5) / 0.07)), '']], 0, 1, 0, 1.05, 'noise η', 'polarisation φ'),
     replicator: () => {
       const P = rk(([x]) => [x * (1 - x) * (2 * x - 0.6)], [0.32], 0.05, 200).map((v, k) => [k * 0.05, v[0]]);
       const Q = rk(([x]) => [x * (1 - x) * (2 * x - 0.6)], [0.28], 0.05, 200).map((v, k) => [k * 0.05, v[0]]);
-      return pts2(
-        P.concat([[NaN, NaN]], Q).filter(p => Number.isFinite(p[0])),
-        't  (stag hunt: two basins)',
-        'x'
-      );
+      return series([P, Q], 't', 'share of stag', { names: ['from 0.32', 'from 0.28'] });
     },
     hopfield: () =>
       curves(
         [
-          [x => x ** 4 / 4 - (x * x) / 2, 'E(m)'],
+          [x => x ** 4 / 4 - (x * x) / 2, 'no cue'],
           [x => x ** 4 / 4 - (x * x) / 2 - 0.2 * x, 'with cue']
         ],
         -1.6,
@@ -588,7 +613,7 @@
       curves(
         [
           [x => x ** 4 / 4 - (x * x) / 2, 'h = 0'],
-          [x => x ** 4 / 4 - (x * x) / 2 - 0.385 * x, 'h = h꜀ (fold)']
+          [x => x ** 4 / 4 - (x * x) / 2 - 0.385 * x, 'h at the fold']
         ],
         -1.7,
         1.7,
@@ -613,7 +638,7 @@
     spectrum: () =>
       curves(
         [
-          [f => 1 / (1 + ((f - 3) / 0.25) ** 2) + 0.02, 'peak at f₀'],
+          [f => 1 / (1 + ((f - 3) / 0.25) ** 2) + 0.02, 'oscillation'],
           [f => 0.5 / (f + 0.3), '1/f']
         ],
         0,
@@ -621,41 +646,36 @@
         0,
         1.05,
         'f',
-        'S(f)'
+        'power'
       ),
     recur: () => {
-      const n = 70,
-        x = k => Math.sin(k * 0.35) + 0.5 * Math.sin(k * 0.11);
-      return grid(
-        n,
-        ((n * (H - 8)) / (W - 20)) | 0,
-        (i, j) => Math.abs(x(i) - x(((j * (W - 20)) / (H - 8)) | 0)) < 0.12
-      );
+      const x = k => [Math.sin(k * 0.4) + 0.3 * Math.sin(k * 0.247), Math.cos(k * 0.4) + 0.3 * Math.cos(k * 0.247)];
+      return grid(110, 110, (i, j) => Math.hypot(x(i)[0] - x(109 - j)[0], x(i)[1] - x(109 - j)[1]) < 0.3, true);
     },
     entropy: () =>
       curves(
-        [[p => (p <= 0 || p >= 1 ? 0 : -p * Math.log2(p) - (1 - p) * Math.log2(1 - p)), 'H(p), one coin']],
+        [[p => (p <= 0 || p >= 1 ? 0 : -p * Math.log2(p) - (1 - p) * Math.log2(1 - p)), '']],
         0,
         1,
         0,
         1.05,
         'p',
-        'bits'
+        'entropy of a coin, bits'
       ),
     info: () =>
-      curves([[r => -0.5 * Math.log2(1 - r * r), 'I = −½ log₂(1−ρ²)']], 0, 0.99, 0, 3, 'correlation ρ', 'bits'),
+      curves([[r => -0.5 * Math.log2(1 - r * r), '']], 0, 0.99, 0, 3, 'correlation ρ', 'mutual information, bits'),
     proj3d: () => {
       const P = rk(([x, y, z]) => [10 * (y - x), x * (28 - z) - y, x * y - (8 / 3) * z], [1, 1, 1], 0.005, 6000, 3);
       return pts2(
         P.map(([x, , z]) => [x, z]),
         'x',
-        'z  (Lorenz)'
+        'z'
       );
     },
     queue: () =>
       curves(
         [
-          [r => (r * r) / (1 - r), 'random'],
+          [r => (r * r) / (1 - r), 'random service'],
           [r => (r * r) / (2 - 2 * r), 'fixed']
         ],
         0,
@@ -666,7 +686,7 @@
         'mean waiting'
       ),
     population: () => FIG.agents(),
-    series: () => curves([[t => 2 + Math.sin(t) + 0.5 * Math.sin(3.1 * t), 'u']], 0, 12, 0, 4, 't', 'measured'),
+    series: () => curves([[t => 2 + Math.sin(t) + 0.5 * Math.sin(3.1 * t)]], 0, 12, 0, 4, 't', 'measured'),
     agents: () => {
       const P = rk(([s, i]) => [-0.5 * s * i, 0.5 * s * i - 0.15 * i], [0.99, 0.01], 0.1, 600, 2);
       const sx = k => k * 0.2;
@@ -684,12 +704,12 @@
         100,
         0,
         1.02,
-        't  (R₀ = 3.3)',
+        't',
         'share'
       );
     },
     gillespie: () => {
-      seed = 5;
+      seed = 4321;
       let x = 0,
         t = 0;
       const P = [[0, 0]];
@@ -703,7 +723,7 @@
         P.push([t, x]);
       }
       return curves(
-        [[t => 20 * (1 - Math.exp(-0.2 * t)), 'mean k/γ (1 − e^{−γt})']],
+        [[t => 20 * (1 - Math.exp(-0.2 * t)), 'mean']],
         0,
         30,
         0,
@@ -715,7 +735,8 @@
             P.filter(p => p[0] <= 30),
             sx,
             sy
-          )}" stroke="currentColor" fill="none" stroke-width=".9" opacity=".6"/>`
+          )}" stroke="currentColor" fill="none" stroke-width=".9" opacity=".45"/>`,
+        [['one run', 'opacity=".45"']]
       );
     },
     esn: () => FIG.rnn(),
@@ -772,16 +793,17 @@
         't',
         ''
       ),
-    sat: () => curves([[u => Math.max(-1, Math.min(1, u)), 'clamp to [−1, 1]']], -3, 3, -1.5, 1.5, 'u', 'y'),
+    sat: () => curves([[u => Math.max(-1, Math.min(1, u)), '']], -3, 3, -1.5, 1.5, 'u', 'y'),
     relay: () => {
       const [sx, sy] = scale(16, 24, -0.2, 1.2);
       const d = `M${sx(16.5)},${sy(1)}H${sx(21)}V${sy(0)}H${sx(23.5)}M${sx(23.5)},${sy(0)}H${sx(19)}V${sy(1)}`;
       return svg(
         `<path d="${d}" stroke="currentColor" fill="none" stroke-width="1.4"/>` +
-          lab(sx(19) - 2, sy(0.5), 'on below 19', 'end') +
-          lab(sx(21) + 3, sy(0.5), 'off above 21'),
+          text(sx(19) - 5, sy(0.45), 'on below 19', 'end') +
+          text(sx(21) + 5, sy(0.45), 'off above 21'),
         'input',
-        'out'
+        'output',
+        [16, 24]
       );
     },
     lag: () =>
@@ -797,8 +819,8 @@
         't',
         'y / K',
         (sx, sy) =>
-          `<path d="M${sx(0)},${sy(0.632)}H${sx(1)}V${sy(0)}" stroke="currentColor" opacity=".35" stroke-dasharray="2 2"/>` +
-          lab(sx(1) + 3, sy(0.58), '63% at t = τ')
+          `<path d="M${sx(0)},${sy(0.632)}H${sx(1)}V${sy(0)}" stroke="currentColor" fill="none" opacity=".35" stroke-dasharray="2 2"/>` +
+          text(sx(1) + 5, sy(0.12), '63% at t = τ')
       ),
     deadtime: () =>
       curves(
@@ -821,10 +843,10 @@
         [
           [
             t => 1 - Math.exp(-z * w * t) * (Math.cos(wd * t) + (z / Math.sqrt(1 - z * z)) * Math.sin(wd * t)),
-            'ζ = 0.3 overshoot'
+            'ζ = 0.3'
           ],
-          [t => 1 - Math.exp(-1 * w * t) * (1 + w * t), 'ζ = 1 critical'],
-          [() => 1, '']
+          [t => 1 - Math.exp(-1 * w * t) * (1 + w * t), 'ζ = 1'],
+          [() => 1, '', 'opacity=".3"']
         ],
         0,
         10,
@@ -835,24 +857,24 @@
       );
     },
     homeostat: () => {
-      seed = 3;
+      seed = 1009;
       const P = [];
       let x = 0.3,
-        wt = 1.3,
-        k = 0;
+        wt = 1.9;
       for (let t = 0; t < 200; t++) {
-        x += (wt - 1) * x * 0.08 + gauss() * 0.01;
+        x += (wt - 1) * x * 0.12 + gauss() * 0.03;
         if (Math.abs(x) > 1) {
-          wt = rnd() * 1.8;
-          x = Math.sign(x) * 0.9;
-          k++;
+          P.push([t, Math.sign(x)], [t, NaN]);
+          // new weights: often still unstable, at last a stable set
+          wt = P.length < 130 ? 1.4 + rnd() * 0.6 : 0.2;
+          x = -Math.sign(x) * 0.25;
         }
         P.push([t, x]);
       }
       return curves(
         [
-          [() => 1, 'limit'],
-          [() => -1, '']
+          [() => 1, 'dashed: limit', STY[1]],
+          [() => -1, '', STY[1]]
         ],
         0,
         200,
@@ -878,7 +900,7 @@
           X[j] -= 0.3 * d;
         }
       }
-      return pts2(P, 'encounters  (ε = 0.2)', 'opinion', true);
+      return pts2(P, 'encounters', 'opinion', true);
     },
     rd: () => {
       const n = 90,
@@ -893,8 +915,8 @@
       seed = 21;
       const n = 26,
         P = Array.from({ length: n }, (_, k) => [
-          135 + Math.cos((k / n) * 6.283) * 95,
-          59 + Math.sin((k / n) * 6.283) * 46
+          W / 2 + Math.cos((k / n) * 6.283) * 95,
+          H / 2 + Math.sin((k / n) * 6.283) * 54
         ]);
       let g = '';
       for (let k = 0; k < n; k++)

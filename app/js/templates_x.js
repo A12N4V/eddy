@@ -27,8 +27,8 @@
     'Supply chain from one submodel',
     'four firms, one part, the bullwhip effect',
     {
-      desc: 'Retailer, wholesaler, distributor and factory all run the same ordering rule, so the rule is built once, as the submodel “firm”, and used four times. Each copy takes the orders of the firm below it as its demand. A single step in customer demand then grows into a larger swing at each stage up the chain.',
-      look: 'Compare the peaks in the orders graph: each firm up the chain orders more than the one below. Double-click a firm to open the submodel and raise adjust: all four calm down at once. Or select one firm and give only that copy a different lead.',
+      desc: 'Four firms run one ordering rule, built once as the submodel “firm”. A single step in demand grows at each stage.',
+      look: 'Double-click a firm and raise adjust: all four calm down.',
       facts: [
         'In the end every firm orders exactly what customers buy (8), and every stock is back at its target (20)',
         'Goods on order settle at demand × lead (Little’s law): 8 × 2 = 16',
@@ -101,8 +101,8 @@
     'Contact centre staffing',
     'two linked queues, patience and cost',
     {
-      desc: 'Calls arrive at random, wait for an agent, and one in five goes on to a specialist. Callers who wait too long hang up. Averages hide the problem: at 82% load the agents look fine, yet waits grow quickly with each agent you remove, because arrivals bunch up.',
-      look: 'Take agents from 14 to 12: load rises a little, the 95th percentile wait a lot. Then give callers unlimited patience (clear that setting) and compare the average wait with the Erlang C formula.',
+      desc: 'Random calls wait for an agent; one in five goes on to a specialist. Callers who wait too long hang up.',
+      look: 'Go from 14 agents to 12: load rises a little, the 95th percentile wait a lot.',
       facts: [
         'Offered work = calls × talk time = 12, so fewer than 12 agents can never keep up',
         'Without hang-ups the mean wait follows Erlang C: 0.72 min here, over a long run',
@@ -143,8 +143,8 @@
     'Pricing a launch by word of mouth',
     'agents with their own willingness to pay',
     {
-      desc: 'Six hundred people on a social network. They hear of the product from adverts or from friends who use it, buy if the price is below what it is worth to them, and sometimes stop. Each person’s willingness to pay is their own fixed number from 0 to 1, so the price decides who can ever buy, and the network decides how fast.',
-      look: 'Move price: users settle near (1 − price) of everyone, so income peaks near a price of 0.5. Set ads to 0 at the start and the launch may never catch on.',
+      desc: '600 people hear of a product from adverts or friends, and buy if it costs less than it is worth to them.',
+      look: 'Income peaks near a price of 0.5. With ads at 0 the launch may never catch on.',
       facts: ['Largest possible share of users = 1 − price', 'Income ∝ price × (1 − price), highest at 0.5'],
       source: 'Rogers, Diffusion of Innovations; Bass (1969). Parameters illustrative.'
     },
@@ -193,8 +193,8 @@
     'Epidemic by age, with hospitals',
     'arrays, a contact table and a policy loop',
     {
-      desc: 'Children, adults and the old mix unequally: the table C says how many of each group a person meets per day. The equations are written once for all groups. The model around them counts hospital beds, and contacts fall when beds run short, so the epidemic and the policy push on each other.',
-      look: 'Set response to 0 for the epidemic with no reaction, then raise it: the hospital peak halves, and more people are never infected. The old gain most, although the policy treats everyone alike.',
+      desc: 'Children, adults and the old mix unequally (table C). Contacts fall when hospital beds run short.',
+      look: 'Raise response from 0: the hospital peak halves, and the old gain most.',
       facts: [
         'R₀ is the largest eigenvalue of β C / γ: with these values 2.85',
         'With response 0 the final sizes solve ln s_i = −(β/γ) Σ_j C_ij (1 − s_j)'
@@ -233,7 +233,7 @@ prevalence = 100*mean(I)`,
       L(e, inn);
       L(h, out);
       L(h, cut, '+', { delay: true, bend: 0.4 });
-      G(700, 40, 'Infected, by group', 'share', [e], 400, 230);
+      G(700, 40, 'Infected, by group', 'share of group', [e], 400, 230, { vars: 'I_1, I_2, I_3' });
       G(700, 300, 'In hospital', 'per 100k', [h], 400, 200);
       text(
         N,
@@ -251,8 +251,8 @@ prevalence = 100*mean(I)`,
     'One epidemic, three kinds of model',
     'equations, well-mixed agents and a network',
     {
-      desc: 'The same disease with the same rates, modelled three ways: as smooth stocks and flows, as 2000 individuals who meet anyone, and as 2000 individuals who meet only their few fixed contacts. The first two agree. The third does not: on a network the same contacts are used again and again, so spread slows and stops sooner.',
-      look: 'Compare the peaks. Then change the network’s contact setting to scale free: hubs make it start much faster.',
+      desc: 'One disease, same rates: as equations, as 2000 people who meet anyone, and as 2000 who meet only fixed contacts.',
+      look: 'The first two agree; the network is slower and smaller. Make it scale free and it starts much faster.',
       facts: [
         'Smooth model: R₀ = β k / γ = 2.4, final size 0.88',
         'Many agents, well mixed: the average is the smooth model'
@@ -300,8 +300,8 @@ prevalence = 100*mean(I)`,
     'Fast and slow chemistry (Robertson)',
     'rates a billion times apart, stiff method',
     {
-      desc: 'Three reactions whose rate constants run from 0.04 to 30 million. An ordinary solver must follow the fastest one and would need steps of about 0.0005 for ever, or it blows up. The stiff method takes steps suited to what still changes. Enzyme, combustion and atmospheric models all have this shape.',
-      look: 'Switch the method (SIMULATION, in the inspector when nothing is selected) from stiff to rk4 and the run stops at once with an explanation.',
+      desc: 'Three reactions with rates from 0.04 to 30 million. The stiff method takes long steps where an ordinary one would blow up.',
+      look: 'Switch the method from stiff to rk4: the run stops and says why.',
       facts: ['At t = 40: A = 0.7158, B = 9.186 × 10⁻⁶, C = 0.2842', 'A + B + C stays 1'],
       source: 'Robertson (1966); reference values from Hairer & Wanner, Solving ODEs II.'
     },
@@ -324,8 +324,8 @@ prevalence = 100*mean(I)`,
     'Heating a house on a cold week',
     'a table of outdoor temperatures drives the model',
     {
-      desc: 'A Data series block holds outdoor temperature every six hours and feeds it to the model by name. The house loses heat in proportion to the difference between inside and outside; a heater of limited power tries to hold the set point. Replace the table with your own CSV and the same model answers for your week.',
-      look: 'On the coldest nights the heater reaches its limit and the house cools although the control is right: the plant is too small. Raise max_kw, or cut leak, and compare the energy used.',
+      desc: 'A table of outdoor temperatures drives the model. The house leaks heat; a heater of limited power holds the set point.',
+      look: 'On the coldest nights the heater hits its limit. Raise max_kw or cut leak, and compare the energy used.',
       facts: [
         'Time constant = store / leak = 20 hours',
         'Power needed to hold T = leak × (T − outside)',
@@ -375,8 +375,8 @@ prevalence = 100*mean(I)`,
     'Spiking neuron (integrate and fire)',
     'an event resets the voltage; rate against theory',
     {
-      desc: 'The leaky integrate-and-fire neuron: voltage charges towards the input and, on reaching threshold, fires and is reset. The reset is an event: when v > 1: v = 0. A counter gives the measured firing rate next to the exact formula.',
-      look: 'Below an input of 1 it never fires. Just above it, the rate climbs steeply. Raise noise and it fires even below threshold, which the formula cannot predict.',
+      desc: 'Voltage charges towards the input; at threshold an event fires a spike and resets it. The rate is compared with the exact formula.',
+      look: 'Silent below an input of 1. Add noise and it fires even there, which the formula misses.',
       facts: ['Rate = 1 / (τ ln(I / (I − 1))) for I > 1 without noise', 'Threshold input: I = 1'],
       source: 'Gerstner et al., Neuronal Dynamics (2014), ch. 1.3. Time in ms.'
     },
@@ -406,8 +406,8 @@ prevalence = 100*mean(I)`,
     'Network of 100 spiking neurons',
     '80 excite, 20 inhibit, random wiring',
     {
-      desc: 'One hundred integrate-and-fire neurons in two equations. Each connects at random to a fifth of the others. Excitatory cells push their targets towards firing; the inhibitory fifth holds them back with stronger synapses. The strip shows every voltage over time.',
-      look: 'Set inhibition to 0 and activity runs away; at 5 the network fires irregularly at a fifth of that rate. That balance is the standard account of cortical activity.',
+      desc: '80 excitatory and 20 inhibitory neurons, wired at random, written as two equations.',
+      look: 'Set inhibition to 0 and activity runs away; at 5 firing is irregular and five times slower.',
       facts: ['Balance: 80 cells × 1 against 20 cells × inhibition, equal at 4'],
       source: 'Brunel (2000), Dynamics of sparsely connected networks of excitatory and inhibitory spiking neurons.'
     },
@@ -445,15 +445,25 @@ rate = 1000*mean(f)/50`,
     'Cortical rhythm (Wilson–Cowan)',
     'excitation and inhibition chase each other',
     {
-      desc: 'Two populations of neurons described by their share of active cells. Excitation feeds itself and drives inhibition; inhibition shuts it down and then fades. For a band of inputs neither can settle and the pair oscillates.',
-      look: 'Move P. Below about 1.1: quiet. From 1.1 to 2: a steady rhythm. Above: stuck on. The phase plot shows the fixed point turn unstable where the curves cross on the rising middle branch.',
+      desc: 'Excitation feeds itself and drives inhibition, which shuts it down and fades. For some inputs the pair never settles.',
+      look: 'Move P: quiet below 1.1, a rhythm up to 2, stuck on above.',
       facts: ['Oscillates only while the fixed point has a positive trace (a Hopf bifurcation at each end)'],
       source: 'Wilson & Cowan (1972), Excitatory and inhibitory interactions in localized populations of model neurons.'
     },
     () => {
       const { doc, N, L, S } = kit({ dt: 0.02, speed: 2 });
       const s = S(40, 40, 'cortex', 'F(u, a, th) = 1/(1 + exp(-a*(u - th))) - 1/(1 + exp(a*th))\ndE/dt = -E + (1 - E)*F(16*E - 12*I + P, 1.3, 4)\ndI/dt = -I + (1 - I)*F(15*E - 3*I, 2, 3.7)', 'P = 1.25 [0, 4]', 'E = 0.1, I = 0.05', 360, 230); // prettier-ignore
-      L(s, N('phase', 440, 40, { xv: 'E', yv: 'I', nullclines: true, fixed: true }, 340, 320));
+      L(
+        s,
+        N(
+          'phase',
+          440,
+          40,
+          { xv: 'E', yv: 'I', nullclines: true, fixed: true, range: '-0.05, 0.55, -0.05, 0.55' },
+          340,
+          320
+        )
+      );
       const g = N('plot', 40, 300, { legend: true, window: 40 }, 360, 200);
       doc.nodes.find(q => q.id === g).vp = { title: 'Active cells', yl: 'share' };
       L(s, g);
@@ -465,8 +475,8 @@ rate = 1000*mean(f)/50`,
     'Random network at the edge of chaos',
     '100 units; one number decides silence or chaos',
     {
-      desc: 'A hundred units with random connections of strength g. The theory of large random networks says activity dies out when g is below 1 and is chaotic above it. Networks that must hold information are often tuned near that edge.',
-      look: 'Start at g = 1.8, then slide it under 1 and watch the strip go blank.',
+      desc: '100 units with random connections of strength g. In theory activity dies out below g = 1 and is chaotic above.',
+      look: 'Slide g from 1.8 to below 1 and watch the strip go blank.',
       facts: ['Transition at g = 1 (exact as the network grows; blurred at 100 units)'],
       source: 'Sompolinsky, Crisanti & Sommers (1988), Chaos in random neural networks.'
     },
@@ -478,7 +488,7 @@ rate = 1000*mean(f)/50`,
       const v = V(40, 140, 'activity', 'size');
       L(s, v);
       G(640, 40, 'Overall activity', 'rms', [v], 400, 180);
-      G(640, 240, 'Single units', 'x', [s], 400, 200, { window: 60 });
+      G(640, 240, 'Single units', 'x', [s], 400, 200, { window: 60, vars: 'x_1, x_2, x_3, x_4' });
       return doc;
     }
   );
@@ -489,8 +499,8 @@ rate = 1000*mean(f)/50`,
     'LLM service with autoscaling',
     'requests queue while new GPUs warm up',
     {
-      desc: 'Requests to a language model arrive at random over a day with a peak. Each takes tokens ÷ speed seconds on one of the slots a GPU offers. An autoscaler orders GPUs for the load it sees now, but they take minutes to load the model. The cost of capacity and the wait at the 95th percentile pull in opposite directions.',
-      look: 'Raise warm_up: capacity arrives after the peak, waits spike, and GPUs then sit idle. Lower target_load to buy slack instead: the wait falls and the bill rises.',
+      desc: 'Random requests over a day with a peak. The autoscaler orders GPUs for the load it sees now, and they take minutes to warm up.',
+      look: 'Raise warm_up: waits spike, then GPUs sit idle. Lower target_load: shorter waits, bigger bill.',
       facts: [
         'Slots needed = requests per second × seconds per request',
         'Work in the system = arrival rate × time in system (Little’s law)'
@@ -542,8 +552,8 @@ rate = 1000*mean(f)/50`,
     'Neural network learning a curve',
     'gradient descent as a dynamical system',
     {
-      desc: 'Eight tanh units learn y = sin 3x from twelve examples. The weights are the state; the rate of change of each is minus the gradient of the error, written out by hand. Training is then just another system whose fixed points, speed and stability you can study.',
-      look: 'The loss falls in steps with long flat stretches between: the state lingers near saddle points. With Euler and a large lr the loss jumps up, the instability known from training real networks.',
+      desc: 'Eight tanh units learn y = sin 3x from twelve examples. The weights are the state; training is a dynamical system.',
+      look: 'The loss falls in steps, with flat stretches near saddle points. A large lr makes it jump.',
       facts: [
         'Exact gradient flow can only lower the loss',
         'Loss at the start is about the mean square of the target plus the network’s random output'
@@ -573,9 +583,9 @@ loss = mean(k, e[k]^2)`,
         300
       );
       L(lr, s);
-      const l = V(40, 140, 'log_loss', 'log10(loss)');
+      const l = V(690, 170, 'log_loss', 'log10(loss)');
       L(s, l);
-      G(680, 40, 'Loss (log₁₀)', '', [l], 400, 220);
+      G(870, 40, 'Loss (log₁₀)', '', [l], 400, 220);
       return doc;
     }
   );
@@ -585,8 +595,8 @@ loss = mean(k, e[k]^2)`,
     'Staffing at the lowest cost',
     'a queue, two costs, and a search for the best number of staff',
     {
-      desc: 'Every person on the desk costs a wage, and every customer standing in line costs goodwill. Few staff means long lines; many staff means idle wages. FIND THE BEST in the map view already holds the goal and one limit: press SEARCH and it tries every number of staff on the same set of random days.',
-      look: 'Open the map view with nothing selected and press SEARCH. Then raise the cost of waiting to 200, or tighten the limit, and search again.',
+      desc: 'Staff cost wages; waiting customers cost goodwill. The goal and its limit are already set up under FIND THE BEST.',
+      look: 'Open MAP and press SEARCH. Then raise the cost of waiting to 200 and search again.',
       facts: [
         'Work arriving = 8 × 0.5 = 4 staff busy on average, so 4 or fewer never keep up',
         'Erlang C gives an average line of 2.22 with 5 staff, 0.57 with 6 and 0.18 with 7',
@@ -640,8 +650,8 @@ loss = mean(k, e[k]^2)`,
     'Commuters and an infection',
     'agents with homes, a timetable and a dose that builds up',
     {
-      desc: 'Each person has a home and one of four workplaces, and goes back and forth by the clock. Near someone infectious they take in a dose, which their body also clears. They fall ill only when the dose passes their own resistance. Nobody spreads the disease at home for long, so work is where it travels.',
-      look: 'Watch the crowd gather and scatter each day. Then set work_hours to 0: the same disease stays in its neighbourhood. Shade the agents by dose to see who is close to falling ill.',
+      desc: 'People commute between home and four workplaces. Time near the infectious adds dose; each falls ill past their own resistance.',
+      look: 'Set work_hours to 0 and the disease stays local. Shade agents by dose to see who is next.',
       facts: [
         "Agents move toward a goal by x' = pace × (goal − x)",
         'Nobody can fall ill twice, so healthy + ill + immune stays 500',

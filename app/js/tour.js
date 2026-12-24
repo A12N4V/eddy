@@ -46,13 +46,13 @@
     {
       at: 'header .logo',
       t: 'EDDY',
-      d: 'A workbench for complex systems: stocks and flows, dynamical systems, networks, agents, control loops, flowcharts. Everything runs live in the browser.',
+      d: 'A workbench for complex systems. Everything runs live in the browser.',
       pre: () => load('Lorenz attractor')
     },
     {
       at: '#title',
       t: 'Document title',
-      d: 'The name of the open model. Click to rename; it is saved with the JSON and printed on PNG exports.'
+      d: 'Click to rename. It goes into the JSON and onto PNG exports.'
     },
     { at: '#show', t: 'Showcase', d: 'This tour. Press Esc at any time to stop, ← and → to step, space to pause.' },
     {
@@ -96,12 +96,12 @@
     {
       at: '#side',
       t: 'Library',
-      d: 'Stocks, flows and variables for system dynamics; ODEs, maps and noise; networks, automata and agents; plots and phase portraits; control blocks; flowchart symbols; notes and frames.'
+      d: 'Stocks and flows, ODEs and maps, networks and agents, graphs, control blocks, flowcharts, notes.'
     },
     {
       at: '#act [data-view="inspect"]',
       t: 'Inspect',
-      d: 'With nothing selected: the model and simulation settings. With a node selected: its equations and parameters, all editable while it runs.',
+      d: 'Nothing selected: the model’s settings. A node selected: its equations and parameters, editable while it runs.',
       pre: () => {
         select(firstNode(n => n.type === 'ode'));
         view('inspect');
@@ -110,17 +110,17 @@
     {
       at: '#side',
       t: 'Inspector',
-      d: 'Here the Lorenz ODE: three equations, parameters σ, ρ, β, the step size and solver. Change ρ and every connected view reacts at once.'
+      d: 'The Lorenz equations and their parameters. Change ρ and every linked view reacts at once.'
     },
     {
       node: n => n.type === 'ode',
       t: 'A node',
-      d: 'Nodes are live: this one integrates its equations every frame. The header shows its kind and state; ports on the sides take links.'
+      d: 'This one integrates its equations every frame. The ports on its sides take links.'
     },
     {
       node: n => E.kind(n) === 'phase',
       t: 'Views',
-      d: 'One Graph node draws whatever is linked to it, or the expressions you type. Here it shows the phase portrait of the same system.'
+      d: 'A Graph draws whatever is linked to it, or what you type. Here: the same system’s phase portrait.'
     },
     {
       at: '#act [data-view="outline"]',
@@ -134,7 +134,7 @@
     {
       at: '#act [data-view="theory"]',
       t: 'Theory',
-      d: 'Notes for the selected block: the idea, a figure, how to read it, things to try, references, and the math formulation.',
+      d: 'For the selected block: the idea, a figure, how to read it, one thing to try, and the math.',
       pre: () => {
         select(firstNode(n => n.type === 'ode'));
         view('theory');
@@ -143,13 +143,13 @@
     {
       at: '#side',
       t: 'Theory panel',
-      d: 'Figures are generated from the same math as the blocks. The formulation at the end is the precise statement of what the block computes.',
+      d: 'The math at the end states exactly what the block computes.',
       scroll: '.tex'
     },
     {
       at: '#tplb',
       t: 'Templates tab',
-      d: 'The gallery in the side bar: a live preview on every card; open one for its description, what to look for, and USE.',
+      d: 'Every card is a live preview. Open one to read about it, then press USE.',
       pre: () => {
         E.gallery.open = null;
         view('templates');

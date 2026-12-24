@@ -1,7 +1,9 @@
 # EDDY
 
 A canvas workbench for complex systems, cybernetics, flowcharts and neural architectures. Blocks on an
-infinite canvas are wired into models that run live.
+infinite canvas are wired into models that run live. It runs in the browser, with no account and no server.
+
+![The Lorenz attractor in EDDY: equations, phase portrait, time plot, recurrence plot and spectrum](docs/eddy.png)
 
 - **Kinds of model:** stock and flow, ODEs and maps, queues, agents, networks, automata, control loops, runnable
   flowcharts.
@@ -21,12 +23,13 @@ infinite canvas are wired into models that run live.
 - **Review and share:** comments, named versions, a list of changes, links, and combining two people's copies. No
   accounts or live editing: there is no server.
 - **Import:** Vensim, Stella and XMILE models.
-- **Figures:** PNG export gives a node's contents as a titled, captioned figure, or several on one page.
+- **Figures:** PNG export gives a node's contents as a titled, captioned figure, one journal column wide (89 mm) at
+  600 dpi, or several on one page.
 - **Templates:** about 90 worked models, including business, neuroscience and AI systems.
 - **Theory:** each block has notes, figures and a math formulation in the Theory view.
 - **Showcase:** a guided tour of the interface.
 
-The limits, and how the models were checked against known answers, are in [docs/critique3.md](docs/critique3.md).
+How the models were checked against known answers, and what EDDY cannot do, is in [docs/limits.md](docs/limits.md).
 
 ## Run
 
@@ -69,3 +72,24 @@ node /path/to/eddy/mcp/server.mjs
 ```
 
 Set `EDDY_URL` if the app is served somewhere other than http://localhost:8766/.
+
+## Documents
+
+| file | what it holds |
+| --- | --- |
+| [Systems Masterdoc](docs/Systems_Masterdoc.pdf) | the mathematics of complex systems, and how it is used |
+| [Tools Masterdoc](docs/Tools_Masterdoc.pdf) | the modelling tools that exist, and which to pick |
+| [Interface Masterdoc](docs/Interface_Masterdoc.pdf) | how the open-source tools work, and what EDDY took from them |
+| [Checks and limits](docs/limits.md) | tests against known answers, and what EDDY cannot do |
+| [Changelog](CHANGELOG.md) | what each version holds |
+
+## Develop
+
+Needs Node 22 or later for the tests and the MCP server, and Python 3 for the local web server.
+
+```bash
+npm test
+```
+
+After editing `app/`, run `npm run format`, then `npm run stamp` so browsers fetch the changed files. `npm run docs`
+checks every figure in the masterdocs and rebuilds the PDFs; it needs Chrome.

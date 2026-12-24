@@ -268,26 +268,26 @@
     series: n => sd.series(n),
     title: n => 'DELAY · ' + n.props.name,
     draw(ctx, n, rt, w, h) {
-      // three boxes = the stages a smooth delay passes through
+      // an arrow through as many boxes as the delay has stages
       const st = n.props.kind === 'smooth3' ? 3 : n.props.kind === 'smooth1' ? 1 : 0;
       ctx.save();
       ctx.lineWidth = 1;
-      if (st)
-        for (let i = 0; i < st; i++) {
-          ctx.strokeRect(6 + i * 9, 6, 7, 12);
-        }
-      else {
-        ctx.beginPath();
-        ctx.moveTo(6, 12);
-        ctx.lineTo(30, 12);
-        ctx.stroke();
-        E.R.arrowHead(ctx, 31, 12, 0, 4);
+      ctx.beginPath();
+      ctx.moveTo(6, 12);
+      ctx.lineTo(30, 12);
+      ctx.stroke();
+      E.R.arrowHead(ctx, 32, 12, 0, 4);
+      ctx.fillStyle = '#fff';
+      for (let i = 0; i < st; i++) {
+        const x = 17 - st * 3.5 + i * 7;
+        ctx.fillRect(x, 8, 5, 8);
+        ctx.strokeRect(x, 8, 5, 8);
       }
       ctx.restore();
       R.text(ctx, E.fmt(val(n)), 38, 16, 13, { w: 700 });
       ctx.font = R.font(8);
-      R.text(ctx, R.clipText(ctx, `${n.props.input}  ·  D = ${n.props.time}`, w - 12), 6, 30, 8);
-      R.text(ctx, KIND[n.props.kind] || '', 6, 41, 7.5, { c: '#555' });
+      R.text(ctx, R.clipText(ctx, `${n.props.input}  ·  D = ${n.props.time}`, w - 12), 6, 28.5, 8);
+      R.text(ctx, KIND[n.props.kind] || '', 6, 38.5, 7.5, { c: '#555' });
       R.spark(ctx, histY(n), w * 0.62, 4, w * 0.35, 16);
     }
   });

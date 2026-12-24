@@ -93,6 +93,75 @@
     while (s.length > 1 && ctx.measureText(s + '…').width > maxW) s = s.slice(0, -1);
     return s + '…';
   };
+  // text on top of curves: a white halo, kept inside the box A = { m, pw, ph }
+  R.label = (ctx, s, x, y, px, A, opt = {}) => {
+    if (R.fig) px = Math.max(px, 9);
+    ctx.save();
+    ctx.setLineDash([]);
+    ctx.font = R.font(px, opt.w);
+    const w = ctx.measureText(s).width;
+    let l = opt.a === 'right' ? x - w : opt.a === 'center' ? x - w / 2 : x;
+    if (A) {
+      const lo = A.m.l + 3,
+        hi = A.m.l + A.pw - 3 - w;
+      if (l > hi && opt.flip) l = x - w - opt.flip;
+      l = Math.max(lo, Math.min(hi, l));
+      y = Math.max(A.m.t + px + 1, Math.min(A.m.t + A.ph - 4, y));
+    }
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#fff';
+    ctx.strokeText(s, l, y);
+    ctx.fillStyle = opt.c || '#000';
+    ctx.fillText(s, l, y);
+    ctx.restore();
+  };
+  // a line of information about the plot: on the canvas in the app, under the axis in a figure
+  R.note = (ctx, s, x, y, px, opt) => {
+    if (!R.fig) return R.text(ctx, s, x, y, px, opt);
+    s = String(s)
+      .trim()
+      .replace(/([^\s=<>≥≤])=(?=[^\s=])/g, '$1 = ')
+      .replace(/\s{2,}/g, ' · ')
+      .replace(/(^|[\s=(,])-(?=[\d.])/g, '$1−');
+    if (s && !R.fig.notes.includes(s)) R.fig.notes.push(s);
+  };
+  // nothing to show yet: said in the app, and stops a figure export
+  R.empty = s => {
+    if (R.fig) R.fig.empty = s;
+  };
+  // numbers beside an axis in a figure: 10 with a raised exponent instead of 1e4
+  R.tickParts = (v, log, wide) => {
+    const s = E.fmtTick(v);
+    if (log && wide && v > 0) {
+      const e = Math.floor(Math.log10(v) + 1e-9),
+        k = +(v / Math.pow(10, e)).toPrecision(3);
+      return { b: (k === 1 ? '' : k + '×') + '10', e: String(e).replace('-', '−') };
+    }
+    const q = s.match(/^(.*)e(.*)$/);
+    return q ? { b: q[1] + '×10', e: q[2].replace('-', '−') } : { b: s.replace('-', '−'), e: '' };
+  };
+  R.tickW = (ctx, p, px) => {
+    ctx.font = R.font(px);
+    let w = ctx.measureText(p.b).width;
+    if (p.e) {
+      ctx.font = R.font(px * 0.72);
+      w += ctx.measureText(p.e).width + 0.5;
+    }
+    return w;
+  };
+  R.tickDraw = (ctx, p, x, y, px) => {
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.font = R.font(px);
+    ctx.fillText(p.b, x, y);
+    if (!p.e) return;
+    const w = ctx.measureText(p.b).width;
+    ctx.font = R.font(px * 0.72);
+    ctx.fillText(p.e, x + w + 0.5, y - px * 0.36);
+  };
   R.arrowHead = (ctx, x, y, ang, sz, hollow) => {
     ctx.save();
     ctx.translate(x, y);
@@ -636,13 +705,53 @@
       if (opt.logy && yr[0] <= 0) yr = [Math.max(1e-9, yr[1] * 1e-4), yr[1]];
     }
     const m = { l: opt.l ?? 40, r: opt.r ?? 8, t: opt.t ?? 8, b: opt.b ?? 20 };
+    const lx = opt.logx,
+      ly = opt.logy,
+      FT = 9; // tick size in a figure
+    const tx = v => (lx ? Math.log10(Math.max(v, 1e-300)) : v),
+      ty = v => (ly ? Math.log10(Math.max(v, 1e-300)) : v);
+    const x0 = tx(xr[0]),
+      x1 = tx(xr[1]),
+      y0 = ty(yr[0]),
+      y1 = ty(yr[1]);
+    // log axes: one tick per decade, thinned to at most n so labels never stack; 2 and 5 join in when decades are few
+    const tick = (lo, hi, log, n) => {
+      if (!log) return E.niceTicks(lo, hi, n);
+      const o = [],
+        a = Math.ceil(lo - 1e-9),
+        b = Math.floor(hi + 1e-9),
+        st = Math.max(1, Math.ceil((b - a + 1) / Math.max(2, n)));
+      for (let e = a; e <= b; e += st) o.push(Math.pow(10, e));
+      if (o.length > 1) return o;
+      const p = [];
+      for (let e = Math.floor(lo); e <= b + 1; e++)
+        for (const k of [1, 2, 5]) {
+          const v = +(k * Math.pow(10, e)).toPrecision(3),
+            q = Math.log10(v);
+          if (q >= lo - 1e-9 && q <= hi + 1e-9) p.push(v);
+        }
+      return p.length > 1 ? p : E.niceTicks(Math.pow(10, lo), Math.pow(10, hi), n).filter(v => v > 0);
+    };
+    const wide = (lo, hi) => lo < -3 || hi >= 4;
+    let yTicks = null,
+      tickMax = 0;
+    if (R.fig && !opt.noFrame) {
+      m.r = Math.max(m.r, 12);
+      m.b = Math.min(m.b, 20);
+      yTicks = tick(y0, y1, ly, Math.max(2, ((H - m.t - m.b) / 34) | 0)).map(v => [
+        v,
+        R.tickParts(v, ly, wide(y0, y1))
+      ]);
+      tickMax = Math.max(0, ...yTicks.map(p => R.tickW(ctx, p[1], FT)));
+      m.l = Math.max(m.l, 46, Math.ceil(tickMax) + 6 + 17);
+    }
     // titles and axis labels from the viewport settings (override the view's own short labels)
     const ttl = vp && vp.title,
       uxl = vp && vp.xl,
       uyl = vp && vp.yl;
     if (R.fig && nd && !opt.noFrame) {
       const q = ctx.getTransform();
-      R.fig.push({ m, W, H, q, xl: uxl || opt.xl, yl: uyl || opt.yl });
+      R.fig.push({ m, W, H, q, xl: uxl || opt.xl, yl: uyl || opt.yl, tick: tickMax });
     }
     if (!opt.noFrame && !R.fig) {
       if (ttl) m.t += 13;
@@ -651,14 +760,6 @@
     }
     const pw = W - m.l - m.r,
       ph = H - m.t - m.b;
-    const lx = opt.logx,
-      ly = opt.logy;
-    const tx = v => (lx ? Math.log10(Math.max(v, 1e-300)) : v),
-      ty = v => (ly ? Math.log10(Math.max(v, 1e-300)) : v);
-    const x0 = tx(xr[0]),
-      x1 = tx(xr[1]),
-      y0 = ty(yr[0]),
-      y1 = ty(yr[1]);
     const X = v => m.l + ((tx(v) - x0) / (x1 - x0 || 1)) * pw,
       Y = v => m.t + ph - ((ty(v) - y0) / (y1 - y0 || 1)) * ph;
     if (nd) {
@@ -713,18 +814,36 @@
     }
     ctx.font = R.font(8);
     ctx.fillStyle = '#000';
-    // log axes: one tick per decade, thinned to at most n so labels never stack
-    const tick = (lo, hi, log, n) =>
-      log
-        ? (() => {
-            const o = [],
-              a = Math.ceil(lo),
-              b = Math.floor(hi),
-              st = Math.max(1, Math.ceil((b - a + 1) / Math.max(2, n)));
-            for (let e = a; e <= b; e += st) o.push(Math.pow(10, e));
-            return o;
-          })()
-        : E.niceTicks(lo, hi, n);
+    if (R.fig) {
+      const base = m.t + ph;
+      let last = -1e9;
+      for (const v of tick(x0, x1, lx, Math.max(2, (pw / 60) | 0))) {
+        const x = X(v);
+        if (x < m.l - 1 || x > m.l + pw + 1) continue;
+        ctx.beginPath();
+        ctx.moveTo(x, base);
+        ctx.lineTo(x, base + 3);
+        ctx.stroke();
+        const p = R.tickParts(v, lx, wide(x0, x1)),
+          tw = R.tickW(ctx, p, FT),
+          l = Math.min(x - tw / 2, W - tw - 1);
+        if (l < last + 5) continue;
+        R.tickDraw(ctx, p, l, base + 5 + FT * 0.8, FT);
+        last = l + tw;
+      }
+      for (const [v, p] of yTicks) {
+        const y = Y(v);
+        if (y < m.t - 1 || y > base + 1) continue;
+        ctx.beginPath();
+        ctx.moveTo(m.l - 3, y);
+        ctx.lineTo(m.l, y);
+        ctx.stroke();
+        R.tickDraw(ctx, p, m.l - 6 - R.tickW(ctx, p, FT), y + FT * 0.36, FT);
+      }
+      // titles and axis names go outside the plot (io.figure)
+      ctx.restore();
+      return clipTo();
+    }
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
     let lastR = -1e9;
@@ -752,13 +871,8 @@
       ctx.lineTo(m.l, y);
       ctx.stroke();
       if (Math.abs(lastY - y) < 10) continue;
-      ctx.fillText(R.clipText(ctx, E.fmtTick(v), m.l - 7 - (uyl && !R.fig ? 11 : 0)), m.l - 5, y);
+      ctx.fillText(R.clipText(ctx, E.fmtTick(v), m.l - 7 - (uyl ? 11 : 0)), m.l - 5, y);
       lastY = y;
-    }
-    // a figure export writes titles and axis names outside the plot (io.figure)
-    if (R.fig) {
-      ctx.restore();
-      return clipTo();
     }
     if (uxl) {
       ctx.textAlign = 'center';
@@ -766,8 +880,10 @@
       ctx.fillText(uxl, m.l + pw / 2, H - 2);
     } else if (opt.xl) {
       ctx.textAlign = 'right';
-      ctx.textBaseline = 'bottom';
-      ctx.fillText(opt.xl, m.l + pw - 2, m.t + ph - 2);
+      // in the row of numbers when the last one leaves room, clear of the curves; else inside the corner
+      const below = lastR + 6 + ctx.measureText(opt.xl).width < m.l + pw;
+      ctx.textBaseline = below ? 'top' : 'bottom';
+      ctx.fillText(opt.xl, m.l + pw - (below ? 0 : 2), m.t + ph + (below ? 4 : -2));
     }
     if (uyl) {
       ctx.save();
@@ -806,11 +922,20 @@
     ctx.setLineDash(R.DASH[i % R.DASH.length]);
     ctx.strokeStyle = n ? R.serCol(n, i) : '#000';
   };
-  // sequential ramp for ordered families (sweeps): light → dark grey, or a blue → orange ramp in colour
+  // sequential ramp for ordered families (sweeps): light → dark grey, or dark blue → orange in colour, even steps to the eye
+  const blend = (S, f, a) => {
+    const q = Math.max(0, Math.min(1, f)) * (S.length - 1),
+      i = Math.min(S.length - 2, Math.floor(q)),
+      c = S[i].map((v, k) => Math.round(v + (S[i + 1][k] - v) * (q - i)));
+    return `rgba(${c},${a})`;
+  };
   R.ramp = (f, n = R.cur, a = 1) =>
     R.colorOn(n)
-      ? `hsla(${(210 - 185 * f).toFixed(0)},75%,${(42 + 6 * Math.sin(f * 3.14)).toFixed(0)}%,${a})`
+      ? blend([[13, 8, 135], [126, 3, 168], [204, 71, 120], [240, 135, 60]], f, a) // prettier-ignore
       : `rgba(0,0,0,${(0.18 + 0.82 * f).toFixed(2)})`;
+  // one hue, light → dark: the cells of a matrix
+  R.shade = (f, n = R.cur) =>
+    blend(R.colorOn(n) ? [[240, 246, 251], [107, 174, 214], [8, 69, 148]] : [[250, 250, 250], [0, 0, 0]], f, 1); // prettier-ignore
   // legend box; position from n.vp.leg (tr, tl, br, bl, off), or the corner that hides the least of the curves
   const legAt = new WeakMap();
   // skip = a corner that is already taken; at = where the last choice is remembered
@@ -850,11 +975,40 @@
       pos = corner(n, T, def, A, w, hh, T && T.leg, boxAt);
     return [pos[1] === 'r' ? A.m.l + A.pw - 4 - w : A.m.l + 4, pos[0] === 't' ? A.m.t + 4 : A.m.t + A.ph - 4 - hh];
   };
+  // the sample beside a legend name: a line, or a dot for measured data
+  R.legKey = (ctx, s, i, x, y, n) => {
+    ctx.save();
+    R.serie(ctx, i, n);
+    if (s.dash) ctx.setLineDash(s.dash);
+    if (s.c) ctx.strokeStyle = s.c;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    if (s.dot) {
+      ctx.setLineDash([]);
+      ctx.fillStyle = s.hollow ? '#fff' : ctx.strokeStyle;
+      if (!s.hollow) ctx.strokeStyle = '#fff';
+      ctx.lineWidth = s.hollow ? 1.4 : 1;
+      ctx.arc(x + 10, y, 3.2, 0, 7);
+      ctx.fill();
+    } else {
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + 20, y);
+    }
+    ctx.stroke();
+    ctx.restore();
+  };
   R.legend = (ctx, items, A, n = R.cur, def = 'tr') => {
     const T = n && R.trCache.get(n);
     if (T) items.forEach((s, i) => (T.names[s.i ?? i] = s.name));
     const set = n && n.vp && n.vp.leg;
     if (set === 'off' || !items.length) return;
+    // a figure lists its lines above the plot, clear of the curves, unless a corner was chosen
+    if (R.fig && !set) {
+      items.forEach((s, i) => {
+        if (!R.fig.items.some(q => q.name === s.name)) R.fig.items.push({ ...s, i: s.i ?? i });
+      });
+      return;
+    }
     ctx.save();
     ctx.font = R.font(8);
     // an item with tex, a tree from E.mathset, is drawn as typeset maths
@@ -874,15 +1028,8 @@
     ctx.lineWidth = 0.8;
     ctx.strokeRect(x, y, w, hh);
     items.forEach((s, i) => {
-      R.serie(ctx, s.i ?? i, n);
-      if (s.dash) ctx.setLineDash(s.dash);
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
       const mid = y + top[i] + tall[i] / 2;
-      ctx.moveTo(x + 4, mid);
-      ctx.lineTo(x + 24, mid);
-      ctx.stroke();
-      ctx.setLineDash([]);
+      R.legKey(ctx, s, s.i ?? i, x + 4, mid, n);
       const b = box[i];
       if (b && !wide[i]) E.mathset.draw(ctx, b, x + 28, mid + (b.up - b.dn) / 2);
       else R.text(ctx, s.name, x + 28, mid + 3, 8);
@@ -906,6 +1053,18 @@
     }
     const d = (hi - lo) * pad;
     return [lo - d, hi + d];
+  };
+  // range of a log axis: positive values only, padded in decades, at most `dec` decades deep
+  R.logRange = (arrs, dec = 10) => {
+    const r = R.range(
+      arrs.map(a => Array.from(a, v => (v > 0 && Number.isFinite(v) ? Math.log10(v) : NaN))),
+      0
+    );
+    if (r[0] === 0 && r[1] === 1 && !arrs.some(a => a.some(v => v > 0))) return [1e-3, 1];
+    const hi = r[1],
+      lo = Math.max(r[0], hi - dec),
+      d = Math.max(0.05, (hi - lo) * 0.04);
+    return [Math.pow(10, lo - d), Math.pow(10, hi + d)];
   };
   R.trace = (n, o) => {
     const T = n && R.trCache.get(n);
@@ -1067,31 +1226,55 @@
     ctx.stroke();
     ctx.restore();
   };
-  // marching squares zero contour of grid g (gx*gy) mapped to pixels via fx,fy
+  // marching squares contour of grid g (gx*gy) at lvl, mapped to pixels via fx, fy.
+  // The cell pieces are joined into whole lines, so a dash runs along the curve
   R.contour = (ctx, g, gx, gy, lvl, fx, fy) => {
-    ctx.beginPath();
+    const at = new Map(), // grid edge → [x, y]
+      nb = new Map(); // grid edge → the edges it is joined to
+    const join = (p, q) => {
+      nb.has(p) ? nb.get(p).push(q) : nb.set(p, [q]);
+      nb.has(q) ? nb.get(q).push(p) : nb.set(q, [p]);
+    };
     for (let j = 0; j < gy - 1; j++)
       for (let i = 0; i < gx - 1; i++) {
-        const a = g[j * gx + i] - lvl,
-          b = g[j * gx + i + 1] - lvl,
-          c = g[(j + 1) * gx + i + 1] - lvl,
-          d = g[(j + 1) * gx + i] - lvl;
-        const pts = [];
-        const e = (v0, v1, x0, y0, x1, y1) => {
+        const k = j * gx + i,
+          a = g[k] - lvl,
+          b = g[k + 1] - lvl,
+          c = g[k + gx + 1] - lvl,
+          d = g[k + gx] - lvl;
+        const ps = [];
+        const e = (v0, v1, x0, y0, x1, y1, key) => {
           if (v0 > 0 !== v1 > 0 && Number.isFinite(v0) && Number.isFinite(v1)) {
             const t = v0 / (v0 - v1);
-            pts.push([x0 + (x1 - x0) * t, y0 + (y1 - y0) * t]);
+            at.set(key, [x0 + (x1 - x0) * t, y0 + (y1 - y0) * t]);
+            ps.push(key);
           }
         };
-        e(a, b, i, j, i + 1, j);
-        e(b, c, i + 1, j, i + 1, j + 1);
-        e(d, c, i, j + 1, i + 1, j + 1);
-        e(a, d, i, j, i, j + 1);
-        for (let k = 0; k + 1 < pts.length; k += 2) {
-          ctx.moveTo(fx(pts[k][0]), fy(pts[k][1]));
-          ctx.lineTo(fx(pts[k + 1][0]), fy(pts[k + 1][1]));
-        }
+        e(a, b, i, j, i + 1, j, 2 * k);
+        e(b, c, i + 1, j, i + 1, j + 1, 2 * (k + 1) + 1);
+        e(d, c, i, j + 1, i + 1, j + 1, 2 * (k + gx));
+        e(a, d, i, j, i, j + 1, 2 * k + 1);
+        for (let q = 0; q + 1 < ps.length; q += 2) join(ps[q], ps[q + 1]);
       }
+    const done = new Set();
+    ctx.beginPath();
+    const walk = k0 => {
+      let k = k0,
+        p = at.get(k);
+      ctx.moveTo(fx(p[0]), fy(p[1]));
+      done.add(k);
+      for (;;) {
+        const nx = nb.get(k).find(q => !done.has(q));
+        if (nx === undefined) break;
+        k = nx;
+        done.add(k);
+        p = at.get(k);
+        ctx.lineTo(fx(p[0]), fy(p[1]));
+      }
+      if (k !== k0 && nb.get(k).length > 1 && nb.get(k).includes(k0)) ctx.closePath();
+    };
+    for (const [k, l] of nb) if (l.length === 1 && !done.has(k)) walk(k);
+    for (const k of nb.keys()) if (!done.has(k)) walk(k);
     ctx.stroke();
   };
 
@@ -1168,6 +1351,28 @@
       x1 = Math.max(x1, f.x + f.w + 90);
     }
     return Number.isFinite(x0) ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : { x: 0, y: 0, w: 400, h: 300 };
+  };
+  // the box around nodes and the wires between them: a wire that loops back runs outside its nodes
+  R.drawnBounds = nodes => {
+    const b = R.bounds(nodes),
+      ids = new Set(nodes.map(n => n.id));
+    let x0 = b.x,
+      y0 = b.y,
+      x1 = b.x + b.w,
+      y1 = b.y + b.h;
+    const imp = E.doc.sim.implicit !== false ? E.loops.implicit || [] : [];
+    for (const l of E.doc.links.concat(imp)) {
+      const g = ids.has(l.from) && ids.has(l.to) && R.linkGeom(l);
+      if (!g) continue;
+      for (let i = 0; i <= 24; i++) {
+        const [x, y] = g.at(g.t0 + ((g.t1 - g.t0) * i) / 24);
+        x0 = Math.min(x0, x);
+        y0 = Math.min(y0, y);
+        x1 = Math.max(x1, x);
+        y1 = Math.max(y1, y);
+      }
+    }
+    return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
   };
   // settle-then-freeze auto range: grows at once (with headroom), shrinks only after the data
   // has used under 40% of the span for ~90 frames, so live views stop breathing on every frame

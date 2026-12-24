@@ -682,6 +682,7 @@
 
   // ---------- Graph kinds ----------
   const empty = (ctx, n, w, h, s) => {
+    R.empty(s);
     R.axCache.delete(n);
     R.text(ctx, s, w / 2, h / 2, 9, { a: 'center', b: 'middle' });
   };
@@ -707,13 +708,14 @@
       const A = S.analyse();
       if (A.N < 2) return empty(ctx, n, w, h, 'Add and link at least two model elements.');
       R.axCache.delete(n);
+      R.note(ctx, 'a mark: the row acts on the column · a box: a feedback group', -999, -999, 1);
       const N = A.N,
         fs = Math.max(4, Math.min(9, (Math.min(w, h) * 0.72) / N));
       ctx.font = R.font(fs);
       const lab = A.order.map(i => R.clipText(ctx, A.rows[i].name, w * 0.26)),
         m = Math.max(...lab.map(s => ctx.measureText(s).width)) + 8,
         cell = Math.min((w - m - 8) / N, (h - m - 8) / N),
-        x0 = m,
+        x0 = R.fig ? Math.max(m, (w - m - N * cell) / 2 + m) : m,
         y0 = m;
       rt.geo = { x0, y0, cell, order: A.order };
       const col = R.colorOn(n);
@@ -856,6 +858,17 @@
       }
       const col = R.colorOn(n),
         used = [];
+      if (R.fig) {
+        if (col)
+          R.legend(
+            ctx,
+            Object.keys(ROLE)
+              .filter(k => rows.some(r => r.role === k))
+              .map((k, i) => ({ name: k, dot: true, c: ROLE[k], i })),
+            X
+          );
+        R.note(ctx, 'dashed: averages · a larger dot: in more loops');
+      }
       for (const g of [...at.values()].sort((a, b) => b[0].y - a[0].y)) {
         const r = g[0],
           px = X.X(r.x),
@@ -1014,9 +1027,10 @@
         D.runs.map(r => ({ name: r.name + (r.err ? ' (error)' : '') })),
         A
       );
+      if (b) R.fig && R.note(ctx, 'green band: target range');
       if (D.job) {
         const J = D.job;
-        R.text(
+        R.note(
           ctx,
           J.N < 2
             ? 'No band: nothing varies. Give a parameter an uncertainty.'

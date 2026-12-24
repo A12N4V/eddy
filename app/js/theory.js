@@ -26,23 +26,23 @@
       ref: 'Sterman, Business Dynamics (2000) ch. 6'
     },
     delay: {
-      idea: 'Information and material take time to arrive. A delay hands on its input late: exactly late (pipeline) or smeared out (smooth).',
+      idea: 'Hands on its input late: intact (pipeline) or spread out (smooth).',
       eq: 'pipeline: y(t) = u(t − D)    smoothₖ: ẋᵢ = (xᵢ₋₁ − xᵢ)/(D/k), y = xₖ',
-      read: 'Delays inside a balancing loop cause overshoot and oscillation; the longer the delay relative to the correction time, the worse. Third-order smoothing gives the S-shaped response of shipping and production; first-order is perception and averaging.',
+      read: 'Inside a balancing loop, delay causes overshoot and oscillation. Use smooth₁ for perception, smooth₃ for shipping and production.',
       try: 'In the delay template, sweep D and watch the inventory swings grow.',
       ref: 'Sterman, Business Dynamics ch. 11'
     },
     noise: {
-      idea: 'Randomness with a seed, so a run can be repeated exactly. Real inputs wobble; noise shows what a model does with that wobble.',
+      idea: 'Seeded randomness: the same seed repeats the same run.',
       eq: 'white: ξₜ ~ N(0,1)    pink (OU): dx = −x/τ dt + √(2/τ) dW    walk: dx = dW',
-      read: 'Damped systems driven by noise ring at their natural frequency, so noise reveals hidden oscillation modes. White noise is new every step and depends on dt; pink noise has memory τ and is the better model of real demand or weather.',
-      try: 'Feed noise into a damped loop, then open a SPECTRUM view on the stock.',
+      read: 'Noise makes a damped system ring at its natural frequency. White noise is new every step; pink noise has memory τ and suits demand or weather.',
+      try: 'Feed noise into a damped loop and link the stock to a SPECTRUM view.',
       ref: 'Gardiner, Stochastic Methods; Sterman ch. 21'
     },
     sweep: {
-      idea: 'Run the model many times from t = 0, changing one parameter, and put all runs on one chart. With no parameter it is a Monte Carlo ensemble over noise seeds.',
+      idea: 'Many runs, one changing parameter, one chart. With no parameter: an ensemble over noise seeds.',
       eq: 'for p in [p₀ … p₁]: run 0 → T, plot f(x(·; p))',
-      read: 'Trajectories show how behaviour changes shape; summary modes (final, max, range) show where it changes, which is a cheap bifurcation diagram for stock-and-flow models. The dashed line marks the current knob value.',
+      read: 'Trajectories show how behaviour changes; final, max and range show where. The dashed line is the current value.',
       try: 'Sweep the delay time and switch show to range.',
       ref: 'Saltelli et al., Global Sensitivity Analysis'
     },
@@ -222,177 +222,177 @@
       ref: ''
     },
     image: {
-      idea: 'A picture on the canvas: a micrograph, a pathway figure, a photo of a whiteboard. Link concepts or notes to it to annotate.',
+      idea: 'A picture on the canvas: a micrograph, a pathway, a whiteboard photo.',
       eq: '',
-      read: 'Put the observation next to the model that tries to explain it.',
+      read: 'Put the observation next to the model that explains it.',
       try: 'Paste a screenshot (⌘V) or drop a PNG onto the canvas.',
       ref: ''
     },
     lookup: {
-      idea: 'A nonlinear effect you know only as a shape: crowding versus birth rate, price versus scarcity, dose versus response. Output follows the curve through the points.',
+      idea: 'An effect you know only as a shape, such as crowding on birth rate.',
       eq: 'y = table(x; x₀:y₀, x₁:y₁, …)  linear between points, flat past the ends',
-      read: 'The slope of the curve at the operating point (the black dot) is the local gain of the loop through it. Steep regions make loops strong; flat ends saturate them.',
-      try: "Feed it a stock, use the output in that stock's inflow, then drag the middle point up and down to move the equilibrium.",
+      read: 'The slope at the black dot is the local gain of the loop. Flat ends saturate it.',
+      try: 'Feed it a stock, use it in that stock’s inflow, and drag the middle point to move the equilibrium.',
       ref: 'Sterman, Business Dynamics (2000), ch. 14'
     },
     info: {
-      idea: "Information shared between signals, and which way it flows. Mutual information catches any statistical dependence, linear or not. Transfer entropy is directional: it asks whether X's past helps predict Y beyond Y's own past.",
+      idea: 'What signals share, and which way it flows. Mutual information catches any dependence; transfer entropy has a direction.',
       eq: 'I(X;Y) = H(X) + H(Y) − H(X,Y)    T(X→Y) = H(Yₜ₊₁|Yₜ) − H(Yₜ₊₁|Yₜ,Xₜ)',
-      read: 'Compare against the bias line: values near it are noise. An asymmetric TE matrix points to a driver and a responder. The first minimum of lagged MI is a good delay for embedding a single series.',
-      try: 'Link the Lorenz x, y, z: z is driven by x·y, so TE x→z exceeds z→x. Then switch to lagged MI on x.',
+      read: 'Values near the bias line are noise. An asymmetric TE matrix points from driver to responder.',
+      try: 'Link Lorenz x, y, z: TE x→z exceeds z→x.',
       ref: 'Schreiber, Phys. Rev. Lett. 85 (2000); Fraser & Swinney, Phys. Rev. A 33 (1986)'
     },
     proj3d: {
-      idea: 'A trajectory in three variables, seen in perspective. Two-dimensional projections cross themselves; the real flow in three dimensions never does, because solutions are unique.',
+      idea: 'A trajectory in three variables, in perspective. Flat projections cross themselves; the real flow never does.',
       eq: 'screen = perspective(Rₓ(pitch) R_z(yaw) · normalised (x, y, z))',
-      read: 'Dark, thick segments are near you; pale, thin ones are far. Rotate until the folds separate: a strange attractor is a sheet stretched and folded back on itself.',
-      try: 'Link Lorenz and drag slowly: the two wings sit at an angle, not in one plane. Link Rössler and raise c past 4 to see the loop double.',
+      read: 'Dark, thick segments are near; pale, thin ones are far.',
+      try: 'Link Rössler and raise c past 4: the loop doubles.',
       ref: 'Strogatz, Nonlinear Dynamics and Chaos, ch. 9 and 12'
     },
     sub: {
-      idea: 'A part of a system, built once and used many times. Copies share their structure but not their numbers.',
+      idea: 'A part built once and used many times. Copies share structure, not numbers.',
       eq: 'copy_i: ẋᵢ = f(xᵢ, pᵢ, uᵢ),  uᵢ = g(the rest of the model)',
-      read: 'Inside, a submodel sees only itself. Everything from outside enters through its inputs, so you can check the part alone before joining it to the rest. What identical parts do together, such as swings that grow along a chain, comes from how they are joined.',
-      try: 'Open the supply chain template and raise adjust inside the submodel: all four firms calm down. Then set it on one copy only.',
+      read: 'A submodel sees the outside only through its inputs, so it can be checked alone.',
+      try: 'In the supply chain template, raise adjust inside the submodel, then on one copy only.',
       ref: 'Simon (1962), The Architecture of Complexity; Sterman (2000) ch. 17–18'
     },
     queue: {
-      idea: 'Arrivals and service times are random, so work bunches up. A line forms even when the servers have enough capacity on average, and it grows without limit as load approaches 1.',
+      idea: 'Random arrivals bunch up, so a line forms even with capacity to spare, and grows without limit as load nears 1.',
       eq: 'ρ = λs / c,  L = λW (Little),  one server: Lq = ρ²(1 + cv²) / (2(1 − ρ))',
-      read: 'Load shows how busy the servers are; wait and p95 show what customers feel. p95 is the wait that one in twenty exceeds. Averages settle slowly near ρ = 1: run long, and leave out the start with "leave out of averages before".',
-      try: 'One server, service 1: raise arrivals from 0.5 to 0.8 to 0.95 and watch Lq go 0.5, 3.2, 18. Then make service times fixed: the line halves.',
+      read: 'Load is how busy servers are; wait is what customers feel. One in twenty waits longer than p95. Near ρ = 1, run long.',
+      try: 'One server, service 1: arrivals of 0.5, 0.8, 0.95 give Lq = 0.5, 3.2, 18.',
       ref: 'Gross et al., Fundamentals of Queueing Theory; Little (1961)'
     },
     population: {
-      idea: 'Individuals that change state by rules. The whole follows from who meets whom, so the same rates can give an outbreak in a mixed crowd and none on a network.',
+      idea: 'Individuals that change state by rules. The outcome depends on who meets whom.',
       eq: 'P(change in dt) = 1 − e^(−rate·dt),  rate = f(near(X), share(X), counts, trait, own values, parameters)',
-      read: 'Counts jump because people are whole. Runs with other seeds differ, most when few agents hold a state: use an ensemble before drawing conclusions.',
-      try: "Change contact from the plane to well mixed, then scale free. Write a threshold rule: Not -> Yes : share(Yes) > trait ? 1 : 0. Then give each agent an opinion that drifts to its contacts: o = random(), o' = avg(o) - o.",
+      read: 'Runs differ by seed, most when few agents hold a state. Use an ensemble before drawing conclusions.',
+      try: 'Change contact from the plane to well mixed, then to scale free.',
       ref: 'Wilensky & Rand, An Introduction to Agent-Based Modeling (2015)'
     },
     series: {
-      idea: 'Measured values as an input. Driving a model with the real history of its surroundings tests the part you modelled without having to model the rest.',
+      idea: 'Measured values as an input: drive the model with the real history of its surroundings.',
       eq: 'u(t) = uₖ + (uₖ₊₁ − uₖ)(t − tₖ) / (tₖ₊₁ − tₖ)',
-      read: 'The line marks the present time. Blank cells are bridged from their neighbours; dates become days.',
-      try: 'Use the column in a flow, then fit the model’s own parameters to a second measured series.',
+      read: 'The line marks the present. Blank cells are interpolated; dates become days.',
+      try: 'Use the column in a flow, then fit the parameters to a second series.',
       ref: 'Sterman, Business Dynamics (2000), ch. 21'
     },
     agents: {
-      idea: 'An epidemic built from individuals. Agents walk at random; a susceptible agent within the contact radius of an infected one catches it at rate β per contact. Infected agents recover at rate γ.',
+      idea: 'An epidemic of walking individuals. Contact within the radius infects at rate β; recovery is at rate γ.',
       eq: 'P(S→I in h) = 1 − (1 − p)^m,  p = 1 − e^{−βh},  m = infected neighbours;  P(I→R) = 1 − e^{−γh}',
-      read: 'The bar under the box is S | I | R. Compared with the SIR ODE, peaks are lower and later, and outbreaks can fizzle: contacts are local and clustered, not well mixed.',
-      try: 'Raise "fraction staying home" from 0 to 0.8 and watch the final size R fall. Set step length near 0: infection now spreads as a front, like a forest fire.',
+      read: 'Contacts are local, so peaks are lower and later than in the ODE, and outbreaks can fizzle.',
+      try: 'Raise “fraction staying home” from 0 to 0.8 and watch the final size R fall.',
       ref: 'Keeling & Rohani, Modeling Infectious Diseases (2008), ch. 7'
     },
     gillespie: {
-      idea: 'Exact simulation of a chemical master equation. Molecules, cells or people react one event at a time. The waiting time to the next event is exponential with the total rate; which event fires is chosen in proportion to its rate.',
+      idea: 'Exact simulation of random reactions, one event at a time.',
       eq: 'a₀ = Σⱼ aⱼ(x),  τ ~ Exp(a₀),  P(reaction j) = aⱼ / a₀,  x ← x + νⱼ',
-      read: 'Faint lines are single runs, bold lines their mean. When counts are small, runs differ a lot and can be absorbed (extinction). With large counts the mean approaches the ODE: that is the mean-field limit.',
-      try: 'In the SIR example set I = 1 and count how many runs die out (about 1/R₀). Raise N ten-fold and the spread shrinks as 1/√N.',
+      read: 'Faint lines are runs, bold lines their mean. Small counts vary widely and can die out; large counts approach the ODE.',
+      try: 'In the SIR example set I = 1: about 1/R₀ of the runs die out.',
       ref: 'Gillespie, J. Phys. Chem. 81, 2340 (1977)'
     },
     esn: {
-      idea: 'Reservoir computing. A large, fixed, random recurrent network is driven by the input; its state is a rich nonlinear memory of the recent past. Only a linear readout is trained, so learning is a least-squares problem that runs online.',
+      idea: 'A fixed random network remembers the recent input; only a linear readout is trained.',
       eq: 'xₜ₊₁ = (1 − α) xₜ + α tanh(W xₜ + W_in uₜ),  ŷ = w·[x, 1],  w by recursive least squares',
-      read: 'NRMSE is error divided by the signal spread: 1 means no better than the mean, below 0.1 is a good forecast. The error trace shows where the forecast breaks, often at a lobe switch.',
-      try: 'Set ρ above 1: the reservoir becomes chaotic and forgets the input (the echo state property fails). Raise "predict ahead" and find the horizon where chaos wins.',
+      read: 'NRMSE of 1 is no better than the mean; below 0.1 is a good forecast.',
+      try: 'Raise “predict ahead” until chaos wins.',
       ref: 'Jaeger, GMD Report 148 (2001); Pathak et al., PRL 120, 024102 (2018)'
     },
     source: {
-      idea: 'A test signal: the disturbance or command you drive a loop with. Step responses show speed and overshoot; sines show resonance; pulses show the impulse response.',
+      idea: 'A test signal to drive a loop with.',
       eq: 'step: u = A·H(t − t₀);  sine: u = A sin(2πt/T)',
-      read: 'Watch how the downstream blocks answer the same input. A loop that rings after a step will amplify a sine near its natural period.',
-      try: 'Switch a step to a sine and sweep the period: find the one where the plant swings most.'
+      read: 'Steps show speed and overshoot; sines show resonance; pulses show the impulse response.',
+      try: 'Sweep the period of a sine to find where the plant swings most.'
     },
     sum: {
-      idea: 'The comparator. Feedback means subtracting what is from what should be. Every goal-seeking loop has one, often hidden in a manager’s head or a law’s threshold.',
+      idea: 'The comparator: what should be, minus what is.',
       eq: 'e = r − y = Σ ± uᵢ',
-      read: 'The signs at the circle show which inputs add and which subtract. The error should shrink toward zero if the loop works.',
-      try: 'Flip the measurement link to + : the balancing loop turns reinforcing and runs away.'
+      read: 'The signs at the circle show what adds and what subtracts. In a working loop the error shrinks.',
+      try: 'Flip the measurement link to +: the loop turns reinforcing and runs away.'
     },
     gain: {
-      idea: 'Amplification. In a loop, the product of all gains around it (the loop gain) sets whether disturbances die out or grow.',
+      idea: 'Multiplies its input. The product of gains around a loop decides whether disturbances die out or grow.',
       eq: 'y = K·u',
-      read: 'K < 0 inverts, |K| < 1 attenuates. With delay present, too much gain produces oscillation.',
-      try: 'Raise K in a loop with dead time until it starts to oscillate: that is the stability margin.'
+      read: 'K < 0 inverts, |K| < 1 attenuates. With delay, too much gain oscillates.',
+      try: 'Raise K in a loop with dead time until it oscillates.'
     },
     integ: {
-      idea: 'Accumulation: the block form of a stock. It remembers every past input, which is why integral control removes steady error and why integrators make loops slower and prone to overshoot.',
+      idea: 'Accumulation: a stock in block form. In control it removes steady error, at the price of overshoot.',
       eq: 'y(t) = y₀ + ∫₀ᵗ u dτ',
-      read: 'A flat output means zero net input; a ramp means a constant one.',
-      try: 'Feed it a sum of + inflow and − outflow: you have built a stock.'
+      read: 'Flat output: zero input. A ramp: constant input.',
+      try: 'Feed it inflow minus outflow: you have built a stock.'
     },
     deriv: {
-      idea: 'Rate of change: anticipation. Derivative action responds to where the signal is heading, damping overshoot, but it amplifies noise.',
+      idea: 'Rate of change. It damps overshoot and amplifies noise.',
       eq: 'τ ẏ + y = du/dt',
       read: 'Spikes at every jump of the input. Larger τ smooths them.',
-      try: 'Feed it noise and see why pure derivative control is never used.'
+      try: 'Feed it noise and watch the output blow up.'
     },
     product: {
-      idea: 'Interaction. Many social and biological rates are products: contacts × infectivity, price × volume, effort × skill. Products make systems nonlinear.',
+      idea: 'Interaction: contacts × infectivity, price × volume. Products make systems nonlinear.',
       eq: 'y = Π uᵢ  or  u₁ / Π uⱼ',
       read: 'Zero in any input kills the output.',
-      try: 'Multiply a stock by itself through a gain to make a quadratic term.'
+      try: 'Multiply a stock by itself for a quadratic term.'
     },
     sat: {
-      idea: 'Limits. Actuators, budgets and attention saturate. A saturated controller stops being linear, which can cause integral windup and limit cycles.',
+      idea: 'A limit on an actuator, a budget or attention.',
       eq: 'y = min(hi, max(lo, u))',
-      read: 'Flat tops mean the limit is binding; the loop is running open while it lasts.',
+      read: 'A flat top means the limit binds and feedback is lost while it lasts.',
       try: 'Put a saturation after a PID and watch the overshoot grow.'
     },
     relay: {
-      idea: 'On/off control with hysteresis: the thermostat, the reorder point, the policy triggered by a threshold. It never settles; it cycles inside the band.',
+      idea: 'On/off control with a dead band, like a thermostat or a reorder point. It cycles and never settles.',
       eq: 'y = on if u < a;  off if u > b;  else unchanged',
-      read: 'The cycle period grows with the band width and with any delay in the loop.',
-      try: 'Narrow the band: cycling gets faster, switching cost rises.'
+      read: 'The period grows with the band width and with delay.',
+      try: 'Narrow the band: cycling gets faster.'
     },
     lag: {
-      idea: 'The simplest dynamical plant: first-order exponential approach. Rooms warming, opinions shifting, teams learning, inventories adjusting.',
+      idea: 'First-order approach to a target: a room warming, a team learning.',
       eq: 'τ ẏ = K·u − y',
       read: 'After a step, y reaches 63% of K·A in τ and 95% in 3τ.',
-      try: 'Chain three lags: the delayed, S-shaped response of a supply chain.'
+      try: 'Chain three lags for a delayed S-shaped response.'
     },
     deadtime: {
-      idea: 'Pure transport delay: the output is the input D time units ago. Reporting lags, shipping, elections. Delay inside a balancing loop is the main source of overshoot and oscillation.',
+      idea: 'Pure transport delay: the output is the input D ago.',
       eq: 'y(t) = u(t − D)',
-      read: 'The output trace is the input trace shifted right by D.',
-      try: 'Add a dead time inside a working PID loop and increase D until it oscillates.'
+      read: 'The input trace, shifted right by D.',
+      try: 'Add it to a working PID loop and raise D until it oscillates.'
     },
     pid: {
-      idea: 'The workhorse controller. Proportional reacts to present error, integral to accumulated past error, derivative to the predicted future. Most industrial loops, and many management habits, are some mix of the three.',
+      idea: 'Three reactions to error: P to its present, I to its past, D to its trend.',
       eq: 'u = Kp e + Ki ∫e dt + Kd de/dt',
-      read: 'The P, I and D lines show which term is doing the work. A large I term that keeps growing is windup.',
-      try: 'Start with Ki = Kd = 0, note the steady error, then add Ki to remove it.'
+      read: 'The P, I and D lines show which term does the work. An I term that keeps growing is windup.',
+      try: 'Set Ki = Kd = 0, note the steady error, then add Ki to remove it.'
     },
     fn: {
-      idea: 'Any static nonlinearity or policy rule, written as an expression of its inputs.',
+      idea: 'Any expression of its inputs: a nonlinearity or a policy rule.',
       eq: 'y = f(a, b, c, d, t)',
       read: 'Inputs are named a, b, c, d in the order their links were made.',
       try: 'b > 0 ? a : c makes a switch; a / (1 + a) a saturating response.'
     },
     symbol: {
-      idea: 'Diagram notation from system dynamics and Beer’s management cybernetics. Markers say what a loop does (R reinforces, B balances); Beer’s amplifier and attenuator show how management handles variety it cannot absorb directly.',
+      idea: 'Notation for loops (R, B) and for Beer’s amplifiers and attenuators of variety.',
       eq: 'Ashby: V(regulator) ≥ V(disturbances) / V(outcomes allowed)',
-      read: 'Symbols compute nothing. They document intent next to the live model.',
-      try: 'Place an attenuator on the link from environment to operations, an amplifier on the link back out.'
+      read: 'Symbols compute nothing. They state intent next to the live model.',
+      try: 'Put an attenuator on the link from environment to operations, and an amplifier on the way back.'
     },
     homeostat: {
-      idea: 'Ashby’s ultrastable machine. Ordinary feedback holds variables steady for fixed parameters; a second, slower loop changes the parameters themselves whenever an essential variable leaves its limits. Random search over configurations until one is stable: learning without a model.',
+      idea: 'Ashby’s ultrastable machine: when a variable leaves its limits, the wiring changes at random until the whole is stable.',
       eq: 'ẍᵢ = Σⱼ wᵢⱼ xⱼ − d ẋᵢ;   |xᵢ| at limit ⇒ wᵢ· ← random',
-      read: 'Orange needles are at their limits; the uniselector of that unit is about to step. STABLE means no step for 8 s.',
-      try: 'REVERSE UNIT 1: a new environment. Count the steps it needs to re-adapt; then lock two units and try again.'
+      read: 'Orange needles are at their limits and about to step. STABLE means no step for 8 s.',
+      try: 'REVERSE UNIT 1 and count the steps it needs to adapt.'
     },
     opinion: {
-      idea: 'Bounded confidence: people are influenced only by opinions close enough to their own. Consensus or polarisation then depends on tolerance, not on persuasion strength.',
+      idea: 'People listen only to opinions close to their own, so tolerance decides between consensus and camps.',
       eq: 'if |xᵢ − xⱼ| < ε:  xᵢ += μ(xⱼ − xᵢ),  xⱼ += μ(xᵢ − xⱼ)',
-      read: 'The raster shows opinion density over time: bands that merge are consensus forming; bands that stay apart are camps. Expect about 1/(2ε) camps.',
-      try: 'Lower ε from 0.5 to 0.1 and count the camps. Then add 5% stubborn extremists.'
+      read: 'Bands that merge are consensus; bands that stay apart are camps. Expect about 1/(2ε).',
+      try: 'Lower ε from 0.5 to 0.1 and count the camps.'
     },
     text: {
-      idea: 'Free typography: headings, axis call-outs, section labels. Size, weight, alignment, colour and a pill style.',
+      idea: 'Headings, call-outs and labels.',
       eq: '',
-      read: 'Hierarchy guides the eye: one big heading, small labels near what they name.',
-      try: 'Make a pill label and link it to a stock as a call-out.',
+      read: 'One big heading, small labels near what they name.',
+      try: 'Link a pill label to a stock as a call-out.',
       ref: ''
     }
   };
@@ -421,7 +421,7 @@
       id: 'bifurcation',
       name: 'Bifurcation',
       q: 'Smooth knob, sudden change.',
-      d: 'A parameter crosses a threshold and the attractor changes kind: fold (tipping), Hopf (birth of oscillation), period doubling (route to chaos).',
+      d: 'Past a threshold the attractor changes kind: fold (tipping), Hopf (oscillation), period doubling (towards chaos).',
       nodes: ['map', 'bifur', 'cobweb'],
       tpl: 'Logistic map',
       col: 'VIEWS'
@@ -430,7 +430,7 @@
       id: 'chaos',
       name: 'Chaos',
       q: 'Deterministic, yet unpredictable.',
-      d: 'Bounded, aperiodic, sensitive to initial conditions: nearby states separate as e^{λt}. Strange attractors have fractal dimension.',
+      d: 'Bounded, never repeating, and sensitive: nearby states separate as e^{λt}.',
       nodes: ['ode', 'phase', 'recur'],
       tpl: 'Lorenz attractor',
       col: 'DYNAMICS'
@@ -439,7 +439,7 @@
       id: 'emergence',
       name: 'Emergence',
       q: 'Global order from local rules.',
-      d: 'Flocks, traffic jams, markets: the collective has properties (polarisation, waves) that no single agent has or intends.',
+      d: 'Flocks, traffic jams, markets: the whole has properties that no agent has or intends.',
       nodes: ['boids', 'ca'],
       tpl: 'Flocking',
       col: 'SYSTEMS'
@@ -448,7 +448,7 @@
       id: 'selforg',
       name: 'Self-organisation',
       q: 'Pattern without a designer.',
-      d: 'Energy flows through an open system and symmetry breaks: Turing patterns, convection rolls, Belousov–Zhabotinsky spirals.',
+      d: 'Energy flows through an open system and symmetry breaks: Turing patterns, convection rolls, chemical spirals.',
       nodes: ['rd'],
       tpl: 'Turing patterns',
       col: 'SYSTEMS'
@@ -457,7 +457,7 @@
       id: 'criticality',
       name: 'Criticality',
       q: 'Poised between order and disorder.',
-      d: 'At a critical point correlations span all scales and events follow power laws. Self-organised criticality reaches it with no tuning.',
+      d: 'Correlations span all scales and events follow power laws. Some systems reach this point untuned.',
       nodes: ['ising', 'hist'],
       tpl: 'Ising criticality',
       col: 'SYSTEMS'
@@ -466,7 +466,7 @@
       id: 'sync',
       name: 'Synchronisation',
       q: 'Many rhythms become one.',
-      d: 'Weak coupling beats diversity past a threshold: fireflies, pacemaker cells, power grids, applause.',
+      d: 'Past a threshold, coupling beats diversity: fireflies, pacemaker cells, applause.',
       nodes: ['kuramoto', 'network'],
       tpl: 'Kuramoto synchrony',
       col: 'DYNAMICS'
@@ -475,7 +475,7 @@
       id: 'networks',
       name: 'Networks',
       q: 'Who connects to whom.',
-      d: 'Small worlds shorten paths; hubs make systems robust to random failure yet fragile to attack, and lower epidemic thresholds.',
+      d: 'Shortcuts shorten paths. Hubs survive random failure, not attack, and help epidemics spread.',
       nodes: ['network', 'hist'],
       tpl: 'SIS epidemic on scale-free',
       col: 'SYSTEMS'
@@ -484,7 +484,7 @@
       id: 'adaptation',
       name: 'Adaptation',
       q: 'Strategies that change with the population.',
-      d: 'Fitness depends on what others do. Coevolution cycles, arms races, and stable mixtures emerge from selection alone.',
+      d: 'Fitness depends on what others do. Selection alone gives cycles, arms races and stable mixtures.',
       nodes: ['replicator'],
       tpl: 'Rock–paper–scissors',
       col: 'DYNAMICS'
@@ -493,7 +493,7 @@
       id: 'memory',
       name: 'Memory & learning',
       q: 'State that encodes the past.',
-      d: 'Attractors store patterns; gradient descent sculpts landscapes; recurrent networks compute best at the edge of chaos.',
+      d: 'Attractors store patterns, and gradient descent shapes them.',
       nodes: ['hopfield', 'rnn', 'landscape'],
       tpl: 'Associative memory',
       col: 'AI / NN'
@@ -502,7 +502,7 @@
       id: 'control',
       name: 'Control & regulation',
       q: 'Hold a variable steady against disturbance.',
-      d: 'A comparator subtracts measurement from goal; a controller turns the error into action; the plant responds after lags and delays. Ashby’s law: only variety absorbs variety.',
+      d: 'Measure, compare with the goal, act on the error; delays make it hard. Ashby: only variety absorbs variety.',
       nodes: ['sum', 'pid', 'relay', 'lag', 'deadtime', 'symbol'],
       tpl: 'Thermostat: relay vs PID',
       col: 'OPERATORS'
@@ -511,32 +511,95 @@
       id: 'information',
       name: 'Information',
       q: 'How surprising is the next value?',
-      d: 'Entropy measures uncertainty. Complex signals sit between periodic (low) and random (high): structured but not predictable.',
+      d: 'Entropy measures uncertainty. Complex signals sit between periodic (low) and random (high).',
       nodes: ['entropy', 'spectrum'],
       tpl: 'Logistic map',
       col: 'VIEWS'
     }
   ];
 
-  // the order → complexity → randomness strip and a loop of concept chips, as SVG
-  T.mapSVG = () => {
-    const w = 270,
-      h = 101,
-      ink = 'currentColor';
-    const xs = [...Array(60).keys()].map(i => i / 59),
-      cplx = xs.map(x => 4 * x * (1 - x));
-    const path = xs
-      .map((x, i) => `${i ? 'L' : 'M'}${(14 + x * (w - 28)).toFixed(1)},${(74 - cplx[i] * 48).toFixed(1)}`)
-      .join('');
-    const dot = (x, lab, sub) => {
-      const a = x < 0.2 ? 'start' : x > 0.8 ? 'end' : 'middle',
-        tx = x < 0.2 ? 6 : x > 0.8 ? w - 6 : 14 + x * (w - 28);
-      return `<circle cx="${14 + x * (w - 28)}" cy="${74 - 4 * x * (1 - x) * 48}" r="3" fill="${ink}"/><text x="${tx}" y="90" text-anchor="${a}" font-size="8.5" fill="${ink}" font-weight="700">${lab}</text><text x="${tx}" y="100.5" text-anchor="${a}" font-size="7.5" fill="${ink}" opacity=".55">${sub}</text>`;
+  // Criticality, computed: an Ising lattice below, at and above its critical temperature,
+  // over the exact correlation length ξ(T) of the infinite lattice. Each side of the axis has its own log scale,
+  // so that the three lattices sit over their own temperatures.
+  const TC = 2 / Math.log(1 + Math.SQRT2),
+    TS = [1.75, TC, 6];
+  const lattice = (n, temp, seed) => {
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const s = new Int8Array(n * n).map(() => (temp < TC || rnd() < 0.5 ? 1 : -1));
+    const nb = i => {
+      const x = i % n,
+        y = i - x;
+      return [y + ((x + 1) % n), y + ((x + n - 1) % n), (i + n) % (n * n), (i + n * n - n) % (n * n)];
     };
-    return `<svg viewBox="0 0 ${w} ${h + 4}" font-family="inherit"><defs><linearGradient id="cg" x1="0" x2="1"><stop offset="0" stop-color="#2563eb"/><stop offset=".5" stop-color="#059669"/><stop offset="1" stop-color="#db2777"/></linearGradient></defs>
-      <path d="M14,74H${w - 14}" stroke="${ink}" opacity=".18"/><path d="${path}" fill="none" stroke="url(#cg)" stroke-width="2.2"/>
-      <text x="14" y="9" font-size="8" fill="${ink}" opacity=".55">structural complexity</text>
-      ${dot(0.04, 'ORDER', 'crystal · cycle')}${dot(0.5, 'COMPLEX', 'life · brains')}${dot(0.96, 'RANDOM', 'gas · noise')}
-      <text x="${w / 2}" y="20" text-anchor="middle" font-size="7.5" fill="${ink}" opacity=".55">edge of chaos</text></svg>`;
+    // cluster flips settle the critical lattice quickly; single flips do the rest
+    if (temp === TC)
+      for (let k = 0; k < 120; k++) {
+        const todo = [(rnd() * n * n) | 0],
+          v = s[todo[0]];
+        s[todo[0]] = -v;
+        while (todo.length)
+          for (const j of nb(todo.pop()))
+            if (s[j] === v && rnd() < 1 - Math.exp(-2 / temp)) {
+              s[j] = -v;
+              todo.push(j);
+            }
+      }
+    for (let k = 0; k < 25 * n * n; k++) {
+      const i = (rnd() * n * n) | 0,
+        d = 2 * s[i] * nb(i).reduce((q, j) => q + s[j], 0);
+      if (d <= 0 || rnd() < Math.exp(-d / temp)) s[i] = -s[i];
+    }
+    return s;
+  };
+  let mapCache = '';
+  T.mapSVG = () => {
+    if (mapCache) return mapCache;
+    const w = 270,
+      n = 64,
+      size = 78,
+      gap = 8,
+      left = (w - 3 * size - 2 * gap) / 2,
+      px = size / n,
+      top = 2,
+      base = 166,
+      high = 40;
+    const names = [
+      ['ORDER', 'one block'],
+      ['CRITICAL', 'every scale'],
+      ['DISORDER', 'only specks']
+    ];
+    const mid = k => left + size / 2 + k * (size + gap);
+    let g = '';
+    TS.forEach((temp, k) => {
+      const s = lattice(n, temp, 12),
+        x0 = left + k * (size + gap);
+      let d = '';
+      for (let y = 0; y < n; y++)
+        for (let x = 0; x < n; x++) {
+          if (s[y * n + x] > 0) continue;
+          let e = x + 1;
+          while (e < n && s[y * n + e] < 0) e++;
+          d += `M${(x0 + x * px).toFixed(2)},${(top + y * px).toFixed(2)}h${((e - x) * px).toFixed(2)}v${(px + 0.05).toFixed(2)}h-${((e - x) * px).toFixed(2)}z`;
+          x = e;
+        }
+      g += `<rect x="${x0}" y="${top}" width="${size}" height="${size}" fill="currentColor" opacity=".08"/><path d="${d}" fill="currentColor"/>`;
+      g += `<text x="${mid(k)}" y="${top + size + 13}" text-anchor="middle" class="tb">${names[k][0]}</text><text x="${mid(k)}" y="${top + size + 23}" text-anchor="middle" class="tl">${names[k][1]}</text>`;
+      g += `<path d="M${mid(k)},${base}v3" stroke="currentColor" opacity=".4"/>`;
+    });
+    let c = '',
+      pen = false;
+    for (let x = left; x <= w - left; x += 0.25) {
+      const u = (x - mid(1)) / (size + gap),
+        temp = TC * Math.pow(u < 0 ? TC / TS[0] : TS[2] / TC, u),
+        m = Math.log(1 / Math.tanh(1 / temp)) - 2 / temp,
+        xi = 1 / (m > 0 ? m : -2 * m);
+      if (xi < 14) c += `${pen ? 'L' : 'M'}${x.toFixed(1)},${(base - (high * xi) / 14).toFixed(1)}`;
+      pen = xi < 14;
+    }
+    g += `<path d="M${mid(1)},${base - high}V${base}" stroke="currentColor" opacity=".35" stroke-dasharray="2 2"/>`;
+    g += `<path d="M${left},${base}H${w - left}" stroke="currentColor" opacity=".28"/><path d="${c}" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>`;
+    g += `<text x="${left}" y="${base - high + 6}" class="tl">correlation length</text>`;
+    g += `<text x="${left}" y="${base + 12}" class="tl">cold</text><text x="${mid(1)}" y="${base + 12}" text-anchor="middle" class="tl">critical temperature</text><text x="${w - left}" y="${base + 12}" text-anchor="end" class="tl">hot</text>`;
+    return (mapCache = `<svg viewBox="0 0 ${w} ${base + 16}" class="tfig">${g}</svg>`);
   };
 })();

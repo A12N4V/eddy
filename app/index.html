@@ -182,14 +182,14 @@
   /* theory */
   .th { margin: 4px 12px 10px; } .th h4 { margin: 12px 0 4px; font-size: 11px; letter-spacing: .12em; color: var(--mid); }
   .th p { margin: 0 0 6px; font-size: 11px; } .th .eq { font-size: 11px; background: var(--soft); border-radius: 6px; padding: 7px 9px; white-space: pre-wrap; }
-  .th .tfw { color: var(--ink); background: var(--soft); border-radius: 6px; padding: 4px; } .tfig { display: block; width: 100%; height: auto; } .tfig .tl { font: 8px ui-monospace, Menlo, monospace; fill: var(--mid); stroke: none; }
+  .th .tfw { color: var(--ink); background: var(--soft); border-radius: 6px; padding: 4px; } .tfig { display: block; width: 100%; height: auto; } .tfig .tl { font: 8px var(--f); fill: var(--mid); stroke: none; } .tfig .tb { font: 700 8.5px var(--f); fill: var(--ink); }
   .th .cap { color: var(--mid); font-size: 11px; margin-top: 4px; }
   .tex { font-family: 'STIX Two Math', 'Cambria Math', 'Latin Modern Math', 'Times New Roman', serif; font-size: 13px; line-height: 1.55; background: var(--soft); border-radius: 6px; padding: 8px 10px; overflow-x: auto; color: var(--ink); }
   .tex .ln { display: block; white-space: nowrap; margin: 2px 0; } .tex i { font-style: italic; } .tex .up { font-style: normal; } .tex .rel { margin: 0 .22em; } .tex .op { font-size: 1.25em; vertical-align: -.08em; margin: 0 .08em; }
   .tex .fr { display: inline-flex; flex-direction: column; vertical-align: middle; text-align: center; font-size: .86em; margin: 0 .12em; } .tex .fr > span:first-child { border-bottom: 1px solid currentColor; padding: 0 .2em; }
   .tex .rt { border-top: 1px solid currentColor; padding: 0 .1em; } .tex sup, .tex sub { font-size: .7em; } .tex .os { display: inline-flex; flex-direction: column-reverse; vertical-align: bottom; text-align: center; } .tex .os > span:last-child { font-size: .65em; line-height: 1; }
   .th ul { margin: 0; padding-left: 14px; font-size: 11px; } .th li { margin: 2px 0; } .th .ref { color: var(--mid); font-size: 11px; }
-  .map { margin: 4px 10px 8px; } .map svg { width: 100%; height: auto; display: block; }
+  .map { margin: 4px 12px 8px; background: var(--soft); color: var(--ink); border-radius: 6px; padding: 6px 4px 4px; } .map svg { width: 100%; height: auto; display: block; }
   .sh ~ .ih { top: 32px; }
   .ih input.rn { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--ink); font: inherit; font-weight: 700; letter-spacing: .08em; padding: 3px 5px; margin: -3px -5px; border-radius: 5px; outline: none; }
   .ih input.rn::placeholder { color: var(--ink); opacity: 1; } .ih input.rn:hover { background: var(--hov); } .ih input.rn:focus { background: var(--soft); box-shadow: inset 0 0 0 1px var(--acc); }
@@ -400,43 +400,43 @@
 <script src="js/core.js?v=3cefe7c1"></script>
 <script src="js/sys.js?v=4770e020"></script>
 <script src="js/icons.js?v=abb08559"></script>
-<script src="js/lib.js?v=5c4751f9"></script>
-<script src="js/render.js?v=5b9a09b5"></script>
-<script src="js/sd.js?v=a681455b"></script>
-<script src="js/nodes_model.js?v=a95ec901"></script>
-<script src="js/nodes_dyn.js?v=5ff7f40d"></script>
-<script src="js/nodes_sys.js?v=b1ec44af"></script>
-<script src="js/nodes_view.js?v=61ac912d"></script>
-<script src="js/nodes_cx.js?v=c5a22539"></script>
+<script src="js/lib.js?v=663885b5"></script>
+<script src="js/render.js?v=7b7a792c"></script>
+<script src="js/sd.js?v=3cd2d208"></script>
+<script src="js/nodes_model.js?v=88823288"></script>
+<script src="js/nodes_dyn.js?v=0f07c9c7"></script>
+<script src="js/nodes_sys.js?v=41da68dd"></script>
+<script src="js/nodes_view.js?v=d117605a"></script>
+<script src="js/nodes_cx.js?v=fdb8c4c5"></script>
 <script src="js/nodes_pop.js?v=4ab79fa1"></script>
 <script src="js/nodes_ops.js?v=99ff82df"></script>
 <script src="js/nodes_sub.js?v=5fa9aa90"></script>
 <script src="js/calc.js?v=1698963d"></script>
 <script src="js/typeset.js?v=56a8fd36"></script>
 <script src="js/calc3d.js?v=4b92fb4f"></script>
-<script src="js/nodes_graph.js?v=5844363b"></script>
-<script src="js/sysmap.js?v=9117bbc3"></script>
-<script src="js/fit.js?v=553659e9"></script>
+<script src="js/nodes_graph.js?v=54bd899f"></script>
+<script src="js/sysmap.js?v=3cc53210"></script>
+<script src="js/fit.js?v=9894054c"></script>
 <script src="js/fit_src.js?v=c0bab49f"></script>
 <script src="js/opt.js?v=74ee2830"></script>
 <script src="js/share.js?v=f60ab30f"></script>
 <script src="js/import.js?v=04ed3a69"></script>
 <script src="js/nodes_cyb.js?v=f6e909af"></script>
 <script src="js/nodes_fc.js?v=f65e098c"></script>
-<script src="js/theory.js?v=b698a75b"></script>
-<script src="js/theory_math.js?v=d01d2cef"></script>
-<script src="js/ui.js?v=717bee44"></script>
+<script src="js/theory.js?v=a1291cb0"></script>
+<script src="js/theory_math.js?v=65aaca23"></script>
+<script src="js/ui.js?v=c0353b14"></script>
 <script src="js/ui_sub.js?v=7d5079a9"></script>
-<script src="js/templates.js?v=d6757322"></script>
-<script src="js/templates_cyb.js?v=e14aea94"></script>
-<script src="js/templates_fc.js?v=96d3e86c"></script>
-<script src="js/templates_biz.js?v=4c27a031"></script>
-<script src="js/templates_x.js?v=1ef5b927"></script>
+<script src="js/templates.js?v=477b48d8"></script>
+<script src="js/templates_cyb.js?v=50cd5407"></script>
+<script src="js/templates_fc.js?v=f3e63df8"></script>
+<script src="js/templates_biz.js?v=42c6bde9"></script>
+<script src="js/templates_x.js?v=aa72b48c"></script>
 <script src="js/units.js?v=74094565"></script>
-<script src="js/tpl_info.js?v=d2e97c2b"></script>
-<script src="js/gallery.js?v=96d703c4"></script>
+<script src="js/tpl_info.js?v=1e194352"></script>
+<script src="js/gallery.js?v=0c186222"></script>
 <script src="js/guide.js?v=292d1b8a"></script>
-<script src="js/tour.js?v=ac6edf70"></script>
-<script src="js/main.js?v=5d0ec99f"></script>
+<script src="js/tour.js?v=ea0835ef"></script>
+<script src="js/main.js?v=02ea724a"></script>
 </body>
 </html>

@@ -1,0 +1,14 @@
+{
+  "name": "eddy",
+  "version": "1.0.0",
+  "description": "A canvas workbench for complex systems, with an MCP server",
+  "private": true,
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "python3 -m http.server 8766 -d app",
+    "test": "node mcp/selftest.mjs",
+    "format": "npx -y prettier@3.6.2 --write \"app/js/*.js\" \"mcp/*.mjs\" \"scripts/*.mjs\"",
+    "stamp": "node scripts/bust.mjs",
+    "docs": "python3 docs/src/build.py"
+  }
+}

@@ -2008,7 +2008,7 @@
       h(
         'p',
         { cls: 'help' },
-        'Complex systems live between rigid order and pure noise. Each card is one idea, the nodes that show it, and a worked model.'
+        'Complex systems live between order and noise. Each card: one idea, its nodes, a worked model.'
       )
     );
     for (const c of TH.concepts) {
@@ -2543,7 +2543,12 @@
     g.scale(scale, scale);
     g.translate(-bx.x, -bx.y);
     E.R.initDither(g);
-    E.R.drawScene(g, { export: true, only });
+    E.R.still = true;
+    try {
+      E.R.drawScene(g, { export: true, only });
+    } finally {
+      E.R.still = false;
+    }
     g.restore();
     if (cap) {
       g.save();
@@ -2574,16 +2579,17 @@
     x.putImageData(im, 0, 0);
     return c;
   };
-  const themeTag = () => (document.documentElement.classList.contains('dark') ? ' · dark' : ' · light');
+  // pixels per canvas unit for a drawing: sharp when small, within what a browser can hold when large
+  const fine = (w, h) => Math.min(Math.max(2, Math.min(4, 2400 / w)), 12000 / Math.max(w, h));
   io.pngNodes = (ids, name) => {
     const set = new Set(ids),
       nodes = E.doc.nodes.filter(n => set.has(n.id));
     if (!nodes.length) return ui.toast('nothing selected');
-    const b = E.R.bounds(nodes),
+    const b = E.R.drawnBounds(nodes),
       pad = 24,
       bx = { x: b.x - pad, y: b.y - pad, w: b.w + pad * 2, h: b.h + pad * 2 };
-    io.download(slug(name) + '.png', io.themed(io.render(bx, 2, set)).toDataURL('image/png'));
-    ui.toast('PNG exported · 2×' + themeTag());
+    const k = fine(bx.w, bx.h);
+    savePng(io.themed(io.render(bx, k, set)), name, 'diagram exported', 96 * k);
   };
   // ---------- figures: what a node shows, without its frame, with a title, axis names and a caption ----------
   const wrap = (g, s, w, max) => {
@@ -2605,21 +2611,30 @@
   // title and caption: which model, with which parameters, at what time
   io.figText = n => {
     const t = E.type(n),
+      k = E.kind(n),
       src = E.inputs(n),
-      nm = m => m.label || m.props.name || E.type(m).label;
-    const title =
-      (n.vp && n.vp.title) ||
-      n.label ||
-      (E.kind(n) === 'calc'
-        ? String(n.props.exprs || '')
-            .split('\n')
-            .filter(l => !/=\s*\[/.test(l)) // table rows name nothing
-            .map(l => (l.split('//')[1] || l).trim())
-            .filter(Boolean)
-            .slice(0, 3)
-            .join(',  ')
-        : '') ||
-      (src.length ? `${t.label}: ${src.slice(0, 4).map(nm).join(', ')}` : n.props.name || t.label);
+      nm = m => m.label || m.props.name || E.type(m).label,
+      doc = E.doc.title,
+      names = src.slice(0, 4).map(nm).join(', '),
+      // a source nobody named says nothing: the model's title says more
+      about = src.some(m => m.label || m.props.name) ? names : doc;
+    const exprs = () =>
+      String(n.props.exprs || '')
+        .split('\n')
+        .filter(l => !/=\s*\[/.test(l)) // table rows name nothing
+        .map(l => (l.split('//')[1] || l).trim())
+        .filter(Boolean)
+        .slice(0, 3)
+        .join(',  ');
+    const plain = () => {
+      if (k === 'calc') return exprs() || doc;
+      if (k === 'plot') {
+        const many = E.doc.nodes.filter(m => E.kind(m) === 'plot' && !m.label && !(m.vp && m.vp.title)).length > 1;
+        return many && names ? `${doc}: ${names}` : doc;
+      }
+      return src.length || n.type === 'graph' ? `${t.label}: ${about.replace(': ', ', ')}` : n.props.name || t.label;
+    };
+    const title = (n.vp && n.vp.title) || n.label || plain();
     const pars = [];
     for (const m of src.length ? src : [n]) {
       if (typeof m.props.params !== 'string') continue;
@@ -2633,15 +2648,27 @@
       for (const p of E.doc.nodes)
         if (p.type === 'param' && p._nm) pars.push(`${p._nm}\u00a0=\u00a0${E.fmt(+p.props.value)}`);
     const time = E.sd.t > 0 && [n, ...src].some(m => E.sd.isEl(m)) ? `t\u00a0=\u00a0${E.fmt(E.sd.t)}` : '';
-    return { title, sub: [E.doc.title, pars.join(', '), time].filter(Boolean).join(' · ') };
+    return {
+      title,
+      sub: [title.includes(doc) ? '' : doc, [...new Set(pars)].join(', '), time].filter(Boolean).join(' · ')
+    };
   };
-  io.figure = (n, tag) => {
+  // every figure is one journal column wide: 89 mm at 600 dpi, on white in either theme
+  const FIG = 360, // width of the drawing; its type sizes are in the same units
+    PAD = 8,
+    COLUMN = 2100, // pixels
+    DPI = 600;
+  // draw what a node shows, then report its size and how to paint it with its title, legend and caption
+  const layout = (n, tag, px) => {
     const R = E.R,
       t = E.type(n),
-      W = n.w,
-      H = n.h - R.TB,
-      cap = E.doc.sim.caption !== false,
-      s = Math.max(2, Math.min(6, 1800 / W)),
+      h0 = n.h - R.TB,
+      graph = n.type === 'graph',
+      fixed = ['dsm', 'info', 'influence', 'scen', 'fit'].includes(E.kind(n)),
+      W = !graph ? Math.max(n.w, 280) : fixed ? Math.max(FIG, n.w) : FIG,
+      H = !graph ? h0 : fixed ? Math.max(h0, 200) : Math.max(150, Math.min(480, (h0 * FIG) / n.w)),
+      FW = W + PAD * 2,
+      s = px / FW,
       { title, sub } = io.figText(n);
     const body = document.createElement('canvas'),
       g = body.getContext('2d');
@@ -2652,17 +2679,22 @@
     g.scale(s, s);
     const ax = R.axCache.get(n),
       tr = R.trCache.get(n),
+      rt = E.getRt(n),
+      held = ['A', 'g', 'geo'].map(k => [k, rt[k]]), // where the node on the canvas takes its clicks
       fig = (R.fig = []);
+    fig.items = [];
+    fig.notes = [];
     R.initDither(g);
     R.cur = n;
     R._clips = 0;
     try {
-      t.draw(g, n, E.getRt(n), W, H);
+      t.draw(g, n, rt, W, H);
     } catch (e) {
       R.err(g, n, e);
     } finally {
       R.fig = null;
       R.cur = null;
+      for (const [k, v] of held) v === undefined ? delete rt[k] : (rt[k] = v);
       ax ? R.axCache.set(n, ax) : R.axCache.delete(n);
       tr ? R.trCache.set(n, tr) : R.trCache.delete(n);
       R.initDither(E.view.ctx);
@@ -2670,94 +2702,188 @@
     // plots that draw their own frame name their axes through axes(n)
     if (fig.length === 1 && t.axes) {
       const [x, y] = t.axes(n);
-      if (!(n.vp && n.vp.xl)) fig[0].xl = x || fig[0].xl;
-      if (!(n.vp && n.vp.yl)) fig[0].yl = y || fig[0].yl;
+      if (!(n.vp && n.vp.xl)) fig[0].xl = fig[0].xl || x;
+      if (!(n.vp && n.vp.yl)) fig[0].yl = fig[0].yl || y;
     }
-    const f = 11,
-      pad = 12,
-      left = pad + (fig.some(a => a.yl) ? 16 : 0),
-      FW = W + left + pad;
-    const c = document.createElement('canvas'),
-      q = c.getContext('2d');
-    q.font = R.font(9);
-    const lines = cap ? wrap(q, sub, FW - pad * 2, 3) : [];
-    const top = 32,
-      bot = (fig.some(a => a.xl) ? 18 : 6) + lines.length * 12 + pad;
-    c.width = Math.ceil(FW * s);
-    c.height = Math.ceil((top + H + bot) * s);
-    q.fillStyle = '#fff';
-    q.fillRect(0, 0, c.width, c.height);
-    q.drawImage(body, Math.round(left * s), Math.round(top * s));
-    q.scale(s, s);
-    q.fillStyle = '#000';
+    const q = document.createElement('canvas').getContext('2d'),
+      inner = FW - PAD * 2;
     q.font = R.font(13, 700);
-    q.textBaseline = 'middle';
-    q.fillText(R.clipText(q, (tag ? '(' + tag + ')  ' : '') + title, FW - pad * 2), pad, 17);
-    q.font = R.font(f);
-    q.textAlign = 'center';
-    for (const a of fig) {
-      const x0 = a.q.e / s,
-        y0 = a.q.f / s;
-      if (a.xl)
-        q.fillText(a.xl, left + x0 + a.m.l + (a.W - a.m.l - a.m.r) / 2, top + (fig.length > 1 ? y0 + a.H - 3 : H + 8));
-      if (!a.yl) continue;
-      q.save();
-      q.translate(pad + 5, top + y0 + a.m.t + (a.H - a.m.t - a.m.b) / 2);
-      q.rotate(-Math.PI / 2);
-      q.fillText(a.yl, 0, 0);
-      q.restore();
-    }
-    q.textAlign = 'left';
-    q.font = R.font(9);
-    q.fillStyle = '#555';
-    lines.forEach((l, i) => q.fillText(l, pad, top + H + bot - pad - (lines.length - 1 - i) * 12));
-    return c;
-  };
-  // several figures on one page, lettered, at one width per column
-  io.sheet = nodes => {
-    const k = nodes.length,
-      cols = k <= 3 ? k : Math.ceil(Math.sqrt(k)),
-      CW = Math.min(1500, Math.floor(7200 / cols)),
-      gap = 40;
-    const figs = nodes.map((n, i) => io.figure(n, i < 26 ? String.fromCharCode(97 + i) : i + 1)),
-      hs = figs.map(c => (c.height * CW) / c.width),
+    const head = wrap(q, (tag ? `(${tag})  ` : '') + title, inner, 2);
+    // legend: a wrapped row above the plot; a single line the title already names needs none
+    q.font = R.font(10);
+    const left = fig.length ? Math.min(...fig.map(a => a.q.e / s + a.m.l)) : 0,
+      room = inner - left,
+      items = fig.items.length === 1 && title.includes(fig.items[0].name) ? [] : fig.items,
       rows = [];
-    for (let i = 0; i < k; i += cols) rows.push(Math.max(...hs.slice(i, i + cols)));
+    let x = Infinity;
+    for (const it of items) {
+      const tex = it.tex ? E.mathset.box(q, it.tex, 11) : null,
+        ok = tex && tex.w < room - 28;
+      q.font = R.font(10);
+      const name = ok ? it.name : R.clipText(q, it.name, room - 28),
+        w = 26 + (ok ? tex.w : q.measureText(name).width);
+      if (x + w > room) (rows.push({ h: 14, l: [] }), (x = 0));
+      const r = rows[rows.length - 1];
+      r.l.push({ it, x, name, tex: ok && tex });
+      if (ok) r.h = Math.max(r.h, tex.up + tex.dn + 4);
+      x += w + 14;
+    }
+    q.font = R.font(9);
+    const foot = [
+        ...(fig.notes.length ? wrap(q, fig.notes.join(' · '), inner, 4) : []),
+        ...(E.doc.sim.caption !== false && sub ? wrap(q, sub, inner, 4) : [])
+      ],
+      legH = rows.reduce((a, r) => a + r.h, 0),
+      top = PAD + head.length * 16 + (legH ? legH + 4 : 2),
+      named = fig.some(a => a.xl),
+      bot = (named ? 16 : 4) + (foot.length ? foot.length * 12 + 4 : 0) + PAD;
+    // `at` is where the drawing starts, so the plots in one row of a sheet line up
+    const paint = (q, ox, oy, at = top) => {
+      q.save();
+      q.drawImage(body, Math.round(ox + PAD * s), Math.round(oy + at * s));
+      q.translate(ox, oy);
+      q.scale(s, s);
+      q.fillStyle = '#000';
+      q.textAlign = 'left';
+      q.textBaseline = 'middle';
+      q.font = R.font(13, 700);
+      head.forEach((l, i) => q.fillText(l, PAD, PAD + 8 + i * 16));
+      let y = at - legH - 2;
+      for (const r of rows) {
+        const mid = y + r.h / 2;
+        for (const o of r.l) {
+          const x0 = PAD + left + o.x;
+          R.legKey(q, o.it, o.it.i, x0, mid, n);
+          q.fillStyle = '#000';
+          if (o.tex) E.mathset.draw(q, o.tex, x0 + 26, mid + (o.tex.up - o.tex.dn) / 2);
+          else {
+            q.font = R.font(10);
+            q.textAlign = 'left';
+            q.textBaseline = 'middle';
+            q.fillText(o.name, x0 + 26, mid);
+          }
+        }
+        y += r.h;
+      }
+      q.setLineDash([]);
+      q.fillStyle = '#000';
+      q.textBaseline = 'middle';
+      q.textAlign = 'center';
+      for (const a of fig) {
+        const x0 = PAD + a.q.e / s,
+          y0 = at + a.q.f / s;
+        for (const [name, len, up] of [
+          [a.xl, a.W - a.m.l - a.m.r, 0],
+          [a.yl, a.H - a.m.t - a.m.b, 1]
+        ]) {
+          if (!name) continue;
+          let px = 11; // a long name shrinks a little before it is cut
+          for (q.font = R.font(px); px > 8 && q.measureText(name).width > len; ) q.font = R.font(--px);
+          q.save();
+          if (up) q.translate(x0 + a.m.l - (a.tick || 20) - 16, y0 + a.m.t + len / 2);
+          else q.translate(x0 + a.m.l + len / 2, y0 + a.H - a.m.b + 24);
+          if (up) q.rotate(-Math.PI / 2);
+          q.fillText(R.clipText(q, name, len), 0, 0);
+          q.restore();
+        }
+      }
+      q.textAlign = 'left';
+      q.font = R.font(9);
+      q.fillStyle = '#444';
+      const y1 = at + H + (named ? 16 : 4) + 8;
+      foot.forEach((l, i) => q.fillText(l, PAD, y1 + i * 12));
+      q.restore();
+    };
+    return { s, top, under: H + bot, empty: fig.empty, paint };
+  };
+  const page = (w, h) => {
     const c = document.createElement('canvas'),
       q = c.getContext('2d');
-    c.width = cols * CW + (cols - 1) * gap;
-    c.height = rows.reduce((a, b) => a + b, 0) + (rows.length - 1) * gap;
+    c.width = w;
+    c.height = Math.ceil(h);
     q.fillStyle = '#fff';
     q.fillRect(0, 0, c.width, c.height);
-    let y = 0;
-    rows.forEach((rh, r) => {
-      for (let i = r * cols; i < Math.min(k, (r + 1) * cols); i++)
-        q.drawImage(figs[i], (i % cols) * (CW + gap), y, CW, hs[i]);
-      y += rh + gap;
-    });
     return c;
   };
-  const savePng = (c, name, msg) => {
-    io.themed(c).toBlob(b => {
-      if (!b) return ui.toast('this figure is too large to export');
-      const a = h('a', { href: URL.createObjectURL(b), download: slug(name) + '.png' });
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-      ui.toast(msg + themeTag());
-    }, 'image/png');
+  io.figure = (n, tag) => {
+    const L = layout(n, tag, COLUMN),
+      c = page(COLUMN, (L.top + L.under) * L.s);
+    L.paint(c.getContext('2d'), 0, 0);
+    c.empty = L.empty;
+    return c;
+  };
+  // several figures on one page, lettered, one journal column each; the plots in a row line up
+  io.sheet = nodes => {
+    const full = nodes.filter(n => !layout(n, '', 400).empty),
+      k = full.length;
+    if (!k) return null;
+    const cols = k <= 3 ? k : Math.ceil(Math.sqrt(k)),
+      gap = 60,
+      CW = Math.min(COLUMN, Math.floor((9000 - (cols - 1) * gap) / cols)),
+      figs = full.map((n, i) => layout(n, k < 2 ? '' : i < 26 ? String.fromCharCode(97 + i) : String(i + 1), CW)),
+      rows = [];
+    for (let i = 0; i < k; i += cols) {
+      const l = figs.slice(i, i + cols),
+        top = Math.max(...l.map(f => f.top * f.s));
+      rows.push({ l, top, h: top + Math.max(...l.map(f => f.under * f.s)) });
+    }
+    const c = page(cols * CW + (cols - 1) * gap, rows.reduce((a, r) => a + r.h, 0) + (rows.length - 1) * gap),
+      q = c.getContext('2d');
+    let y = 0;
+    for (const r of rows) {
+      r.l.forEach((f, i) => f.paint(q, i * (CW + gap), y, r.top / f.s));
+      y += r.h + gap;
+    }
+    c.figures = k;
+    return c;
+  };
+  // PNG files say how large they print: a pHYs chunk after the 33 bytes of signature and header
+  const withDpi = async (blob, dpi) => {
+    const src = new Uint8Array(await blob.arrayBuffer()),
+      ch = new Uint8Array(21),
+      v = new DataView(ch.buffer),
+      ppm = Math.round(dpi / 0.0254);
+    v.setUint32(0, 9);
+    ch.set([112, 72, 89, 115], 4);
+    v.setUint32(8, ppm);
+    v.setUint32(12, ppm);
+    ch[16] = 1;
+    let crc = -1;
+    for (let i = 4; i < 17; i++) {
+      crc ^= ch[i];
+      for (let k = 0; k < 8; k++) crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
+    }
+    v.setUint32(17, ~crc >>> 0);
+    return new Blob([src.subarray(0, 33), ch, src.subarray(33)], { type: 'image/png' });
+  };
+  io.pngBlob = (c, dpi) => new Promise(ok => c.toBlob(b => (b ? withDpi(b, dpi).then(ok) : ok(null)), 'image/png'));
+  const savePng = async (c, name, msg, dpi = DPI) => {
+    const b = await io.pngBlob(c, dpi);
+    if (!b) return ui.toast('this figure is too large to export');
+    const a = h('a', { href: URL.createObjectURL(b), download: slug(name) + '.png' });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    ui.toast(`${msg} · ${c.width} × ${c.height} px`);
   };
   const hasFig = n => {
     const t = E.type(n);
     return !!t && !t.bare && !!t.draw;
   };
   const byPlace = l => l.slice().sort((a, b) => (Math.abs(a.y - b.y) > 60 ? a.y - b.y : a.x - b.x));
+  const saveSheet = nodes => {
+    const c = io.sheet(byPlace(nodes));
+    if (!c) return ui.toast('nothing to export yet: press Space to run the model');
+    savePng(c, E.doc.title + '_figures', c.figures > 1 ? c.figures + ' figures on one page' : 'figure exported');
+  };
   // nodes that show something export what they show; frames and diagram symbols export the drawing
   io.pngIds = ids => {
     const nodes = ids.map(E.byId).filter(Boolean);
-    if (nodes.length === 1 && hasFig(nodes[0]))
-      return savePng(io.figure(nodes[0]), io.figText(nodes[0]).title, 'figure exported');
-    if (nodes.length > 1 && nodes.every(n => hasFig(n) && E.type(n).group !== 'MODEL'))
-      return savePng(io.sheet(byPlace(nodes)), E.doc.title + '_figures', nodes.length + ' figures on one page');
+    if (nodes.length === 1 && hasFig(nodes[0])) {
+      const c = io.figure(nodes[0]);
+      if (c.empty) return ui.toast('nothing to export yet: ' + c.empty);
+      return savePng(c, io.figText(nodes[0]).title, 'figure exported');
+    }
+    if (nodes.length > 1 && nodes.every(n => hasFig(n) && E.type(n).group !== 'MODEL')) return saveSheet(nodes);
     const set = new Set(ids);
     for (const n of nodes) if (n.type === 'frame') E.view.inFrame(n).forEach(x => set.add(x));
     io.pngNodes([...set], nodes.length === 1 ? E.nameOf(nodes[0]) : E.doc.title + '_diagram');
@@ -2765,11 +2891,7 @@
   io.sheetAll = () => {
     const g = E.doc.nodes.filter(n => n.type === 'graph');
     if (!g.length) return ui.toast('no Graph nodes yet: press T to add one');
-    savePng(
-      io.sheet(byPlace(g)),
-      E.doc.title + '_figures',
-      g.length + (g.length > 1 ? ' figures on one page' : ' figure exported')
-    );
+    saveSheet(g);
   };
   io.pngFrame = n => {
     io.pngNodes(E.view.inFrame(n).concat(n.id), n.props.fig + '_' + n.props.title);
@@ -2778,8 +2900,8 @@
     const v = E.view,
       z = E.cam.z,
       bx = { x: E.cam.x, y: E.cam.y, w: v.W / z, h: v.H / z };
-    io.download(slug(E.doc.title) + '_view.png', io.themed(io.render(bx, 2 * z, null)).toDataURL('image/png'));
-    ui.toast('PNG exported · view' + themeTag());
+    const k = Math.min(fine(v.W, v.H), 4);
+    savePng(io.themed(io.render(bx, k * z, null)), E.doc.title + '_view', 'view exported', 96 * k);
   };
   io.pngAuto = () => (E.sel.size ? io.pngSel() : io.pngView());
   io.pngSel = () => {

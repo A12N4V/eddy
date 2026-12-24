@@ -16,6 +16,7 @@
       links: v.links,
       sim: Object.assign({ dt: 0.05, method: 'rk4', speed: 1 }, v.sim || {})
     };
+    for (const k of ['subs', 'fit', 'scen', 'opt']) if (v[k] && Object.keys(v[k]).length) E.doc[k] = v[k];
     E.doc.sim.caption = false;
     E.doc.tpl = name;
     E.rt.clear();

@@ -14,39 +14,39 @@
     const { doc, N, L, F } = E.tplB();
     const out = N('source', 40, 40, { name: 'T_out', wave: 'sine', amp: 4, offset: 8, period: 30 });
     // room A: on/off thermostat with hysteresis
-    const A = N('stock', 300, 60, { name: 'roomA', init: '12', nonneg: false, unit: '°C' });
-    const hA = F(150, 72, 'heatA', '6 * heaterA', '', A),
-      lA = F(470, 72, 'lossA', '(roomA - T_out) / 4', A, '');
-    const ry = N('relay', 300, 170, { name: 'heaterA', onBelow: 19, offAbove: 21, onVal: 1, offVal: 0 });
+    const A = N('stock', 390, 60, { name: 'roomA', init: '12', nonneg: false, unit: '°C' });
+    const hA = F(240, 72, 'heatA', '6 * heaterA', '', A),
+      lA = F(560, 72, 'lossA', '(roomA - T_out) / 4', A, '');
+    const ry = N('relay', 390, 170, { name: 'heaterA', onBelow: 19, offAbove: 21, onVal: 1, offVal: 0 });
     L(A, ry, '+');
     L(ry, hA, '+');
     L(out, lA, '-');
-    N('symbol', 520, 170, { kind: 'balancing loop B', caption: 'relay loop' }, 100, 90);
+    N('symbol', 610, 170, { kind: 'balancing loop B', caption: 'relay loop' }, 100, 90);
     // room B: PID on the error from a setpoint
     const goal = N('source', 40, 330, { name: 'goal', wave: 'const', amp: 20, offset: 0 });
-    const B = N('stock', 300, 330, { name: 'roomB', init: '12', nonneg: false, unit: '°C' });
-    const hB = F(150, 342, 'heatB', '6 * u', '', B),
-      lB = F(470, 342, 'lossB', '(roomB - T_out) / 4', B, '');
+    const B = N('stock', 390, 330, { name: 'roomB', init: '12', nonneg: false, unit: '°C' });
+    const hB = F(240, 342, 'heatB', '6 * u', '', B),
+      lB = F(560, 342, 'lossB', '(roomB - T_out) / 4', B, '');
     const e = N('sum', 40, 450, { name: 'err' }),
-      pid = N('pid', 240, 450, { name: 'u', Kp: 0.6, Ki: 0.15, Kd: 0, lo: 0, hi: 1 });
+      pid = N('pid', 330, 450, { name: 'u', Kp: 0.6, Ki: 0.15, Kd: 0, lo: 0, hi: 1 });
     L(goal, e, '+');
     L(B, e, '-');
     L(e, pid, '+');
     L(pid, hB, '+');
     L(out, lB, '-');
-    N('symbol', 470, 450, { kind: 'balancing loop B', caption: 'PID loop' }, 100, 90);
-    const p1 = vp(doc, N('plot', 680, 40, { legend: true }, 360, 220), { title: 'Room temperature', yl: '°C' });
+    N('symbol', 560, 450, { kind: 'balancing loop B', caption: 'PID loop' }, 100, 90);
+    const p1 = vp(doc, N('plot', 770, 40, { legend: true }, 360, 220), { title: 'Room temperature', yl: '°C' });
     L(A, p1);
     L(B, p1);
     L(out, p1);
-    const p2 = vp(doc, N('plot', 680, 290, { legend: true }, 360, 180), { title: 'Heater power (0 to 1)' });
+    const p2 = vp(doc, N('plot', 770, 290, { legend: true }, 360, 180), { title: 'Heater power (0 to 1)' });
     L(ry, p2);
     L(pid, p2);
     note(
       N,
-      680,
+      770,
       500,
-      '# TWO WAYS TO HOLD 20 °C\nRoom A: a relay switches full heat on below 19 and off above 21, so the room saw-tooths inside the band. Room B: a PID controller on err = goal − roomB modulates the heater and settles, tracking the cold nights.\nTry: Ki = 0 (steady error appears), narrow the relay band (faster switching).',
+      '# TWO WAYS TO HOLD 20 °C\nRoom A: a relay turns full heat on below 19 and off above 21. Room B: a PID adjusts the heater and settles.\nTry: Ki = 0 (steady error), or a narrower relay band (faster switching).',
       360,
       120
     );
@@ -81,7 +81,7 @@
       N,
       40,
       400,
-      '# BLOCK DIAGRAM\nr → Σ → PID → Σ(+ disturbance d) → dead time → lag → y, and y returns to the first Σ with a − sign.\nRaise the delay D or Kp until y rings and then oscillates: delay eats the stability margin. Set Kd = 0 to see the overshoot grow. A − link is set with the polarity button in CONNECTIONS.',
+      '# BLOCK DIAGRAM\nr → Σ → PID → Σ(+ disturbance d) → dead time → lag → y, and y returns to the first Σ with a − sign.\nRaise D or Kp until y rings, then oscillates. Set Kd = 0: more overshoot.',
       400,
       140
     );
@@ -104,7 +104,7 @@
       N,
       40,
       330,
-      '# ASHBY’S HOMEOSTAT (1948)\nNobody designs the weights. Whenever a needle hits its limit, that unit’s uniselector steps to random new weights. The steps stop once the whole system is stable: adaptation as random search for an equilibrium.\nDISTURB or click a dial: it recovers without stepping. REVERSE UNIT 1 changes the environment: it must search again. Lock units to see slower adaptation.',
+      '# ASHBY’S HOMEOSTAT (1948)\nA needle at its limit makes that unit step to random new weights. The steps stop once the whole is stable.\nDISTURB: it recovers without stepping. REVERSE UNIT 1: it must search again.',
       420,
       130
     );
@@ -179,23 +179,23 @@
       L(cp, aA);
       L(cp, aB);
       // notation
-      N('symbol', 160, 40, { kind: 'variety attenuator', caption: 'S4 filters the environment' }, 120, 100);
+      N('symbol', 192, 40, { kind: 'variety attenuator', caption: 'S4 filters the environment' }, 104, 100);
       N('symbol', 1000, 300, { kind: 'variety amplifier', caption: 'S3 resources → S1' }, 120, 100);
       N('symbol', 1000, 540, { kind: 'algedonic signal', caption: 'S1 → S5 alarm' }, 120, 100);
-      note(N, 40, 300, '# S1 OPERATIONS\nTwo units each serve half of demand from shared capacity.', 120, 110);
+      note(N, 16, 300, '# S1 OPERATIONS\nTwo units each serve half of demand from shared capacity.', 120, 110);
       note(
         N,
         560,
-        620,
+        640,
         '# S2 COORDINATION\ncoord = 0: units see each other late and fight over capacity (watch unitA and unitB oscillate). coord = 1: they settle.',
-        300,
+        230,
         90
       );
       note(
         N,
         40,
-        620,
-        '# S3 / S4 / S5\nS3 invests in capacity toward the target. S4 scans demand and extrapolates. S5 balances them (balance = 0 is all S3, 1 is all S4). The ALARM jumps the hierarchy when the gap is large.',
+        640,
+        '# S3 / S4 / S5\nS3 invests toward the target. S4 forecasts demand. S5 sets the balance (0 is all S3, 1 is all S4). The ALARM skips the hierarchy when the gap is large.',
         300,
         110
       );
@@ -234,14 +234,14 @@
       L(S, sh);
       return { S, rec, sh, od };
     };
-    const R_ = tier(300, 'retail', 'shipW_d', null, 'demand', 'order_R');
-    const oRd = N('delay', 300, 500, { name: 'ordR_d', input: 'order_R', time: '1', kind: 'pipeline' });
-    const W_ = tier(650, 'whole', 'shipF_d', null, 'ordR_d', 'order_W');
-    const oWd = N('delay', 650, 500, { name: 'ordW_d', input: 'order_W', time: '1', kind: 'pipeline' });
-    const F_ = tier(1000, 'factory', 'prod_d', null, 'ordW_d', 'order_F');
-    const sW = N('delay', 480, 40, { name: 'shipW_d', input: 'ship_whole', time: '2', kind: 'pipeline' });
-    const sF = N('delay', 830, 40, { name: 'shipF_d', input: 'ship_factory', time: '2', kind: 'pipeline' });
-    const pd = N('delay', 1180, 500, { name: 'prod_d', input: 'order_F', time: '3', kind: 'pipeline' });
+    const R_ = tier(370, 'retail', 'shipW_d', null, 'demand', 'order_R');
+    const oRd = N('delay', 370, 500, { name: 'ordR_d', input: 'order_R', time: '1', kind: 'pipeline' });
+    const W_ = tier(840, 'whole', 'shipF_d', null, 'ordR_d', 'order_W');
+    const oWd = N('delay', 840, 500, { name: 'ordW_d', input: 'order_W', time: '1', kind: 'pipeline' });
+    const F_ = tier(1310, 'factory', 'prod_d', null, 'ordW_d', 'order_F');
+    const sW = N('delay', 605, 40, { name: 'shipW_d', input: 'ship_whole', time: '2', kind: 'pipeline' });
+    const sF = N('delay', 1075, 40, { name: 'shipF_d', input: 'ship_factory', time: '2', kind: 'pipeline' });
+    const pd = N('delay', 1490, 500, { name: 'prod_d', input: 'order_F', time: '3', kind: 'pipeline' });
     L(R_.od, oRd);
     L(oRd, W_.sh);
     L(W_.od, oWd);
@@ -253,7 +253,7 @@
     L(F_.sh, sF);
     L(sF, W_.rec);
     L(dm, R_.sh);
-    const p1 = vp(doc, N('plot', 1400, 40, { legend: true }, 380, 220), {
+    const p1 = vp(doc, N('plot', 1700, 40, { legend: true }, 380, 220), {
       title: 'Orders: the bullwhip',
       yl: 'units / week'
     });
@@ -261,15 +261,15 @@
     L(R_.od, p1);
     L(W_.od, p1);
     L(F_.od, p1);
-    const p2 = vp(doc, N('plot', 1400, 290, { legend: true }, 380, 220), { title: 'Inventories' });
+    const p2 = vp(doc, N('plot', 1700, 290, { legend: true }, 380, 220), { title: 'Inventories' });
     L(R_.S, p2);
     L(W_.S, p2);
     L(F_.S, p2);
     note(
       N,
-      1400,
+      1700,
       540,
-      '# BEER GAME (Sterman 1989)\nCustomer demand steps from 4 to 8 once. Each tier orders to cover expected demand plus an inventory correction, but ignores what is already on order. Order and shipping delays make every tier over-order: the swing grows from retailer to factory.\nTry: adj = 6 (patient correction) damps the bullwhip.',
+      '# BEER GAME (Sterman 1989)\nDemand steps from 4 to 8 once. Each tier corrects its inventory but ignores what is already on order, so every tier over-orders.\nTry: adj = 6 (patient correction) damps the bullwhip.',
       380,
       130
     );
@@ -280,19 +280,19 @@
   });
   add('MANAGEMENT', 'Brooks’ law', 'adding people to a late project makes it later', () => {
     const { doc, N, L, F } = E.tplB();
-    const rem = N('stock', 320, 60, { name: 'remaining', init: '600', unit: 'tasks' }),
-      dn = N('stock', 640, 60, { name: 'done', init: '0' });
-    const wk = F(490, 72, 'work', 'min(remaining, max(0, output))', rem, dn);
-    const vet = N('stock', 320, 260, { name: 'veterans', init: '10' }),
+    const rem = N('stock', 350, 60, { name: 'remaining', init: '600', unit: 'tasks' }),
+      dn = N('stock', 670, 60, { name: 'done', init: '0' });
+    const wk = F(520, 72, 'work', 'min(remaining, max(0, output))', rem, dn);
+    const vet = N('stock', 350, 260, { name: 'veterans', init: '10' }),
       rk = N('stock', 40, 260, { name: 'rookies', init: '0' });
     const hire = F(40, 160, 'hire', 'hires * pulse(t, hire_at, 1)', '', rk);
-    const asm = F(180, 272, 'assimilate', 'rookies / ramp_up', rk, vet);
+    const asm = F(210, 272, 'assimilate', 'rookies / ramp_up', rk, vet);
     const hs = N('param', 40, 40, { name: 'hires', value: 10, min: 0, max: 30 }),
-      ha = N('param', 160, 40, { name: 'hire_at', value: 20, min: 0, max: 60 }),
+      ha = N('param', 190, 40, { name: 'hire_at', value: 20, min: 0, max: 60 }),
       ru = N('param', 40, 380, { name: 'ramp_up', value: 8, min: 1, max: 20 });
-    const n = N('var', 560, 260, { name: 'team', eq: 'veterans + rookies' });
-    const ov = N('var', 560, 360, { name: 'overhead', eq: 'min(0.7, 0.012 * (team - 1))' });
-    const op = N('var', 560, 160, {
+    const n = N('var', 590, 260, { name: 'team', eq: 'veterans + rookies' });
+    const ov = N('var', 590, 360, { name: 'overhead', eq: 'min(0.7, 0.012 * (team - 1))' });
+    const op = N('var', 590, 160, {
       name: 'output',
       eq: '(veterans + 0.2 * rookies - 0.25 * rookies) * (1 - overhead)'
     });
@@ -307,13 +307,13 @@
     L(rk, op, '-');
     L(op, wk);
     L(rem, wk);
-    const p1 = vp(doc, N('plot', 820, 40, { legend: true }, 360, 200), {
+    const p1 = vp(doc, N('plot', 850, 40, { legend: true }, 360, 200), {
       title: 'Work remaining and done',
       yl: 'tasks'
     });
     L(rem, p1);
     L(dn, p1);
-    const p2 = vp(doc, N('plot', 820, 270, { legend: true }, 360, 180), { title: 'Team and output' });
+    const p2 = vp(doc, N('plot', 850, 270, { legend: true }, 360, 180), { title: 'Team and output' });
     L(op, p2);
     L(vet, p2);
     L(rk, p2);
@@ -321,7 +321,7 @@
       N,
       40,
       470,
-      '# BROOKS’ LAW (1975)\nRookies produce little, and each one absorbs a quarter of a veteran in training. Communication overhead grows with team size. Hiring 10 at week 20 first cuts output, and only pays off if enough of the project is left.\nTry: hires = 0 vs 10; hire_at = 5 vs 40.',
+      '# BROOKS’ LAW (1975)\nEach rookie takes a quarter of a veteran’s time, and overhead grows with team size. Hiring 10 at week 20 cuts output first and pays off only if enough work is left.\nTry: hires = 0 vs 10; hire_at = 5 vs 40.',
       460,
       110
     );
@@ -333,22 +333,22 @@
   add('MANAGEMENT', 'Agent team pipeline', 'planner, workers, reviewer: rework loop and the review bottleneck', () => {
     const { doc, N, L, F } = E.tplB();
     const bl = N('stock', 40, 60, { name: 'backlog', init: '200', unit: 'tasks' }),
-      td = N('stock', 300, 60, { name: 'todo', init: '0' });
-    const ip = N('stock', 560, 60, { name: 'in_review', init: '0' }),
-      dn = N('stock', 820, 60, { name: 'shipped', init: '0' });
-    const plan = F(170, 72, 'plan', 'min(backlog, plan_rate)', bl, td);
-    const work = F(430, 72, 'build', 'min(todo, workers * speed * (1 - 0.04 * (workers - 1)))', td, ip);
-    const rev = F(690, 72, 'approve', 'min(in_review, review_cap) * (1 - rework_frac)', ip, dn);
-    const rw = F(430, 220, 'rework', 'min(in_review, review_cap) * rework_frac', ip, td);
-    const q = N('var', 690, 220, {
+      td = N('stock', 330, 60, { name: 'todo', init: '0' });
+    const ip = N('stock', 620, 60, { name: 'in_review', init: '0' }),
+      dn = N('stock', 910, 60, { name: 'shipped', init: '0' });
+    const plan = F(200, 72, 'plan', 'min(backlog, plan_rate)', bl, td);
+    const work = F(490, 72, 'build', 'min(todo, workers * speed * (1 - 0.04 * (workers - 1)))', td, ip);
+    const rev = F(780, 72, 'approve', 'min(in_review, review_cap) * (1 - rework_frac)', ip, dn);
+    const rw = F(490, 220, 'rework', 'min(in_review, review_cap) * rework_frac', ip, td);
+    const q = N('var', 780, 220, {
       name: 'rework_frac',
       eq: 'clamp(base_err + 0.02 * max(0, todo / max(1, workers) - 4), 0, 0.9)'
     });
-    const w = N('param', 300, 320, { name: 'workers', value: 6, min: 1, max: 20 }),
-      sp = N('param', 430, 320, { name: 'speed', value: 1, min: 0.2, max: 3 });
+    const w = N('param', 330, 320, { name: 'workers', value: 6, min: 1, max: 20 }),
+      sp = N('param', 490, 320, { name: 'speed', value: 1, min: 0.2, max: 3 });
     const pr = N('param', 40, 220, { name: 'plan_rate', value: 4, min: 1, max: 30 }),
-      rc = N('param', 820, 220, { name: 'review_cap', value: 5, min: 1, max: 20 }),
-      be = N('param', 560, 320, { name: 'base_err', value: 0.15, min: 0, max: 0.6 });
+      rc = N('param', 910, 220, { name: 'review_cap', value: 5, min: 1, max: 20 }),
+      be = N('param', 650, 320, { name: 'base_err', value: 0.15, min: 0, max: 0.6 });
     L(pr, plan);
     L(w, work);
     L(sp, work);
@@ -359,21 +359,21 @@
     L(be, q);
     L(td, q);
     L(w, q, '-');
-    N('symbol', 560, 200, { kind: 'reinforcing loop R', caption: 'rework', dir: 'anticlockwise' }, 110, 100);
-    const thr = N('var', 820, 320, { name: 'throughput', eq: 'approve' });
+    N('symbol', 620, 200, { kind: 'reinforcing loop R', caption: 'rework', dir: 'anticlockwise' }, 110, 100);
+    const thr = N('var', 910, 320, { name: 'throughput', eq: 'approve' });
     L(rev, thr);
-    const p1 = vp(doc, N('plot', 1000, 40, { legend: true }, 380, 220), { title: 'Where the work sits', yl: 'tasks' });
+    const p1 = vp(doc, N('plot', 1100, 40, { legend: true }, 380, 220), { title: 'Where the work sits', yl: 'tasks' });
     L(td, p1);
     L(ip, p1);
     L(dn, p1);
-    const p2 = vp(doc, N('plot', 1000, 290, { legend: true }, 380, 170), { title: 'Throughput and error rate' });
+    const p2 = vp(doc, N('plot', 1100, 290, { legend: true }, 380, 170), { title: 'Throughput and error rate' });
     L(thr, p2);
     L(q, p2);
     note(
       N,
       40,
       430,
-      '# AGENTIC TEAM AS A PIPELINE\nA planner feeds tasks, workers build them, one reviewer approves or sends work back. More workers add coordination cost (4% each) and, when the queue per worker grows, more errors and rework. The reviewer is the bottleneck: tasks pile up in in_review.\nTry: plan_rate 4 → 8 (queues and errors climb), workers 6 → 15 (shipped barely moves), review_cap 5 → 10.',
+      '# AGENTIC TEAM AS A PIPELINE\nOne reviewer approves work or sends it back. Each extra worker costs 4% in coordination; long queues add errors.\nTry: plan_rate 4 → 8 (queues climb), workers 6 → 15 (shipped barely moves), review_cap 5 → 10.',
       520,
       120
     );
@@ -406,7 +406,7 @@
     L(hh, by);
     L(X, bx, '-', { bend: -0.3 });
     L(Y, by, '-', { bend: -0.3 });
-    N('symbol', 160, 200, { kind: 'reinforcing loop R', caption: 'mutual fear' }, 110, 90);
+    N('symbol', 190, 200, { kind: 'reinforcing loop R', caption: 'mutual fear' }, 110, 90);
     const p = vp(doc, N('plot', 640, 40, { legend: true }, 340, 200), { title: 'Arms stocks' });
     L(X, p);
     L(Y, p);
@@ -421,7 +421,7 @@
       N,
       40,
       500,
-      '# RICHARDSON (1935)\nEach side arms in fear of the other (k, l), restrains in proportion to its own burden (a, b), and holds grievances (g, h). Stable balance needs a·b > k·l. Push k and l past 1 and the race runs away; make g, h negative (goodwill) to see disarmament.',
+      '# RICHARDSON (1935)\nFear of the other (k, l), own burden (a, b), grievances (g, h). Stable when a·b > k·l.\nRaise k and l and the race runs away; make g, h negative (goodwill) and both disarm.',
       560,
       100
     );
@@ -446,7 +446,7 @@
       N,
       40,
       330,
-      '# BOUNDED CONFIDENCE (Deffuant 2000)\nPeople only listen to opinions within ε of their own. ε = 0.5: one consensus. ε = 0.15: about three camps. ε = 0.08: fragmentation.\nAdd stubborn extremists (fraction 0.05) and the centre gets pulled apart. Media pull > 0 drags reachable people toward the media position.',
+      '# BOUNDED CONFIDENCE (Deffuant 2000)\nPeople only listen to opinions within ε of their own. ε = 0.5: one consensus. ε = 0.15: about three camps. ε = 0.08: fragmentation.\nAdd 5% stubborn extremists and the centre is pulled apart.',
       440,
       120
     );
@@ -518,7 +518,7 @@
       N,
       40,
       540,
-      '# DAISYWORLD (Watson & Lovelock 1983)\nThe sun brightens steadily. Black daisies warm their patch and thrive when cold; white daisies cool it and thrive when hot. Together they hold T_planet near 22 °C across a wide range of luminosity, then collapse.\nTry: life = 0 and reset: temperature just climbs with the sun.',
+      '# DAISYWORLD (Watson & Lovelock 1983)\nAs the sun brightens, black daisies (warming) give way to white (cooling). Together they hold T_planet near 22 °C, then collapse.\nTry: life = 0 and reset. Temperature just climbs.',
       520,
       120
     );
@@ -545,14 +545,14 @@
     L(C, sun, '-');
     L(C, ir, '-');
     L(Tk, Tc);
-    N('symbol', 160, 220, { kind: 'reinforcing loop R', caption: 'colder → more ice' }, 120, 90);
+    N('symbol', 185, 220, { kind: 'reinforcing loop R', caption: 'colder → more ice' }, 120, 90);
     const p = vp(doc, N('plot', 840, 40, { legend: true }, 360, 220), { title: 'Global temperature', yl: '°C' });
     L(Tc, p);
     note(
       N,
       40,
       430,
-      '# SNOWBALL EARTH\nIce reflects sunlight, so cooling makes more ice and more cooling: a reinforcing loop inside the balancing loop of radiation. Two stable climates exist for the same sunlight.\nTry: drag Q down to 290 (it tips to about −40 °C), then back to 342: it stays frozen. Thawing needs Q above about 385: hysteresis.',
+      '# SNOWBALL EARTH\nCooling makes ice, and ice makes cooling. Two stable climates exist for the same sunlight.\nTry: drag Q to 290 (it tips to about −40 °C), then back to 342: still frozen. Thawing needs Q above about 385.',
       520,
       120
     );

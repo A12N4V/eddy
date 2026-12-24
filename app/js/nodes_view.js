@@ -39,6 +39,7 @@
     return want.length ? vars.filter(v => want.some(w => v === w || v.endsWith('.' + w))) : vars;
   };
   const hint = (ctx, w, h, s) => {
+    R.empty(s);
     ctx.save();
     ctx.setLineDash([3, 3]);
     ctx.strokeRect(8, 8, w - 16, h - 16);
@@ -132,13 +133,12 @@
             : 'link sources here (drag from a ○ handle)'
         );
       const O = E.kinds.plot.obs(n),
-        Ot = O ? [O.t] : [],
-        Oy = O ? [n.props.logy ? O.y.filter(v => v > 0) : O.y] : [];
-      const xr = R.range(S.map(s => s.t).concat(Ot), 0),
-        yl = parseRange(n.props.ylim, 2);
-      let yr = yl || R.range(S.map(s => (n.props.logy ? s.y.filter(v => v > 0) : s.y)).concat(Oy));
-      if (n.props.logy && !yl) yr = [Math.max(yr[0], 1e-9), yr[1]];
-      const A = R.axes(ctx, w, h, xr, yr, { logy: n.props.logy, xl: 't' });
+        logy = !!(n.props.logy || (n.vp && n.vp.logy)),
+        lone = S.length === 1 && !O;
+      const xr = R.range(S.map(s => s.t).concat(O ? [O.t] : []), 0),
+        ys = S.map(s => s.y).concat(O ? [O.y] : []);
+      const yr = parseRange(n.props.ylim, 2) || (logy ? R.logRange(ys) : R.range(ys));
+      const A = R.axes(ctx, w, h, xr, yr, { logy, xl: 't', yl: R.fig && lone ? S[0].name : undefined });
       ctx.save();
       ctx.beginPath();
       ctx.rect(A.m.l, A.m.t, A.pw, A.ph);
@@ -149,11 +149,13 @@
         R.poly(ctx, s.t, s.y, A.X, A.Y);
       });
       if (O) {
-        ctx.setLineDash([]);
+        ctx.restore();
+        ctx.save();
         ctx.fillStyle = '#c2410c';
         ctx.strokeStyle = '#fff';
-        ctx.lineWidth = 1;
         for (let i = 0; i < O.t.length; i++) {
+          const y = A.Y(O.y[i]);
+          if (y < A.m.t - 1 || y > A.m.t + A.ph + 1) continue; // outside a fixed range
           ctx.beginPath();
           ctx.arc(A.X(O.t[i]), A.Y(O.y[i]), 3.2, 0, 7);
           ctx.fill();
@@ -161,14 +163,12 @@
         }
       }
       ctx.restore();
-      if (n.props.legend) R.legend(ctx, S.slice(0, 8), A);
-      if (O) {
-        ctx.fillStyle = '#c2410c';
-        ctx.beginPath();
-        ctx.arc(A.m.l + 8, A.m.t + A.ph - 8, 3, 0, 7);
-        ctx.fill();
-        R.text(ctx, O.label, A.m.l + 15, A.m.t + A.ph - 5, 9, { c: '#c2410c', w: 600 });
-      }
+      if (!n.props.legend && !O) return;
+      const cap = R.fig ? 16 : 8,
+        L = n.props.legend ? S.slice(0, cap) : [];
+      if (L.length && S.length > cap && R.fig) R.note(ctx, `${S.length - cap} more lines not named`);
+      if (O) L.push({ name: O.label, dot: true, c: '#c2410c', i: S.length });
+      if (!(R.fig && lone)) R.legend(ctx, L, A);
     },
     // observed data: "label | t:v, t:v". Plain points, never simulated, so they show how far the model is from the record
     obs(n) {
@@ -283,10 +283,12 @@
         ctx.rect(A.m.l, A.m.t, A.pw, A.ph);
         ctx.clip();
         ctx.lineWidth = 1.2;
+        ctx.strokeStyle = R.serCol(n, 0);
         R.poly(ctx, xs, ys, A.X, A.Y);
         if (L) {
           ctx.beginPath();
           ctx.arc(A.X(xs[L - 1]), A.Y(ys[L - 1]), 3.5, 0, 7);
+          ctx.fillStyle = '#000';
           ctx.fill();
         }
         ctx.restore();
@@ -310,8 +312,8 @@
           rt.early = true;
         }
         const k0 = Math.max(0, X.length - 4000),
-          xr = R.range([X.slice(k0), [S.rt.x[ix]]], 0.25),
-          yr = R.range([Y.slice(k0), [S.rt.x[iy]]], 0.25);
+          xr = R.range([X.slice(k0), [S.rt.x[ix]]], 0.1),
+          yr = R.range([Y.slice(k0), [S.rt.x[iy]]], 0.1);
         const sx = Math.max(xr[1] - xr[0], 2),
           sy = Math.max(yr[1] - yr[0], 2),
           cx = (xr[0] + xr[1]) / 2,
@@ -331,8 +333,8 @@
       }
       if (!rt.rng) {
         const k0 = Math.max(0, X.length - 4000),
-          xr = R.range([X.slice(k0), [S.rt.x[ix]]], 0.25),
-          yr = R.range([Y.slice(k0), [S.rt.x[iy]]], 0.25);
+          xr = R.range([X.slice(k0), [S.rt.x[ix]]], 0.1),
+          yr = R.range([Y.slice(k0), [S.rt.x[iy]]], 0.1);
         const sx = Math.max(xr[1] - xr[0], 2),
           sy = Math.max(yr[1] - yr[0], 2),
           cx = (xr[0] + xr[1]) / 2,
@@ -351,7 +353,8 @@
       ctx.beginPath();
       ctx.rect(A.m.l, A.m.t, A.pw, A.ph);
       ctx.clip();
-      const base = S.rt.x.slice(),
+      const col = R.colorOn(n),
+        base = S.rt.x.slice(),
         at = (x, y) => {
           const s = base.slice();
           s[ix] = x;
@@ -364,6 +367,7 @@
         const G = 17;
         ctx.lineWidth = 0.7;
         ctx.strokeStyle = '#000';
+        ctx.globalAlpha = col ? 0.38 : 1; // the field sits behind the coloured curves
         for (let j = 0; j < G; j++)
           for (let i = 0; i < G; i++) {
             const x = g[0] + ((i + 0.5) / G) * (g[1] - g[0]),
@@ -384,6 +388,7 @@
             ctx.stroke();
             R.arrowHead(ctx, px + ux, py + uy, Math.atan2(uy, ux), 3.2);
           }
+        ctx.globalAlpha = 1;
       }
       // nullclines + fixed points (cached on a key)
       const key = [
@@ -413,13 +418,16 @@
           fx = i => A.m.l + (i / (G - 1)) * A.pw,
           fy = j => A.m.t + (j / (G - 1)) * A.ph;
         ctx.lineWidth = 1.6;
+        ctx.strokeStyle = R.serCol(n, 1);
         R.contour(ctx, gx, G, G, 0, fx, fy);
         ctx.setLineDash([5, 3]);
+        ctx.strokeStyle = R.serCol(n, 2);
         R.contour(ctx, gy, G, G, 0, fx, fy);
         ctx.setLineDash([]);
       }
       // seeded trajectories
       ctx.lineWidth = 1;
+      ctx.strokeStyle = ctx.fillStyle = R.serCol(n, 0);
       for (const sd of rt.seeds) {
         if (S.discrete) {
           for (const q of sd.pts) ctx.fillRect(A.X(q[ix]) - 0.6, A.Y(q[iy]) - 0.6, 1.2, 1.2);
@@ -477,21 +485,35 @@
             ctx.arc(px, py, 1.6, 0, 7);
             ctx.fill();
           }
-          R.text(ctx, q.cls, px + 8, py - 6, 7.5);
         }
+      if (p.fixed) for (const q of rt.fp) R.label(ctx, q.cls, A.X(q.x[ix]) + 8, A.Y(q.x[iy]) - 6, 7.5, A, { flip: 16 });
       ctx.restore();
-      ctx.font = R.font(8);
-      R.text(
-        ctx,
-        R.clipText(
+      if (R.fig) {
+        const dot = v => v + '\u0307 = 0';
+        R.legend(
           ctx,
-          `${p.nullclines ? '— ' + vars[ix] + '̇=0  - - ' + vars[iy] + '̇=0   ' : ''}● stable  ○ unstable  ◐ saddle   click: trajectory · ⇧click: set state`,
-          w - 12
-        ),
-        6,
-        h - 4,
-        8
-      );
+          [
+            { name: 'trajectory', i: 0 },
+            ...(p.nullclines
+              ? [
+                  { name: dot(vars[ix]), i: 1, dash: [] },
+                  { name: dot(vars[iy]), i: 2, dash: [5, 3] }
+                ]
+              : [])
+          ],
+          A
+        );
+        const rest = vars.map((v, i) => (i === ix || i === iy ? '' : `${v} = ${E.fmt(base[i])}`)).filter(Boolean);
+        if (rest.length && (p.nullclines || p.field)) R.note(ctx, 'plane at ' + rest.join(', '));
+        return;
+      }
+      ctx.font = R.font(8);
+      const nul = v => v + '\u0307=0',
+        marks = `${p.nullclines ? `— ${nul(vars[ix])}  - - ${nul(vars[iy])}   ` : ''}● stable  ○ unstable  ◐ saddle`,
+        hint = marks + '   click: trajectory · ⇧click: set state',
+        // the hint is for the screen only, and only when all of it fits
+        s = !R.still && ctx.measureText(hint).width <= w - 12 ? hint : marks;
+      R.text(ctx, R.clipText(ctx, s, w - 12), 6, h - (n.vp && n.vp.xl ? 16 : 4), 8);
     },
     press(n, x, y) {
       const rt = E.getRt(n),
@@ -643,18 +665,34 @@
       const c = E.kinds.bifur.setup(n, rt, S);
       if (!c) return;
       if (c.key !== rt.key) {
-        Object.assign(rt, { cols: [], lyap: [], i: 0, key: c.key, x: S.rt.x0.slice(), ylo: Infinity, yhi: -Infinity });
+        Object.assign(rt, {
+          cols: [],
+          lyap: [],
+          i: 0,
+          key: c.key,
+          x: S.rt.x0.slice(),
+          x2: null,
+          ylo: Infinity,
+          yhi: -Infinity
+        });
       }
       // 8 ms of columns a frame in the app; a fixed 6 a frame headless (E.fixedBudget), so two runs give the same picture
       rt.c = c;
       const N = Math.max(10, Math.min(1200, n.props.cols | 0)),
         t0 = performance.now(),
         i0 = rt.i;
-      while (rt.i < N && (E.fixedBudget ? rt.i - i0 < 6 : performance.now() - t0 < 8)) {
-        const r = c.lo + ((c.hi - c.lo) * rt.i) / (N - 1),
+      // an ODE is swept up and then back down, so both branches of a hysteresis loop show
+      const all = S.discrete ? N : 2 * N;
+      rt.all = all;
+      while (rt.i < all && (E.fixedBudget ? rt.i - i0 < 6 : performance.now() - t0 < 8)) {
+        const j = rt.i < N ? rt.i : 2 * N - 1 - rt.i,
+          r = c.lo + ((c.hi - c.lo) * j) / (N - 1),
           P = S.P.slice();
         P[c.pi] = r;
-        let x = rt.x.slice(),
+        // a small push each column, so the state leaves an equilibrium that has just lost its stability
+        const push = S.discrete ? 1e-5 : 1e-3,
+          nudge = (q, k) => q.map(v => v + k * push * (1 + Math.abs(v)));
+        let x = rt.i ? nudge(rt.x, 1) : rt.x.slice(),
           pts = [],
           ly = 0,
           bad = false;
@@ -683,20 +721,43 @@
             kp = n.props.keep || 60,
             steps = Math.min(40000, ((tr + kp) / h) | 0),
             trs = (tr / h) | 0;
-          let y0 = x[c.vi],
-            y1 = y0;
-          for (let k = 0; k < steps; k++) {
-            x = E.rk4(S.f, x, P, 0, h);
-            if (x.some(v => !Number.isFinite(v) || Math.abs(v) > 1e9)) {
-              bad = true;
-              break;
+          const settle = x => {
+            const pk = [];
+            let y0 = x[c.vi],
+              y1 = y0,
+              lo = Infinity,
+              hi = -Infinity;
+            for (let k = 0, more = 6; k < steps; k++) {
+              x = E.rk4(S.f, x, P, 0, h);
+              if (x.some(v => !Number.isFinite(v) || Math.abs(v) > 1e9)) return { x, pk, bad: true };
+              const y2 = x[c.vi];
+              if (k > trs) {
+                if (y1 > y0 && y1 >= y2) pk.push(y1);
+                if (y2 < lo) lo = y2;
+                if (y2 > hi) hi = y2;
+              }
+              // still creeping towards a rest state, as happens close to a bifurcation: give it longer
+              if (k === steps - 1 && more && !pk.length && hi - lo > 1e-4 * (1 + Math.abs(hi))) {
+                more--;
+                k = trs;
+                lo = Infinity;
+                hi = -Infinity;
+              }
+              y0 = y1;
+              y1 = y2;
             }
-            const y2 = x[c.vi];
-            if (k > trs && y1 > y0 && y1 >= y2) pts.push(y1);
-            y0 = y1;
-            y1 = y2;
-          }
-          if (!pts.length && !bad) pts.push(x[c.vi]);
+            // peaks smaller than this are rounding, not an oscillation
+            const rest = !pk.length || hi - lo < 1e-6 * (1 + Math.abs(hi));
+            return { x, pk: rest ? [x[c.vi]] : pk, rest };
+          };
+          const a = settle(x);
+          ((x = a.x), (pts = a.pk), (bad = !!a.bad));
+          // at rest: a second state, pushed the other way, finds the other branch when there is one
+          if (a.rest && rt.i) {
+            const b = settle(nudge(rt.x2 || rt.x, -1));
+            rt.x2 = b.bad ? null : b.x;
+            if (!b.bad) pts = pts.concat(b.pk);
+          } else rt.x2 = null;
         }
         if (bad) x = S.rt.x0.slice();
         else rt.x = x;
@@ -705,10 +766,14 @@
           if (v < rt.ylo) rt.ylo = v;
           if (v > rt.yhi) rt.yhi = v;
         }
-        rt.cols[rt.i++] = { r, pts };
+        if (rt.cols[j]) pts = rt.cols[j].pts.concat(pts);
+        // a handful of values (equilibria, short cycles) is drawn as a line, a cloud as faint dots
+        const few = pts.length < 9 || new Set(pts.map(v => v.toPrecision(3))).size < 9;
+        rt.cols[j] = { r, pts, few };
+        rt.i++;
       }
     },
-    badge: (n, rt) => (rt.c ? `${rt.i}/${n.props.cols}` : ''),
+    badge: (n, rt) => (rt.c && rt.i < rt.all ? `${Math.round((100 * rt.i) / rt.all)}%` : ''),
     draw(ctx, n, rt, w, h) {
       const S = firstSys(n);
       if (!S) return hint(ctx, w, h, 'link a MAP or ODE here');
@@ -719,7 +784,11 @@
       const yr = Number.isFinite(rt.ylo) ? R.range([[rt.ylo, rt.yhi]], 0.04) : [0, 1];
       ctx.save();
       ctx.translate(0, 0);
-      const A = R.axes(ctx, w, h - lh, [c.lo, c.hi], yr, { xl: c.prm.name, yl: S.vars[c.vi], b: showL ? 14 : 20 });
+      const A = R.axes(ctx, w, h - lh, [c.lo, c.hi], yr, {
+        xl: showL && R.fig ? '' : c.prm.name,
+        yl: S.vars[c.vi],
+        b: showL ? (R.fig ? 18 : 14) : 20
+      });
       rt.A = A;
       ctx.save();
       ctx.beginPath();
@@ -728,8 +797,10 @@
       ctx.fillStyle = 'rgba(0,0,0,0.55)';
       for (const col of rt.cols)
         if (col) {
-          const px = A.X(col.r);
-          for (const v of col.pts) ctx.fillRect(px - 0.5, A.Y(v) - 0.5, 1, 1);
+          const px = A.X(col.r),
+            z = col.few ? 1.5 : 1;
+          ctx.fillStyle = col.few ? '#000' : 'rgba(0,0,0,0.55)';
+          for (const v of col.pts) ctx.fillRect(px - z / 2, A.Y(v) - z / 2, z, z);
         }
       const cur = S.P[c.pi];
       ctx.strokeStyle = '#000';
@@ -740,12 +811,19 @@
       ctx.stroke();
       ctx.setLineDash([]);
       ctx.restore();
-      R.text(ctx, `${c.prm.name}=${E.fmt(cur)}`, A.X(cur) + 3, A.m.t + 10, 8, { w: 700 });
+      if (cur >= c.lo && cur <= c.hi && R.fig) R.note(ctx, `dashed line: ${c.prm.name} = ${E.fmt(cur)}`);
+      else if (cur >= c.lo && cur <= c.hi)
+        R.label(ctx, `${c.prm.name} = ${E.fmt(cur)}`, A.X(cur) + 4, A.m.t + 11, 8, A, { w: 700, flip: 8 });
       if (showL) {
         ctx.translate(0, h - lh);
         const ls = rt.lyap.filter(Number.isFinite),
           lr = R.range([ls.length ? ls : [-1, 1], [0]], 0.05),
-          B = R.axes(ctx, w, lh, [c.lo, c.hi], [Math.max(lr[0], -4), lr[1]], { yl: 'λ', t: 4, b: 18 });
+          B = R.axes(ctx, w, lh, [c.lo, c.hi], [Math.max(lr[0], -4), lr[1]], {
+            xl: R.fig ? c.prm.name : '',
+            yl: 'λ',
+            t: 4,
+            b: R.fig ? 20 : 18
+          });
         ctx.save();
         ctx.beginPath();
         ctx.rect(B.m.l, B.m.t, B.pw, B.ph);
@@ -835,7 +913,7 @@
         g = [Math.min(r0[0], 0), Math.max(r0[1], 1)];
         if (Math.abs(r0[1] - r0[0]) > 5) g = r0;
       }
-      const A = R.axes(ctx, w, h, g, g, { xl: 'xₙ', yl: 'xₙ₊' + k });
+      const A = R.axes(ctx, w, h, g, g, { xl: 'xₙ', yl: 'xₙ₊' + '₀₁₂₃₄₅₆₇₈'[k] });
       rt.A = A;
       rt.g = g;
       ctx.save();
@@ -857,6 +935,7 @@
         ys.push(fk(x));
       }
       ctx.lineWidth = 1.8;
+      ctx.strokeStyle = R.serCol(n, 0);
       R.poly(ctx, xs, ys, A.X, A.Y);
       // staircase
       const m = Math.max(2, Math.min(400, n.props.steps | 0)),
@@ -864,6 +943,7 @@
         it = [];
       for (let i = 0; i < tail.length; i += k) it.push(tail[i]);
       ctx.lineWidth = 0.9;
+      ctx.strokeStyle = R.serCol(n, 1);
       ctx.beginPath();
       for (let i = 0; i + 1 < it.length; i++) {
         const a = it[i],
@@ -873,6 +953,8 @@
         ctx.lineTo(A.X(b), A.Y(b));
       }
       ctx.stroke();
+      ctx.strokeStyle = '#000';
+      const tags = [];
       // fixed points of f^k
       for (let i = 0; i < 400; i++) {
         const a = ys[i] - xs[i],
@@ -887,9 +969,21 @@
         ctx.fill();
         ctx.lineWidth = 1.3;
         ctx.stroke();
-        R.text(ctx, `x*=${E.fmt(x)}  f′=${E.fmt(d)}`, A.X(x) + 7, A.Y(x) + 12, 7.5);
+        tags.push([`x* = ${E.fmt(x)}, f′ = ${E.fmt(d)}`, x, st]);
       }
+      if (R.fig) for (const [s, , st] of tags) R.note(ctx, `${st ? 'stable' : 'unstable'} fixed point ${s}`);
+      else for (const [s, x] of tags) R.label(ctx, s, A.X(x) + 7, A.Y(x) + 13, 7.5, A, { flip: 14 });
       ctx.restore();
+      if (R.fig)
+        R.legend(
+          ctx,
+          [
+            { name: k > 1 ? `f applied ${k} times` : 'f(x)', i: 0 },
+            { name: 'orbit', i: 1, dash: [] },
+            { name: 'y = x', dash: [3, 3], c: '#000', i: 2 }
+          ],
+          A
+        );
     },
     press(n, x, y) {
       const rt = E.getRt(n),
@@ -1057,12 +1151,21 @@
           ctx.lineTo(A.X(x1), A.Y(Math.pow(10, F.a + F.b * Math.log10(x1))));
           ctx.stroke();
           ctx.setLineDash([]);
+          if (R.fig)
+            R.legend(
+              ctx,
+              [
+                { name: sc === 'ccdf' ? 'P(X ≥ x)' : 'density', c: '#000', dash: [], i: 0 },
+                { name: 'power-law fit', c: '#000', dash: [6, 3], i: 1 }
+              ],
+              A
+            );
           info += `   slope ${sc === 'ccdf' ? '(tail) ' : ''}= ${E.fmt(F.b)}${sc === 'ccdf' ? '  ⇒ α≈' + E.fmt(1 - F.b) : ''}`;
         }
         ctx.restore();
       }
       ctx.font = R.font(8);
-      R.text(ctx, R.clipText(ctx, info, w - 12), 6, h - 4, 8, { w: 700 });
+      R.note(ctx, R.fig ? info : R.clipText(ctx, info, w - 12), 6, h - 4, 8, { w: 700 });
     }
   });
 
@@ -1102,8 +1205,8 @@
         fs.push(f(x));
       }
       for (let i = 1; i <= M; i++) V.push(V[i - 1] - ((fs[i] + fs[i - 1]) / 2) * (xs[i] - xs[i - 1]));
-      const lh = 26,
-        A = R.axes(ctx, w, h - lh, g, R.range([V], 0.12), { xl: S.vars[vi], yl: 'V', b: 16 });
+      const lh = R.fig ? 34 : 26,
+        A = R.axes(ctx, w, h - lh, g, R.range([V], 0.12), { xl: S.vars[vi], yl: 'V', b: R.fig ? 20 : 16 });
       rt.A = A;
       rt.g = g;
       rt.vi = vi;
@@ -1113,7 +1216,9 @@
       ctx.rect(A.m.l, A.m.t, A.pw, A.ph);
       ctx.clip();
       ctx.lineWidth = 2;
+      ctx.strokeStyle = R.serCol(n, 0);
       R.poly(ctx, xs, V, A.X, A.Y);
+      ctx.strokeStyle = '#000';
       const x = base[vi],
         k = Math.max(0, Math.min(M, Math.round(((x - g[0]) / (g[1] - g[0])) * M)));
       ctx.fillStyle = '#000';
@@ -1140,7 +1245,11 @@
         if (i % 30 === 15 && Math.abs(fs[i]) > 1e-9)
           R.arrowHead(ctx, A.X(xs[i]) + (fs[i] > 0 ? 5 : -5), py, fs[i] > 0 ? 0 : Math.PI, 7);
       }
-      R.text(ctx, 'phase line', A.m.l - 4, py + 3, 7, { a: 'right' });
+      if (R.fig) {
+        // under the ticks and the axis name, with room on the left for two lines of label
+        R.text(ctx, 'phase', A.m.l - 8, py - 1, 8, { a: 'right' });
+        R.text(ctx, 'line', A.m.l - 8, py + 8, 8, { a: 'right' });
+      } else R.text(ctx, 'phase line', A.m.l - 4, py + 3, 7, { a: 'right' });
     },
     press(n, x, y) {
       const rt = E.getRt(n),
@@ -1232,25 +1341,33 @@
         rt.M = M;
         rt.name = s.name;
       }
+      // the axis ends where the power has dropped out of sight
+      let end = rt.P.length - 1;
+      while (end > 8 && rt.P[end] < rt.P[rt.peak] * 1e-12) end--;
       const A = R.axes(
         ctx,
         w,
         h,
-        R.range([rt.F], 0),
-        R.settle(
-          rt,
-          'p',
-          R.range([rt.P], 0).map((q, i) => (i ? q * 3 : q / 3)),
-          true
-        ),
-        { logy: true, logx: n.props.logf, xl: 'f', yl: '|X|²', b: 30 }
+        R.range([rt.F.slice(0, end + 1)], 0),
+        R.settle(rt, 'p', R.logRange([rt.P], 12), true),
+        {
+          logy: true,
+          logx: n.props.logf,
+          xl: 'f',
+          yl: '|X|²',
+          b: 30
+        }
       );
       ctx.save();
       ctx.beginPath();
       ctx.rect(A.m.l, A.m.t, A.pw, A.ph);
       ctx.clip();
       ctx.lineWidth = 1.1;
+      ctx.strokeStyle = R.serCol(n, 0);
       R.poly(ctx, rt.F, rt.P, A.X, A.Y);
+      ctx.restore();
+      ctx.save();
+      ctx.lineWidth = 1.1;
       const pf = rt.F[rt.peak],
         pp = rt.P[rt.peak];
       ctx.beginPath();
@@ -1258,14 +1375,8 @@
       ctx.stroke();
       ctx.restore();
       ctx.font = R.font(8);
-      R.text(
-        ctx,
-        R.clipText(ctx, `${rt.name} · N=${rt.M} · peak f=${E.fmt(pf)} (period ${E.fmt(1 / pf)})`, w - 12),
-        6,
-        h - 4,
-        8,
-        { w: 700 }
-      );
+      const info = `${rt.name} · N=${rt.M} · peak f=${E.fmt(pf)} (period ${E.fmt(1 / pf)})`;
+      R.note(ctx, R.fig ? info : R.clipText(ctx, info, w - 12), 6, h - 4, 8, { w: 700 });
     }
   });
 
@@ -1313,6 +1424,18 @@
         rt.M = M;
         rt.vals = vals;
         rt.rr = rr / (M * M);
+        const ts = S[0].t.slice(-N * ev);
+        rt.span = [ts[0], ts[ts.length - 1]];
+      }
+      const info = `${S.map(q => q.name).join(', ')} · N=${rt.M} · RR=${E.fmt(rt.rr)}`;
+      if (R.fig) {
+        const A = R.axes(ctx, w, h, rt.span, rt.span, { xl: 't', yl: 't' });
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(rt.img, A.m.l, A.m.t, A.pw, A.ph);
+        ctx.imageSmoothingEnabled = true;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(A.m.l, A.m.t, A.pw, A.ph);
+        return R.note(ctx, info.replace('RR=', 'recurrence rate '));
       }
       const s = Math.min(w - 12, h - 24),
         ox = (w - s) / 2;
@@ -1322,14 +1445,7 @@
       ctx.lineWidth = 1;
       ctx.strokeRect(ox, 4, s, s);
       ctx.font = R.font(8);
-      R.text(
-        ctx,
-        R.clipText(ctx, `${S.map(q => q.name).join(', ')} · N=${rt.M} · RR=${E.fmt(rt.rr)}`, w - 12),
-        6,
-        h - 5,
-        8,
-        { w: 700 }
-      );
+      R.text(ctx, R.clipText(ctx, info, w - 12), 6, h - 5, 8, { w: 700 });
     }
   });
 
@@ -1447,7 +1563,7 @@
       if (n.props.show === 'trajectories') {
         const xr = [0, S.T],
           yr = R.range(r.runs.map(q => q.y.filter(Number.isFinite)));
-        const A = R.axes(ctx, w, h, xr, yr, { xl: 't' });
+        const A = R.axes(ctx, w, h, xr, yr, { xl: 't', yl: R.fig ? S.out : undefined });
         ctx.save();
         ctx.beginPath();
         ctx.rect(A.m.l, A.m.t, A.pw, A.ph);
@@ -1469,21 +1585,46 @@
           R.poly(ctx, r.runs[0].t.slice(0, L), m, A.X, A.Y);
         }
         ctx.restore();
-        R.text(
-          ctx,
-          S.ens
-            ? `${r.runs.length} runs · dashed = mean`
-            : `${S.pn._nm} ${E.fmt(S.lo)} (light) → ${E.fmt(S.hi)} (dark)`,
-          A.m.l + 4,
-          A.m.t + 9,
-          8
-        );
+        const L = r.runs.length;
+        if (R.fig && S.ens)
+          R.legend(
+            ctx,
+            [
+              { name: `${L} runs`, c: R.ramp(0.5), dash: [], i: 0 },
+              { name: 'mean', c: '#000', dash: [6, 3], i: 1 }
+            ],
+            A
+          );
+        else if (R.fig)
+          R.legend(
+            ctx,
+            [...new Set([0, (L - 1) >> 1, L - 1])].map((k, i) => ({
+              name: `${S.pn._nm} = ${E.fmt(+r.xs[k].toPrecision(3))}`,
+              c: R.ramp(L > 1 ? k / (L - 1) : 1),
+              dash: [],
+              i
+            })),
+            A
+          );
+        else
+          R.text(
+            ctx,
+            S.ens
+              ? `${r.runs.length} runs · dashed = mean`
+              : `${S.pn._nm} ${E.fmt(S.lo)} (light) → ${E.fmt(S.hi)} (dark)`,
+            A.m.l + 4,
+            A.m.t + 9,
+            8
+          );
       } else {
         const f = METRIC[n.props.show],
           ys = r.runs.map(q => f(q.y.filter(Number.isFinite)));
         const xr = S.ens ? [1, Math.max(2, r.xs.length)] : [Math.min(S.lo, S.hi), Math.max(S.lo, S.hi) || 1],
           yr = R.range([ys]);
-        const A = R.axes(ctx, w, h, xr, yr, { xl: S.ens ? 'run' : S.pn._nm });
+        const A = R.axes(ctx, w, h, xr, yr, {
+          xl: S.ens ? 'run' : S.pn._nm,
+          yl: R.fig ? `${n.props.show} of ${S.out}` : undefined
+        });
         ctx.save();
         ctx.beginPath();
         ctx.rect(A.m.l, A.m.t, A.pw, A.ph);
@@ -1508,12 +1649,13 @@
           ctx.lineTo(X, A.m.t + A.ph);
           ctx.stroke();
           ctx.setLineDash([]);
-          R.text(ctx, 'now', X + 3, A.m.t + 9, 7.5);
+          if (cur >= xr[0] && cur <= xr[1])
+            R.label(ctx, R.fig ? 'current value' : 'now', X + 4, A.m.t + 10, 7.5, A, { flip: 8 });
         }
         ctx.restore();
-        R.text(ctx, `${n.props.show}(${S.out}) over t ∈ [0, ${E.fmt(S.T)}]`, A.m.l + 4, A.m.t + 9, 8);
+        R.note(ctx, `${n.props.show}(${S.out}) over t ∈ [0, ${E.fmt(S.T)}]`, A.m.l + 4, A.m.t + 9, 8);
       }
-      if (pend) R.text(ctx, 'updating…', w - 8, h - 4, 7.5, { a: 'right', c: '#777' });
+      if (pend && !R.fig) R.text(ctx, 'updating…', w - 8, h - 4, 7.5, { a: 'right', c: '#777' });
     },
     actions: [
       {
@@ -1632,8 +1774,8 @@
         sy = Math.sin(rt.yaw),
         cp = Math.cos(rt.pitch),
         sp = Math.sin(rt.pitch);
-      const sc = Math.min(w, h - 16) * 0.36,
-        ps = +n.props.persp || 0,
+      const ps = +n.props.persp || 0;
+      let sc = Math.min(w, h - 16) * 0.36,
         cx0 = w / 2,
         cy0 = (h - 16) / 2 + 4;
       const nrm = (v, i) => ((v - rg[i][0]) / (rg[i][1] - rg[i][0] || 1)) * 2 - 1;
@@ -1645,6 +1787,29 @@
           f = 1 / (1 + ps * d * 0.5);
         return [cx0 + x1 * sc * f, cy0 - z1 * sc * f, d];
       };
+      const ax = [
+        [1.12, -1, -1],
+        [-1, 1.12, -1],
+        [-1, -1, 1.12]
+      ];
+      if (R.fig) {
+        // fill the figure: the cube and its three names, at this angle, inside the frame
+        const u = [];
+        for (const a of [-1, 1]) for (const b of [-1, 1]) for (const c of [-1, 1]) u.push(P(a, b, c));
+        ax.forEach(a => u.push(P(...a)));
+        const xs = u.map(q => q[0]),
+          ys = u.map(q => q[1]),
+          x0 = Math.min(...xs),
+          x1 = Math.max(...xs),
+          y0 = Math.min(...ys),
+          y1 = Math.max(...ys),
+          k = Math.min((w - 60) / (x1 - x0), (h - 28) / (y1 - y0));
+        const mx = (x0 + x1) / 2 - cx0,
+          my = (y0 + y1) / 2 - cy0;
+        sc *= k;
+        cx0 = w / 2 - mx * k;
+        cy0 = h / 2 - my * k;
+      }
       ctx.save();
       if (n.props.box) {
         ctx.strokeStyle = '#000';
@@ -1678,11 +1843,6 @@
         ctx.setLineDash([]);
         ctx.globalAlpha = 1;
         ctx.font = R.font(9, 700);
-        const ax = [
-          [1.12, -1, -1],
-          [-1, 1.12, -1],
-          [-1, -1, 1.12]
-        ];
         D.S.forEach((q, i) => {
           const u = P(...ax[i]);
           R.text(ctx, q.name, u[0], u[1] + 3, 9, { a: 'center', w: 700 });
@@ -1729,10 +1889,11 @@
         ctx.stroke();
       }
       ctx.restore();
+      if (R.fig) return;
       ctx.font = R.font(8);
       R.text(
         ctx,
-        `yaw ${Math.round((rt.yaw * 180) / Math.PI) % 360}°  pitch ${Math.round((rt.pitch * 180) / Math.PI)}°${R.fig ? '' : '  ·  drag to rotate'}`,
+        `yaw ${Math.round((rt.yaw * 180) / Math.PI) % 360}°  pitch ${Math.round((rt.pitch * 180) / Math.PI)}°  ·  drag to rotate`,
         6,
         h - 5,
         8

@@ -469,7 +469,7 @@
       const all = [];
       rt.runs.forEach(u => u.h.forEach(q => all.push(q.y)));
       const tr = [0, Math.max(rt.t, 1e-9)],
-        A = R.axes(ctx, w, h - 12, tr, R.settle(rt, 'y', R.range(all.concat([[0]]), 0.04)), {
+        A = R.axes(ctx, w, R.fig ? h : h - 12, tr, R.settle(rt, 'y', R.range(all.concat([[0]]), 0.04)), {
           xl: 't',
           yl: 'count',
           b: 22
@@ -501,12 +501,12 @@
       );
       ctx.setLineDash([]);
       ctx.font = R.font(8);
-      R.text(
+      R.note(
         ctx,
         R.clipText(
           ctx,
           `${rt.runs.length} run${rt.runs.length > 1 ? 's' : ''} · ${rt.rx.length} reactions · ${rt.ext} absorbed${rt.capped ? ' · event cap hit' : ''}`,
-          w - 12
+          R.fig ? 1e9 : w - 12
         ),
         6,
         h - 4,

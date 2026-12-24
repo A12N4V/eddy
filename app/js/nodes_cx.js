@@ -4,6 +4,7 @@
   const R = E.R,
     TAU = Math.PI * 2;
   const hint = (ctx, w, h, s) => {
+    R.empty(s);
     R.text(ctx, s, w / 2, h / 2, 9, { a: 'center', b: 'middle', c: '#888' });
   };
   const steps = (n, rt, dt, cap = 60) => {
@@ -746,6 +747,8 @@
           ctx.moveTo(a[0] - ux / 2, a[1] - uy / 2);
           ctx.lineTo(a[0] + ux / 2, a[1] + uy / 2);
           ctx.lineTo(a[0] + ux / 2 - ux * 0.35 + uy * 0.25, a[1] + uy / 2 - uy * 0.35 - ux * 0.25);
+          ctx.moveTo(a[0] + ux / 2, a[1] + uy / 2);
+          ctx.lineTo(a[0] + ux / 2 - ux * 0.35 - uy * 0.25, a[1] + uy / 2 - uy * 0.35 + ux * 0.25);
           ctx.stroke();
         }
       // vertices are pure strategies (fixed points); interior Nash point when it exists
@@ -770,7 +773,10 @@
         });
       }
       (n.props.game === 'rock-paper-scissors' ? ['rock', 'paper', 'scissors'] : ['S1', 'S2', 'S3']).forEach((l, i) =>
-        R.text(ctx, l, P[i][0] + (i === 0 ? 7 : 0), P[i][1] + (i ? 14 : 4), 9, { a: i ? 'center' : 'left', c: '#444' })
+        R.text(ctx, l, P[i][0] + [7, -14, 14][i], P[i][1] + (i ? 14 : 4), 9, {
+          a: i === 2 ? 'right' : 'left',
+          c: '#444'
+        })
       );
       ctx.strokeStyle = '#000';
       ctx.lineWidth = 1.2;
@@ -1043,6 +1049,7 @@
         B = Math.max(2, Math.min(32, p.bins | 0)),
         ev = Math.max(1, p.every | 0);
       const msg = s => {
+        R.empty(s);
         ctx.font = R.font(9);
         R.text(ctx, s, w / 2, h / 2, 9, { a: 'center' });
       };
@@ -1082,7 +1089,9 @@
             b: 30
           });
         ctx.lineWidth = 1.4;
+        ctx.strokeStyle = R.serCol(n, 0);
         R.poly(ctx, xs, rt.lag, A.X, A.Y);
+        ctx.strokeStyle = '#000';
         if (rt.lmin > 0) {
           ctx.setLineDash([3, 3]);
           ctx.beginPath();
@@ -1092,9 +1101,13 @@
           ctx.setLineDash([]);
         }
         ctx.font = R.font(8);
-        R.text(
+        R.note(
           ctx,
-          R.clipText(ctx, `${rt.names[0]} · N=${rt.N} · first minimum τ=${rt.lmin > 0 ? xs[rt.lmin] : '–'}`, w - 12),
+          R.clipText(
+            ctx,
+            `${rt.names[0]} · N=${rt.N} · first minimum τ=${rt.lmin > 0 ? xs[rt.lmin] : '–'}`,
+            R.fig ? 1e9 : w - 12
+          ),
           6,
           h - 4,
           8,
@@ -1104,9 +1117,13 @@
       }
       if (!rt.M || rt.mode !== p.mode) return msg('…');
       const K = rt.M.length,
-        top = 24,
-        left = 56,
-        cell = Math.max(14, Math.min((w - left - 10) / K, (h - top - 30) / K));
+        fs = R.fig ? 9 : 8,
+        long = (ctx.font = R.font(fs)) && Math.max(...rt.names.map(q => ctx.measureText(q).width)),
+        // a figure makes room for the whole names, sloped above the columns
+        left = R.fig ? Math.min(w * 0.3, long + 8) : 56,
+        top = R.fig ? Math.min(h * 0.3, long * 0.6 + 14) : 24,
+        side = R.fig ? Math.min(60, long * 0.83 + 4) : 10,
+        cell = Math.max(14, Math.min((w - left - side) / K, (h - top - (R.fig ? 4 : 30)) / K));
       let mx = 0;
       rt.M.forEach(r =>
         r.forEach(v => {
@@ -1114,41 +1131,43 @@
         })
       );
       for (let i = 0; i < K; i++) {
-        ctx.font = R.font(8);
-        R.text(ctx, R.clipText(ctx, rt.names[i], left - 6), left - 4, top + i * cell + cell / 2 + 3, 8, { a: 'right' });
+        ctx.font = R.font(fs);
+        R.text(ctx, R.clipText(ctx, rt.names[i], left - 6), left - 4, top + i * cell + cell / 2 + 3, fs, {
+          a: 'right'
+        });
         ctx.save();
         ctx.translate(left + i * cell + cell / 2 + 3, top - 3);
         ctx.rotate(-0.6);
-        R.text(ctx, R.clipText(ctx, rt.names[i], 50), 0, 0, 8);
+        R.text(ctx, R.clipText(ctx, rt.names[i], R.fig ? w * 0.3 : 50), 0, 0, fs);
         ctx.restore();
         for (let j = 0; j < K; j++) {
           const v = rt.M[i][j],
             x = left + j * cell,
             y = top + i * cell;
           if (Number.isFinite(v)) {
-            ctx.fillStyle = R.ramp ? R.ramp(Math.max(0, v) / (mx || 1), n) : '#000';
+            ctx.fillStyle = R.shade(Math.max(0, v) / (mx || 1), n);
             ctx.fillRect(x, y, cell, cell);
           }
           ctx.lineWidth = 0.6;
           ctx.strokeRect(x, y, cell, cell);
           if (cell > 26 && Number.isFinite(v)) {
             const f = Math.max(0, v) / (mx || 1);
-            ctx.fillStyle = f > 0.55 ? '#fff' : '#000';
-            ctx.font = R.font(8);
+            ctx.fillStyle = f > (R.colorOn(n) ? 0.6 : 0.5) ? '#fff' : '#000';
+            ctx.font = R.font(fs);
             ctx.textAlign = 'center';
-            ctx.fillText(E.fmt(v), x + cell / 2, y + cell / 2 + 3);
+            ctx.fillText(E.fmt(+v.toPrecision(3)), x + cell / 2, y + cell / 2 + 3);
             ctx.textAlign = 'left';
           }
         }
       }
       ctx.fillStyle = '#000';
       ctx.font = R.font(8);
-      R.text(
+      R.note(
         ctx,
         R.clipText(
           ctx,
           `${p.mode === 'TE' ? 'row → column, bits' : 'bits, diagonal = entropy H'} · N=${rt.N} · bias ≈ ${E.fmt(rt.bias)}`,
-          w - 12
+          R.fig ? 1e9 : w - 12
         ),
         6,
         h - 4,
@@ -1276,7 +1295,16 @@
       ctx.strokeRect(L0, top, pw, ph);
       [0, 0.5, 1].forEach(v => R.text(ctx, String(v), L0 - 4, Y(v) + 3, 8, { a: 'right', c: '#666' }));
       R.text(ctx, 'last ' + rt.H.length + ' readings', L0, top + ph + 12, 8, { c: '#666' });
-      R.text(ctx, '— perm.   - - Shannon', L0 + pw, top + ph + 12, 8, { a: 'right', c: '#666' });
+      if (R.fig)
+        R.legend(
+          ctx,
+          [
+            { name: 'permutation entropy', c: '#000', dash: [], i: 0 },
+            { name: 'Shannon entropy', c: '#999', dash: [3, 3], i: 1 }
+          ],
+          { m: { l: L0, t: top }, pw, ph }
+        );
+      else R.text(ctx, '— perm.   - - Shannon', L0 + pw, top + ph + 12, 8, { a: 'right', c: '#666' });
       [
         [rt.H, '#999', [3, 3]],
         [rt.P, '#000', []]

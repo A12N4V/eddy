@@ -415,10 +415,10 @@
         const flat = P.items.filter(i => ['y', 'x', 'rel', 'param', 'polar', 'points'].includes(i.kind)).length,
           bad = P.items.find(i => i.err);
         if (bad) R.text(ctx, `line ${bad.line + 1}: ${bad.err}`, 6, h - 6, 8.5, { w: 600, c: '#b91c1c' });
-        else if (flat) R.text(ctx, `${flat} flat line${flat > 1 ? 's' : ''} not shown in 3D`, 6, h - 6, 8);
+        else if (flat) R.note(ctx, `${flat} flat line${flat > 1 ? 's' : ''} not shown in 3D`, 6, h - 6, 8);
         return;
       }
-      const pw = w - 48,
+      const pw = w - (R.fig ? 58 : 48),
         ph = h - 28,
         W = autoWindow(n, P, pw, ph);
       const A = R.axes(ctx, w, h, W.xr, W.yr),
@@ -522,7 +522,7 @@
       R.legend(
         ctx,
         drawn.slice(0, 8).map(o => ({
-          name: o.name.length > 34 ? o.name.slice(0, 33) + '…' : o.name,
+          name: o.name.length > 34 && !R.fig ? o.name.slice(0, 33) + '…' : o.name,
           i: o.i,
           dash: dashOf(o.it),
           tex: o.it.label ? null : texOf(P, o.it)
@@ -531,7 +531,8 @@
       );
       // values, fits and errors: the freest corner left
       const rows = report(n).slice(0, 8);
-      if (rows.length) {
+      if (R.fig) for (const r of rows) R.note(ctx, r.k + (r.err ? ': ' : ' = ') + r.v);
+      else if (rows.length) {
         ctx.save();
         ctx.font = R.font(8.5, 600);
         const S = rows.map(r => R.clipText(ctx, r.k + (r.err ? ': ' : ' = ') + r.v, A.pw - 16)),

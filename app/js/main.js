@@ -54,11 +54,11 @@
       E.cam = { x: -view.W / 2, y: -view.H / 2, z: 1 };
       return;
     }
-    const b = R.bounds(nodes),
+    const b = R.drawnBounds(nodes),
       pad = Math.max(40, Math.min(90, Math.min(view.W, view.H) * 0.07));
     let z = Math.max(0.2, Math.min(1.5, Math.min(view.W / (b.w + pad * 2), view.H / (b.h + pad * 2))));
     // a small model should be readable: never shrink a few nodes below 100% if they fit at 100% with a thin margin
-    if (nodes.length <= 8 && z < 1 && b.w + 24 <= view.W && b.h + 24 <= view.H) z = 1;
+    if (nodes.length <= 8 && z < 1 && b.w + 64 <= view.W && b.h + 64 <= view.H) z = 1;
     E.cam = { z, x: b.x + b.w / 2 - view.W / 2 / z, y: b.y + b.h / 2 - view.H / 2 / z };
   };
   // pan just enough to bring a node on screen

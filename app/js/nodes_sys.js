@@ -775,6 +775,7 @@
     draw(ctx, n, rt, w, h) {
       const R = E.R;
       if (!rt.u.t.length) {
+        R.empty('link a series (ODE, map, stock, …)');
         ctx.font = R.font(9);
         R.text(ctx, 'link a series (ODE, map, stock, …)', w / 2, h / 2, 9, { a: 'center' });
         return;
@@ -786,7 +787,7 @@
       const A = R.axes(
         ctx,
         w,
-        h - 14,
+        R.fig ? h : h - 14,
         R.range([t], 0),
         R.settle(rt, 'v', R.range([u.concat(p.filter(Number.isFinite))])),
         { xl: 't', b: 22 }
@@ -811,12 +812,12 @@
       R.legend(ctx, [{ name: 'input ' + (rt.name || '') }, { name: 'prediction' }], A, n);
       ctx.setLineDash([]);
       ctx.font = R.font(8);
-      R.text(
+      R.note(
         ctx,
         R.clipText(
           ctx,
           `N=${rt.N} · NRMSE ${E.fmt(Math.sqrt(rt.se / (rt.sv || 1)))} · ${n.props.learn ? 'learning' : 'frozen'} · ${n.props.ahead | 0 || 1} ahead`,
-          w - 12
+          R.fig ? 1e9 : w - 12
         ),
         6,
         h - 4,
