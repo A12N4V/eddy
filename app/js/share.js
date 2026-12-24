@@ -51,6 +51,7 @@
     const o = { v: d.v || E.FORMAT, title: d.title, nodes: d.nodes, links: list(d.links), sim: d.sim };
     if (list(d.scen).length) o.scen = d.scen;
     if (d.fit) o.fit = d.fit;
+    if (d.opt) o.opt = d.opt;
     if (d.subs && Object.keys(d.subs).length) o.subs = d.subs;
     return copy(o);
   };
@@ -190,6 +191,7 @@
     for (const k in d.sim || {}) if (k !== 'sdPaused') o['sim.' + k] = d.sim[k];
     for (const s of list(d.scen)) o['scenario ' + s.name] = s;
     if (d.fit) o.fit = d.fit;
+    if (d.opt) o.goal = d.opt;
     for (const k in d.subs || {}) o['submodel ' + k] = bare(d.subs[k]);
     return o;
   };
@@ -292,6 +294,7 @@
       if (k.startsWith('sim.')) doc.sim[k.slice(4)] = S[k];
       else if (k.startsWith('scenario ')) (doc.scen ||= []).push(S[k]);
       else if (k === 'fit') doc.fit = S[k];
+      else if (k === 'goal') doc.opt = S[k];
       else if (k.startsWith('submodel ')) (doc.subs ||= {})[k.slice(9)] = S[k];
     }
     // a link or flow end whose node is gone goes too
@@ -353,6 +356,7 @@
     } else if (c.what === 'setting') {
       const d = E.doc;
       if (c.key === 'title') d.title = c.theirs;
+      else if (c.key === 'goal') c.theirs ? (d.opt = c.theirs) : delete d.opt;
       else if (c.key === 'fit') c.theirs ? (d.fit = c.theirs) : delete d.fit;
       else if (c.key.startsWith('sim.')) d.sim[c.key.slice(4)] = c.theirs;
       else if (c.key.startsWith('submodel ')) {

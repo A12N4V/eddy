@@ -599,7 +599,9 @@
       return o;
     };
     let next;
-    if (method === 'euler') {
+    // nothing flows (a queue or a population with variables around it): there is nothing to integrate
+    if (!K.length && !C.length) next = Object.assign({}, V);
+    else if (method === 'euler') {
       const d = sd.deriv(Object.assign({}, V), t);
       next = add(V, d, h);
     } else if (method === 'stiff') {

@@ -13,11 +13,11 @@
     lookup: ['input'],
     delay: ['input', 'time', 'init'],
     queue: ['arrivals', 'servers', 'service', 'room', 'patience', 'onward'],
-    population: ['rules', 'init'],
+    population: ['rules', 'attrs', 'init'],
     ode: ['eqs', 'init'],
     map: ['eqs', 'init']
   };
-  const FIELDS = ['nodes', 'links', 'comments', 'scen', 'fit'];
+  const FIELDS = ['nodes', 'links', 'comments', 'scen', 'fit', 'opt'];
   const isCell = n => CELL.has(n.type);
   const isPart = n => E.sd.isEl(n) || isCell(n);
   S.isPart = n => isPart(n) || n.type === 'sub';

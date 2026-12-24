@@ -32,6 +32,7 @@ const ORDER = [
   'sysmap',
   'fit',
   'fit_src',
+  'opt',
   'share',
   'import',
   'nodes_cyb',
@@ -222,6 +223,8 @@ const normalise = d => {
   if (scen.length) doc.scen = scen;
   const fit = E.fit.clean(d.fit);
   if (fit) doc.fit = fit;
+  const opt = E.opt.clean(d.opt);
+  if (opt) doc.opt = opt;
   const comments = E.share.cleanComments(d.comments),
     versions = E.share.cleanVersions(d.versions);
   if (comments.length) doc.comments = comments;
@@ -433,7 +436,17 @@ const build = spec => {
     ...c,
     node: c.node ? ref(c.node) : ''
   }));
-  const v = normalise({ title: spec.title, sim: spec.sim, scen: spec.scen, fit, comments, nodes, links, subs: defs });
+  const v = normalise({
+    title: spec.title,
+    sim: spec.sim,
+    scen: spec.scen,
+    fit,
+    opt: spec.opt,
+    comments,
+    nodes,
+    links,
+    subs: defs
+  });
   v.problems.unshift(...problems);
   v.ids = keyToId;
   return v;
@@ -595,6 +608,10 @@ const TOOLS = [
           description: '{dt, method: rk4|euler|stiff (fast and slow rates together), speed, T, seed}'
         },
         scen: { type: 'array', items: { type: 'object' }, description: 'scenarios, as eddy_map describes them' },
+        opt: {
+          type: 'object',
+          description: '{goal, sense, limits, free, whole, T, runs, sure}, as eddy_optimise describes them'
+        },
         comments: {
           type: 'array',
           items: { type: 'object' },
@@ -876,6 +893,79 @@ const TOOLS = [
         startsThatAgree: `${r.agree} of ${r.starts}`,
         modelRuns: r.runs
       });
+      if (a.includeDoc !== false) o.doc = plain(E.doc);
+      if (v.problems.length) o.problems = v.problems;
+      return o;
+    }
+  },
+  {
+    name: 'eddy_optimise',
+    description:
+      'Find the parameter values (or starting values) that make a goal of a stock-and-flow model as large or as small as possible, within limits: least cost, best policy, cheapest staffing. The goal and limits are equations over run summaries end(x), mean(x), peak(x), low(x), total(x) (area over time) and parameter names, x being one element name. With chance in the model (queues, populations, noise, uncertain parameters) every choice is judged on the same seeded runs, the goal is their average, limits must hold in `sure` percent of them, and the winner is tested on new runs: report those figures, not the search ones. Returns the best values, the span of each that is as good within 1%, flags for values stuck at a search limit or that hardly matter, limits met or broken, whether two separate searches agree, and the document with the best values applied. A goal saved in doc.opt is used for anything left out here.',
+    inputSchema: {
+      type: 'object',
+      properties: Object.assign(
+        {
+          goal: { type: 'string', description: 'e.g. total(cost), end(profit), mean(queue_waiting) + 0.1*staff' },
+          sense: { type: 'string', enum: ['min', 'max'], description: 'default min' },
+          limits: {
+            type: 'array',
+            items: { type: 'string' },
+            description: 'e.g. ["peak(waiting) <= 20", "end(cash) >= 0"]'
+          },
+          free: {
+            type: 'object',
+            description: '{name: [low, high]} to decide; null instead of limits takes the slider range'
+          },
+          whole: { type: 'array', items: { type: 'string' }, description: 'decisions that must be whole numbers' },
+          T: { type: 'number', description: 'model time to run to (default 50)' },
+          runs: { type: 'number', description: 'runs per choice when there is chance (default 50)' },
+          sure: { type: 'number', description: 'percent of runs in which every limit must hold (default 90)' },
+          includeDoc: { type: 'boolean', description: 'return the document with the best values (default true)' }
+        },
+        SRC
+      )
+    },
+    run: a => {
+      const v = docFrom(a);
+      install(v.doc);
+      E.sd.compile();
+      const f = { runs: 50, ...plain(v.doc.opt || {}) },
+        knobs = E.opt.model().knobs;
+      for (const k of ['goal', 'sense', 'limits', 'whole', 'T', 'runs', 'sure']) if (a[k] !== undefined) f[k] = a[k];
+      if (a.free)
+        f.free = Object.fromEntries(
+          Object.entries(a.free).map(([nm, b]) => {
+            const k = knobs.find(q => q.nm === nm);
+            if (!k) throw new Error(`free.${nm}: no parameter or starting value has that name`);
+            if (b && !(Array.isArray(b) && b.length === 2 && b.every(Number.isFinite)))
+              throw new Error(`free.${nm} must be [low, high] or null`);
+            return [nm, b || E.fit.bounds(k)];
+          })
+        );
+      const lost = (f.whole || []).filter(k => !(k in (f.free || {})));
+      if (lost.length) throw new Error(`whole: ${lost.join(', ')} not among the settings in free`);
+      E.doc.opt = E.opt.clean(f);
+      const r = E.opt.now(E.doc.opt);
+      E.opt.apply(r);
+      const o = JSON.parse(
+        JSON.stringify(
+          {
+            goal: `${r.sense} ${r.goalText}`,
+            feasible: r.ok,
+            values: r.est,
+            best: r.goal,
+            before: r.now,
+            limits: r.limits,
+            newRuns: r.check || undefined,
+            method: r.method,
+            searchesAgree: r.agree ?? undefined,
+            notes: r.notes,
+            modelRuns: r.runs
+          },
+          (_, x) => (typeof x === 'number' ? +x.toPrecision(5) : x)
+        )
+      );
       if (a.includeDoc !== false) o.doc = plain(E.doc);
       if (v.problems.length) o.problems = v.problems;
       return o;

@@ -579,4 +579,114 @@ loss = mean(k, e[k]^2)`,
       return doc;
     }
   );
+
+  add(
+    'BUSINESS',
+    'Staffing at the lowest cost',
+    'a queue, two costs, and a search for the best number of staff',
+    {
+      desc: 'Every person on the desk costs a wage, and every customer standing in line costs goodwill. Few staff means long lines; many staff means idle wages. FIND THE BEST in the map view already holds the goal and one limit: press SEARCH and it tries every number of staff on the same set of random days.',
+      look: 'Open the map view with nothing selected and press SEARCH. Then raise the cost of waiting to 200, or tighten the limit, and search again.',
+      facts: [
+        'Work arriving = 8 × 0.5 = 4 staff busy on average, so 4 or fewer never keep up',
+        'Erlang C gives an average line of 2.22 with 5 staff, 0.57 with 6 and 0.18 with 7',
+        'Cost per hour: 155 with 5, 134 with 6, 145 with 7. Six is cheapest'
+      ],
+      source: 'Erlang C as in Gross et al., Fundamentals of Queueing Theory. Costs illustrative, per hour.'
+    },
+    () => {
+      const { doc, N, L, V, G } = kit({ dt: 0.1, speed: 10, T: 200 });
+      const staff = P(N, 40, 40, 'staff', 5, 1, 12),
+        wage = P(N, 40, 120, 'wage', 20, 5, 60),
+        wait = P(N, 40, 200, 'waiting_cost', 25, 0, 200);
+      const q = N(
+        'queue',
+        260,
+        40,
+        { name: 'desk', arrivals: '8', servers: 'staff', service: '0.5', shape: 'random' },
+        300,
+        200
+      );
+      L(staff, q);
+      const c = V(640, 100, 'cost', 'wage*staff + waiting_cost*desk_waiting', '$/h');
+      L(q, c);
+      L(staff, c, '+', { bend: -0.3 });
+      L(wage, c);
+      L(wait, c);
+      G(840, 40, 'Cost per hour', '$/h', [c], 380, 200);
+      text(
+        N,
+        260,
+        280,
+        '# FIND THE BEST\nThe goal is saved with the model: least mean(cost), with mean(desk_waiting) <= 1 in 90% of runs. Open the map view and press SEARCH.',
+        400,
+        110
+      );
+      doc.opt = {
+        goal: 'mean(cost)',
+        sense: 'min',
+        T: 200,
+        limits: 'mean(desk_waiting) <= 1',
+        free: { staff: [4, 12] },
+        whole: ['staff'],
+        runs: 50,
+        sure: 90
+      };
+      return doc;
+    }
+  );
+  add(
+    'BIOLOGY',
+    'Commuters and an infection',
+    'agents with homes, a timetable and a dose that builds up',
+    {
+      desc: 'Each person has a home and one of four workplaces, and goes back and forth by the clock. Near someone infectious they take in a dose, which their body also clears. They fall ill only when the dose passes their own resistance. Nobody spreads the disease at home for long, so work is where it travels.',
+      look: 'Watch the crowd gather and scatter each day. Then set work_hours to 0: the same disease stays in its neighbourhood. Shade the agents by dose to see who is close to falling ill.',
+      facts: [
+        "Agents move toward a goal by x' = pace × (goal − x)",
+        'Nobody can fall ill twice, so healthy + ill + immune stays 500',
+        'With work_hours at 0 far fewer people fall ill'
+      ],
+      source:
+        'Dose and threshold as in Dodds & Watts (2004), a generalized model of contagion. Parameters illustrative, in days.'
+    },
+    () => {
+      const { doc, N, L, V, G } = kit({ dt: 0.04, speed: 2, T: 40 });
+      const hours = P(N, 40, 40, 'work_hours', 8, 0, 16),
+        infect = P(N, 40, 120, 'infectivity', 3, 0, 8);
+      const day = V(40, 210, 'at_work', 't % 1 < work_hours/24 ? 1 : 0');
+      L(hours, day);
+      const p = N(
+        'population',
+        260,
+        40,
+        {
+          name: 'town',
+          rules: 'Healthy -> Ill : dose > resist ? 5 : 0 then dose = 0\nIll -> Immune : 0.2',
+          attrs:
+            "home_x = random()\nhome_y = random()\nwork_x = (trait < 0.5 ? 0.2 : 0.7) + 0.1*random()\nwork_y = (random() < 0.5 ? 0.2 : 0.7) + 0.1*random()\nresist = 0.5 + random()\ndose = 0\ndose' = infectivity*near(Ill)*is(Healthy) - dose\nx' = pace*((at_work ? work_x : home_x) - x)\ny' = pace*((at_work ? work_y : home_y) - y)",
+          params: 'pace = 15 [0, 40]',
+          init: 'Ill = 20',
+          N: 500,
+          contact: 'plane',
+          radius: 0.03,
+          speed: 0.15
+        },
+        360,
+        360
+      );
+      L(day, p);
+      L(infect, p);
+      G(660, 40, 'People', 'people', [p], 400, 220);
+      text(
+        N,
+        660,
+        300,
+        '# EACH AGENT HAS A PLAN\nhome, work, resist and dose belong to one agent. The clock at_work is an ordinary variable of the model, so a policy can change it.',
+        400,
+        110
+      );
+      return doc;
+    }
+  );
 })();

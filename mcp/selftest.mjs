@@ -969,10 +969,123 @@ const submodels = () => {
     'supply chain: peaks rise ' + peak.map(v => v.toFixed(2))
   );
 };
+// settings that a search should find, each known from theory
+const optimising = () => {
+  const best = a => TOOLS.find(t => t.name === 'eddy_optimise').run({ includeDoc: false, ...a }),
+    val = (r, k) => r.values.find(q => q.name === k).value,
+    model = (nodes, sim = { dt: 0.1 }) => ({ nodes, links: [], sim });
+  const bowl = model([
+    node('s', 'stock', { name: 's', init: '0' }),
+    node('f', 'flow', { name: 'f', eq: '(x-3)^2 + 10*(y-x^2/3)^2 + (z-2.2)^2', from: '', to: 's' }),
+    ...['x', 'y', 'z'].map(k => node(k, 'param', { name: k, value: 0, min: -10, max: 10 }))
+  ]);
+  const wide = { x: [-10, 10], y: [-10, 10], z: [-10, 10] };
+  let r = best({ spec: bowl, goal: 'end(s)', T: 1, free: wide, whole: ['z'] });
+  close(val(r, 'x'), 3, 0.01, 'optimise: curved valley, x');
+  close(val(r, 'y'), 3, 0.01, 'optimise: curved valley, y');
+  ok(val(r, 'z') === 2 && r.searchesAgree, 'optimise: whole number ' + val(r, 'z'));
+  r = best({ spec: bowl, goal: 'end(s)', limits: ['x + y <= 4'], T: 1, free: wide });
+  close(val(r, 'x') + val(r, 'y'), 4, 0.001, 'optimise: on the limit');
+  ok(r.limits[0].tight && r.limits[0].holds === 1, 'optimise: limit holds and binds');
+  ok(!best({ spec: bowl, goal: 'end(s)', limits: ['x >= 11'], T: 1, free: { x: [-10, 10] } }).feasible, 'optimise: impossible limit is said'); // prettier-ignore
+  // a fishery: the largest lasting catch is rK/4 = 10, at an effort of r/2 = 0.2
+  r = best({
+    spec: model(
+      [
+        node('P', 'stock', { name: 'fish', init: '100' }),
+        node('g', 'flow', { name: 'grow', eq: '0.4*fish*(1 - fish/100)', from: '', to: 'P' }),
+        node('c', 'flow', { name: 'landed', eq: 'effort*fish', from: 'P', to: '' }),
+        node('e', 'param', { name: 'effort', value: 0.05, min: 0, max: 0.4 })
+      ],
+      { dt: 0.5 }
+    ),
+    goal: 'end(landed)',
+    sense: 'max',
+    T: 200,
+    free: { effort: null }
+  });
+  close(val(r, 'effort'), 0.2, 0.002, 'optimise: effort at the largest lasting catch');
+  close(r.best, 10, 0.001, 'optimise: largest lasting catch');
+  // how much to order before demand (50 to 150) is known: 60% of the way up, 110
+  const shop = model([
+    node('o', 'param', { name: 'order', value: 60, min: 0, max: 200 }),
+    node('d', 'param', { name: 'demand', value: 100, min: 0, max: 200, unc: '50 to 150' }),
+    node('m', 'stock', { name: 'cash', init: '0', nonneg: false }),
+    node('p', 'flow', { name: 'profit', eq: '5*min(order, demand) - 2*order', from: '', to: 'm' })
+  ]);
+  const order = { spec: shop, goal: 'end(cash)', sense: 'max', T: 1, free: { order: null }, runs: 200 };
+  r = best(order);
+  close(val(r, 'order'), 110, 1.5, 'optimise: order under uncertainty');
+  close(r.newRuns.goal, 240, 2.5, 'optimise: profit on new runs');
+  // never at a loss in 95% of runs: 5*55 >= 2*order, so at most 137; at a loss counts only above it
+  r = best({ ...order, limits: ['order >= 120'], sure: 95 });
+  close(val(r, 'order'), 120, 0.01, 'optimise: limit under uncertainty');
+  // Erlang C: 5, 6, 7 staff cost 155, 134, 145
+  r = best({ template: 'Staffing at the lowest cost' });
+  ok(val(r, 'staff') === 6, 'optimise: staff ' + val(r, 'staff'));
+  close(r.newRuns.goal, 134.2, 2, 'optimise: cost of six staff');
+  for (const [a, want] of [
+    [{ goal: 'cash' }, /say when cash counts/],
+    [{ goal: 'end(zz)' }, /nothing in the model is called zz/],
+    [{ goal: 'mean(cash + 1)' }, /takes one name/],
+    [{ limits: ['cash'] }, /should read like/],
+    [{ free: { zz: null } }, /no parameter or starting value/]
+  ]) {
+    let m = '';
+    try {
+      best({ ...order, ...a });
+    } catch (e) {
+      m = e.message;
+    }
+    ok(want.test(m), `optimise: message for ${JSON.stringify(a)}: ${m}`);
+  }
+  // the goal travels with the document, and with a shared copy
+  const d = docFrom({ template: 'Staffing at the lowest cost' }).doc;
+  ok(E.opt.clean(d.opt).goal === 'mean(cost)' && E.share.strip(d).opt, 'optimise: goal kept in the document');
+};
+// agents with values of their own
+const attributes = () => {
+  const pop = (props, dt = 0.05, T = 10) =>
+    model2(
+      [node('p', 'population', { params: '', init: '', contact: 'well mixed', ...props })],
+      [],
+      { dt, speed: 5 },
+      T
+    );
+  let o = pop({ rules: '', attrs: "o = random()\no' = 0.2*(avg(o) - o)", N: 2000 });
+  close(o.avg_o, 0.5, 0.03, 'agents: talking keeps the average');
+  close(o.sd_o, 0.2887 * Math.exp(-2), 0.002, 'agents: and closes the spread as e^(-kt)');
+  o = pop({ rules: 'A -> B : 1 then c = c + 1\nB -> A : 1 then c = c + 1', attrs: "c = 0\nv = 10\nv' = -0.1*v", N: 2000 }, 0.01); // prettier-ignore
+  close(o.avg_c, 10, 0.25, 'agents: events counted by each agent');
+  close(o.sd_c, Math.sqrt(10), 0.2, 'agents: counts spread as Poisson');
+  close(o.avg_v, 10 * Math.exp(-1), 0.01, 'agents: own value decays');
+  // everyone walks home: distance left e^(-2t)
+  o = pop({ rules: '', contact: 'plane', speed: 0, N: 400, attrs: "hx = random()\ngap = 0\nx' = 2*(hx - x)\ngap' = 100*(abs(hx - x) - gap)" }, 0.01, 5); // prettier-ignore
+  close(o.avg_gap, 0, 0.001, 'agents: walk to a goal');
+  // the plane wraps: contacts pull agents together across its edge, and offsets cancel over all agents
+  o = pop({ rules: '', contact: 'plane', speed: 0, N: 400, radius: 0.1, attrs: "m = 0\nm' = 100*(near(Agents) - m)\nx' = dx(Agents)\ny' = dy(Agents)" }, 0.05, 10); // prettier-ignore
+  ok(o.avg_m > 20, 'agents: gather into groups: ' + o.avg_m);
+  // a timetable from the model's clock: ill people are far fewer when nobody goes to work
+  const town = h => tpl('Commuters and an infection', { work_hours: h }, 40),
+    a = town(8),
+    b = town(0);
+  ok(a.Healthy + a.Ill + a.Immune === 500, 'commuters: nobody lost');
+  ok(a.Healthy < 0.6 * b.Healthy, `commuters: healthy ${a.Healthy} with work, ${b.Healthy} without`);
+  for (const [p, want] of [
+    [{ rules: 'S -> I : 1 then q = 2' }, /no value of their own called q/],
+    [{ rules: 'S -> I : 1 then' }, /nothing follows/],
+    [{ attrs: 'a = b\nb = 1' }, /b has no starting value yet/],
+    [{ attrs: "x' = 1" }, /set who meets whom to plane/],
+    [{ attrs: 'S = 1' }, /S already has a meaning/]
+  ])
+    ok(want.test(model2([node('b', 'population', { rules: 'S -> I : 1', params: '', init: '', contact: 'well mixed', ...p })], [], { dt: 0.1 }, 1).errors.join()), `agents: message for ${JSON.stringify(p)}`); // prettier-ignore
+};
 [
   submodels,
   basics,
   fitting,
+  optimising,
+  attributes,
   function rangesA() {
     ranges(11);
   },

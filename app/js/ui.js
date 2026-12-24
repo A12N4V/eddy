@@ -2398,6 +2398,7 @@
       sim: d.sim,
       scen: E.sysmap.cleanScen(d.scen),
       fit: E.fit.clean(d.fit),
+      opt: E.opt.clean(d.opt),
       comments: E.share.cleanComments(d.comments),
       versions: E.share.cleanVersions(d.versions)
     };
@@ -2415,6 +2416,7 @@
     if (Object.keys(v.subs).length) E.doc.subs = v.subs;
     if (v.scen.length) E.doc.scen = v.scen;
     if (v.fit) E.doc.fit = v.fit;
+    if (v.opt) E.doc.opt = v.opt;
     if (v.comments.length) E.doc.comments = v.comments;
     E.doc.hist = E.uid('h');
     if (v.versions.length) E.share.setVersions(v.versions);

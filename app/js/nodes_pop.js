@@ -311,7 +311,35 @@
 
   // ---------- population ----------
   const CONTACT = ['well mixed', 'plane', 'random network', 'small world', 'scale free'];
-  const parseRules = text => {
+  // what an agent carries:  load = 5 + random()   load' = -0.1*load   x' = home - x
+  const parseAttrs = (text, plane) => {
+    const start = [],
+      change = [];
+    String(text || '')
+      .split('\n')
+      .forEach(raw => {
+        const line = raw.replace(/#.*/, '').trim();
+        if (!line) return;
+        const m = /^([A-Za-z]\w*)\s*(['’′]?)\s*=(?!=)\s*(.+)$/.exec(line);
+        if (!m) throw new Error(`"${line}" should read like  load = 5  or  load' = -0.1*load`);
+        const [, name, d, src] = m,
+          place = name === 'x' || name === 'y';
+        if (place && !plane) throw new Error(`${name} is an agent’s place: set who meets whom to plane to use it`);
+        if (place && !d) throw new Error(`${name} starts at a random place: write ${name}' = … to move agents`);
+        const list = d ? change : start;
+        if (list.some(q => q.name === name)) throw new Error(`${name}${d} is given twice`);
+        list.push({ name, src, line });
+      });
+    const names = [...new Set([...start, ...change].map(q => q.name))].filter(k => k !== 'x' && k !== 'y');
+    if (names.length > 12) throw new Error('an agent can carry up to 12 values of its own');
+    return { start, change, names };
+  };
+  const real = (v, what) => {
+    if (!Number.isFinite(v)) throw new Error(`${what} is not a number`);
+    return v;
+  };
+  const wrap = v => ((v % 1) + 1) % 1;
+  const parseRules = (text, one) => {
     const states = [],
       rules = [];
     const add = s => (states.includes(s) ? states.indexOf(s) : states.push(s) - 1);
@@ -323,9 +351,21 @@
         const m = /^([A-Za-z]\w*)\s*(?:->|→)\s*([A-Za-z]\w*)\s*:\s*(.+)$/.exec(line);
         if (!m) throw new Error(`rule ${i + 1} should read like  S -> I : beta*near(I)`);
         if (m[1] === m[2]) throw new Error(`rule ${i + 1} goes from ${m[1]} to itself`);
-        rules.push({ a: add(m[1]), b: add(m[2]), src: m[3], line });
+        const [src, then, more] = m[3].split(/\bthen\b/);
+        if (more !== undefined) throw new Error(`rule ${i + 1}: write "then" once and separate the changes with ;`);
+        const effects = (then ?? '')
+          .split(';')
+          .filter(q => q.trim())
+          .map(q => {
+            const e = /^\s*([A-Za-z]\w*)\s*=(?!=)\s*(.+)$/.exec(q);
+            if (!e) throw new Error(`rule ${i + 1}: after "then" write changes such as  load = 0; times = times + 1`);
+            return { name: e[1], src: e[2] };
+          });
+        if (then !== undefined && !effects.length) throw new Error(`rule ${i + 1}: nothing follows "then"`);
+        rules.push({ a: add(m[1]), b: add(m[2]), src, effects, line });
       });
-    if (!rules.length) throw new Error('write at least one rule, such as  S -> I : beta*near(I)');
+    if (!rules.length && one) states.push('Agents');
+    else if (!rules.length) throw new Error('write at least one rule, such as  S -> I : beta*near(I)');
     if (states.length > 12) throw new Error('a population can have up to 12 states');
     return { states, rules };
   };
@@ -366,13 +406,14 @@
     w: 300,
     h: 270,
     cell: true,
-    help: 'Individuals that change state by rules you write, one per line: S -> I : beta*near(I). The rate can use near(X), how many of this agent’s contacts are in state X; share(X), the fraction of them; the head count of any state by its name; N; trait, a random number from 0 to 1 that each agent keeps; your parameters; and any value in the model. An agent changes with chance 1 − exp(−rate·dt) in each step.',
+    help: "Individuals that change state by rules you write, one per line: S -> I : beta*near(I). The rate can use near(X), how many of this agent’s contacts are in state X; share(X), the fraction of them; the head count of any state by its name; N; trait, a random number from 0 to 1 that each agent keeps; the agent’s own values; your parameters; and any value in the model. An agent changes with chance 1 − exp(−rate·dt) in each step. Own values, one per line: load = 5*random() is where each agent starts, load' = -0.1*load + is(Busy) how it changes per unit time. A rule can change them: S -> I : beta*near(I) then load = 1; times = times + 1. avg(load) is the average over this agent’s contacts, is(X) is 1 for an agent in state X, and t makes timetables. On the plane, x' and y' steer agents: x' = 2*(home - x); dx(X) and dy(X) are the average offsets to contacts in state X.",
     inDesc: 'any named value, used by writing its name in a rule',
     outDesc:
-      'the head count of each state, and changes per unit time of each rule as S_to_I: use them by name in any equation, or link to a graph',
+      'the head count of each state, changes per unit time of each rule as S_to_I, and for an own value the average and spread over all agents, avg_load and sd_load: use them by name in any equation, or link to a graph',
     props: {
       name: { def: '', kind: 'text', label: 'name' },
       rules: { def: 'S -> I : beta*near(I)\nI -> R : gamma', kind: 'code', label: 'rules' },
+      attrs: { def: '', kind: 'code', label: "each agent’s own values  (load = 5, load' = -0.1*load)" },
       params: {
         def: 'beta = 0.1 [0, 0.5]\ngamma = 0.2 [0, 1]',
         kind: 'params',
@@ -381,6 +422,7 @@
       init: { def: 'I = 10', kind: 'text', label: 'starting head counts (the rest take the first state)' },
       N: { def: 600, kind: 'num', min: 2, max: 20000, label: 'agents' },
       contact: { def: 'plane', kind: 'sel', opts: CONTACT, label: 'who meets whom' },
+      shade: { def: '', kind: 'text', label: 'shade agents by one of their values (blank: by state)', live: true },
       k: { def: 8, kind: 'num', min: 1, max: 100, label: 'contacts each (not used on the plane)' },
       radius: { def: 0.05, kind: 'num', min: 0.005, max: 0.3, live: true, label: 'contact radius (plane)' },
       speed: { def: 0.1, kind: 'num', min: 0, max: 2, live: true, label: 'distance moved per √time (plane)' }
@@ -390,9 +432,12 @@
         ext = [],
         rt = { t: 0, names: [] };
       try {
-        const { states, rules } = parseRules(p.rules),
+        const kind = CONTACT.includes(p.contact) ? p.contact : 'plane',
+          plane = kind === 'plane',
+          attrs = parseAttrs(p.attrs, plane),
+          A = attrs.names,
+          { states, rules } = parseRules(p.rules, A.length || attrs.change.length),
           params = E.parseParams(p.params),
-          kind = CONTACT.includes(p.contact) ? p.contact : 'plane',
           N = Math.round(+p.N);
         const top = kind === 'well mixed' ? 20000 : 5000;
         if (!(N >= 2 && N <= top))
@@ -402,20 +447,62 @@
         for (const s of states)
           if (E.RESERVED.has(s) || s === 't' || s === 'N')
             throw new Error(`${s} already has a meaning: use another name for that state`);
-        const used = new Set();
-        const own = ['N', 'trait', ...params.map(q => q.name), ...states];
+        for (const a of A)
+          if (E.RESERVED.has(a) || a === 'N' || a === 'trait' || states.includes(a) || params.some(q => q.name === a))
+            throw new Error(`${a} already has a meaning: use another name for that value of an agent`);
+        const used = new Set(), // states whose contacts are counted
+          means = new Set(), // values averaged over contacts
+          aims = new Set(), // states whose offsets are averaged
+          S = states.map((_, i) => i),
+          pos = plane ? ['x', 'y'].filter(k => !states.includes(k) && !params.some(q => q.name === k)) : [];
+        const own = ['N', 'trait', ...params.map(q => q.name), ...states, ...A, ...pos, ...S.flatMap(i => [`near__${i}`, `share__${i}`, `is__${i}`, `dx__${i}`, `dy__${i}`]), ...A.map((_, i) => `avg__${i}`)]; // prettier-ignore
+        // an equation for one agent
+        const agent = (text, what) => {
+          const src = text
+            .replace(/\b(near|share|is|dx|dy)\s*\(\s*([A-Za-z]\w*)\s*\)/g, (_, f, s) => {
+              const i = states.indexOf(s);
+              if (i < 0) throw new Error(`${f}(${s}): no rule has a state ${s}`);
+              if (f[0] === 'd' && !plane) throw new Error(`${f}(${s}) needs places: set who meets whom to plane`);
+              if (f === 'near' || f === 'share') used.add(i);
+              else if (f !== 'is') aims.add(i);
+              return `${f}__${i}`;
+            })
+            .replace(/\bavg\s*\(\s*([A-Za-z]\w*)\s*\)/g, (_, a) => {
+              const i = A.indexOf(a);
+              if (i < 0) throw new Error(`avg(${a}): agents have no value of their own called ${a}`);
+              means.add(i);
+              return `avg__${i}`;
+            });
+          return expr(src, own, ext, what);
+        };
         for (const r of rules) {
-          const src = r.src.replace(/\b(near|share)\s*\(\s*([A-Za-z]\w*)\s*\)/g, (_, f, s) => {
-            const i = states.indexOf(s);
-            if (i < 0) throw new Error(`${f}(${s}): no rule has a state ${s}`);
-            used.add(i);
-            return `${f}__${i}`;
-          });
-          r.f = expr(src, [...own, ...states.flatMap((_, i) => [`near__${i}`, `share__${i}`])], ext, `rule ${r.line}`);
-          r.each = r.f.ids.some(x => x === 'trait' || /^(near|share)__/.test(x)); // differs between agents
+          r.f = agent(r.src, `rule ${r.line}`);
+          r.each = r.f.ids.some(x => x === 'trait' || A.includes(x) || pos.includes(x) || /^(near|share|is|avg|dx|dy)__/.test(x)); // prettier-ignore
+          for (const e of r.effects) {
+            if (!A.includes(e.name) && !pos.includes(e.name))
+              throw new Error(`rule ${r.line}: agents have no value of their own called ${e.name}`);
+            e.f = agent(e.src, `rule ${r.line}`);
+          }
         }
+        for (const q of attrs.change) q.f = agent(q.src, q.line);
+        attrs.start.forEach((q, i) => {
+          q.f = expr(
+            q.src.replace(/\bis\s*\(\s*([A-Za-z]\w*)\s*\)/g, (_, s) => {
+              if (!states.includes(s)) throw new Error(`is(${s}): no rule has a state ${s}`);
+              return `is__${states.indexOf(s)}`;
+            }),
+            ['N', 'trait', ...params.map(k => k.name), ...pos, ...S.map(k => `is__${k}`), ...attrs.start.slice(0, i).map(k => k.name)],
+            ext,
+            q.line
+          ); // prettier-ignore
+          const early = q.f.ids.find(x => A.includes(x) && !attrs.start.slice(0, i).some(k => k.name === x));
+          if (early) throw new Error(`${q.line}: ${early} has no starting value yet. Put its line first`);
+        });
+        const meet = used.size || means.size || aims.size;
         const from = states.map((_, i) => rules.filter(r => r.a === i));
-        const names = [...states, ...new Set(rules.map(r => `${states[r.a]}_to_${states[r.b]}`))];
+        const names = [...states, ...new Set(rules.map(r => `${states[r.a]}_to_${states[r.b]}`))],
+          nMove = names.length - states.length;
+        names.push(...A.map(a => 'avg_' + a), ...A.map(a => 'sd_' + a));
         const named = new Map(names.map((k, i) => [k, { i }]));
         rt.names = names;
         rt.states = states;
@@ -431,6 +518,10 @@
               throw new Error(`starting head counts: "${s.trim()}" should name a state, such as ${states[1]} = 5`);
             return [i, expr(m[2], ['N'], ext, 'starting head counts')];
           });
+        const stats = a => {
+          const m = a.map(v => v.reduce((p, q) => p + q, 0) / N);
+          return [...m, ...a.map((v, j) => Math.sqrt(v.reduce((p, q) => p + (q - m[j]) ** 2, 0) / N))];
+        };
         const heads = st => {
           const c = new Array(states.length).fill(0);
           for (let i = 0; i < st.length; i++) c[st[i]]++;
@@ -440,7 +531,7 @@
           always: true,
           ext,
           named,
-          read: s => e => (e.i < states.length ? s.c[e.i] : s.moves[e.i - states.length]),
+          read: s => e => (e.i < states.length ? s.c[e.i] : e.i < states.length + nMove ? s.moves[e.i - states.length] : s.stat[e.i - states.length - nMove]), // prettier-ignore
           start: V => {
             const st = new Uint8Array(N),
               trait = new Float64Array(N),
@@ -457,11 +548,26 @@
               if (at + c > N) throw new Error(`the starting head counts add up to more than ${N} agents`);
               for (let k = 0; k < c; k++) st[ids[at++]] = i;
             }
-            const s = { st, trait, c: heads(st), moves: new Array(names.length - states.length).fill(0) };
+            const s = { st, trait, c: heads(st), moves: new Array(nMove).fill(0) };
             if (kind === 'plane') {
               s.x = Float64Array.from({ length: N }, E.rand);
               s.y = Float64Array.from({ length: N }, E.rand);
             } else if (kind !== 'well mixed') s.adj = wire(kind, N, Math.max(1, +p.k || 8));
+            s.a = A.map(() => new Float64Array(N));
+            if (attrs.start.length) {
+              const O = { N };
+              for (const q of rt.params) O[q.name] = q.v;
+              const at = attrs.start.map(q => A.indexOf(q.name));
+              for (let i = 0; i < N; i++) {
+                O.trait = trait[i];
+                for (const k of pos) O[k] = s[k][i];
+                for (const k of S) O['is__' + k] = st[i] === k ? 1 : 0;
+                attrs.start.forEach((q, j) => {
+                  O[q.name] = s.a[at[j]][i] = real(q.f(O, V, 0, 0), q.line);
+                });
+              }
+            }
+            s.stat = stats(s.a);
             return s;
           },
           hop: (was, V, t, h) => {
@@ -474,7 +580,21 @@
             for (const q of rt.params) O[q.name] = q.v;
             states.forEach((k, i) => (O[k] = was.c[i]));
             let near = null;
-            const seen = new Float64Array(K);
+            const seen = new Float64Array(K),
+              sums = new Float64Array(A.length),
+              ox = new Float64Array(K),
+              oy = new Float64Array(K),
+              mList = [...means],
+              aList = [...aims],
+              total = was.a.map((v, j) => (means.has(j) ? v.reduce((a, b) => a + b, 0) : 0));
+            const also =
+              mList.length || aList.length
+                ? (j, ex, ey) => {
+                    for (const q of mList) sums[q] += was.a[q][j];
+                    ox[st[j]] += ex;
+                    oy[st[j]] += ey;
+                  }
+                : null;
             if (kind === 'plane') {
               const go = (+p.speed || 0) * Math.sqrt(h);
               if (go > 0) {
@@ -486,41 +606,74 @@
                   s.y[i] = (((s.y[i] + Math.sin(a) * go) % 1) + 1) % 1;
                 }
               }
-              if (used.size) near = grid(s.x, s.y, st, Math.max(0.002, Math.min(0.3, +p.radius || 0.05)), seen);
+              if (meet) near = grid(s.x, s.y, st, Math.max(0.002, Math.min(0.3, +p.radius || 0.05)), seen, also);
             } else if (s.adj)
               near = i => {
                 seen.fill(0);
-                for (const j of s.adj[i]) seen[st[j]]++;
+                for (const j of s.adj[i]) {
+                  seen[st[j]]++;
+                  if (also) also(j, 0, 0);
+                }
               };
             const flat = rules.map(r => (r.each ? 0 : amount(r.f(O, V, t, h), `the rate of  ${r.line}`)));
             const slot = new Map(names.slice(K).map((k, i) => [k, i]));
             const rate = new Float64Array(rules.length);
             const mixed = kind === 'well mixed';
+            // own values and places change from what they were at the start of the step
+            const carry = attrs.names.length > 0 || attrs.change.length > 0 || rules.some(r => r.effects.length),
+              a = carry ? was.a.map(v => v.slice()) : was.a,
+              px = carry && s.x ? s.x.slice() : s.x,
+              py = carry && s.y ? s.y.slice() : s.y,
+              put = (k, i, v, what) => {
+                real(v, what);
+                if (k === 'x') px[i] = wrap(v);
+                else if (k === 'y') py[i] = wrap(v);
+                else a[A.indexOf(k)][i] = v;
+              };
             for (let i = 0; i < N; i++) {
               const list = from[st[i]];
-              if (!list.length) continue;
+              if (!list.length && !attrs.change.length) continue;
               let sum = 0,
                 ready = false;
-              for (let q = 0; q < list.length; q++) {
-                const r = list[q];
-                if (r.each && !ready) {
-                  ready = true;
-                  O.trait = trait[i];
-                  if (used.size) {
-                    let all = 0;
-                    if (mixed) {
-                      all = +p.k || 0;
-                      for (let j = 0; j < K; j++) seen[j] = (all * (was.c[j] - (j === st[i] ? 1 : 0))) / (N - 1);
-                    } else {
-                      near(i);
-                      for (let j = 0; j < K; j++) all += seen[j];
-                    }
-                    for (const j of used) {
-                      O['near__' + j] = seen[j];
-                      O['share__' + j] = all ? seen[j] / all : 0;
-                    }
+              const know = () => {
+                ready = true;
+                O.trait = trait[i];
+                for (let j = 0; j < A.length; j++) O[A[j]] = was.a[j][i];
+                if (s.x && pos.length) for (const k of pos) O[k] = s[k][i];
+                if (carry) for (const k of S) O['is__' + k] = st[i] === k ? 1 : 0;
+                if (meet) {
+                  let all = 0;
+                  if (also) (sums.fill(0), ox.fill(0), oy.fill(0));
+                  if (mixed) {
+                    all = +p.k || 0;
+                    for (let j = 0; j < K; j++) seen[j] = (all * (was.c[j] - (j === st[i] ? 1 : 0))) / (N - 1);
+                  } else {
+                    near(i);
+                    for (let j = 0; j < K; j++) all += seen[j];
+                  }
+                  for (const j of used) {
+                    O['near__' + j] = seen[j];
+                    O['share__' + j] = all ? seen[j] / all : 0;
+                  }
+                  // with nobody near, an agent's own value stands for the average, so it is not pulled anywhere
+                  for (const j of mList)
+                    O['avg__' + j] = mixed ? (total[j] - was.a[j][i]) / (N - 1) : all ? sums[j] / all : was.a[j][i];
+                  for (const j of aList) {
+                    O['dx__' + j] = seen[j] ? ox[j] / seen[j] : 0;
+                    O['dy__' + j] = seen[j] ? oy[j] / seen[j] : 0;
                   }
                 }
+              };
+              if (attrs.change.length) {
+                know();
+                for (const q of attrs.change) {
+                  const v = q.name === 'x' ? s.x[i] : q.name === 'y' ? s.y[i] : was.a[A.indexOf(q.name)][i];
+                  put(q.name, i, v + h * q.f(O, V, t, h), q.line);
+                }
+              }
+              for (let q = 0; q < list.length; q++) {
+                const r = list[q];
+                if (r.each && !ready) know();
                 sum += rate[q] = r.each ? amount(r.f(O, V, t, h), `the rate of  ${r.line}`) : flat[rules.indexOf(r)];
               }
               if (sum > 0 && E.rand() < 1 - Math.exp(-sum * h)) {
@@ -528,12 +681,21 @@
                   q = 0;
                 while (q < list.length - 1 && (u -= rate[q]) > 0) q++;
                 next[i] = list[q].b;
+                if (list[q].effects.length) {
+                  if (!ready) know();
+                  for (const e of list[q].effects) put(e.name, i, e.f(O, V, t, h), `rule ${list[q].line}: ${e.name}`);
+                }
                 moves[slot.get(`${states[list[q].a]}_to_${states[list[q].b]}`)] += 1 / h;
               }
             }
             s.st = next;
             s.c = heads(next);
             s.moves = moves;
+            if (carry) {
+              s.a = a;
+              if (s.x) ((s.x = px), (s.y = py));
+              if (A.length) s.stat = stats(a);
+            }
             return s;
           },
           show: (s, t) => {
@@ -542,6 +704,7 @@
           }
         };
         rt.params = params;
+        rt.attrs = A;
         rt.pkey = p.params;
         rt.minor = k => !rt.states.includes(k);
         rt.log = logger(rt, names);
@@ -587,23 +750,39 @@
         pos = i => [4 + ((i % cols) + 0.5) * dx, 4 + (Math.floor(i / cols) + 0.5) * dy];
       }
       const rr = Math.max(1, Math.min(3, Math.sqrt((w * ph) / show) * 0.22));
+      // shaded by a value: eight greys from the lowest agent (open ring) to the highest (solid)
+      const by = rt.attrs.indexOf(String(n.props.shade || '').trim());
+      let tone = i => s.st[i],
+        tones = K,
+        ink = fill,
+        range = '';
+      if (by >= 0) {
+        const v = s.a[by];
+        let lo = Infinity,
+          hi = -Infinity;
+        for (const q of v) ((lo = Math.min(lo, q)), (hi = Math.max(hi, q)));
+        tones = 8;
+        tone = i => (hi > lo ? Math.min(7, Math.floor(((v[i] - lo) / (hi - lo)) * 8)) : 0);
+        ink = q => `hsl(0 0% ${100 - (q * 100) / 7}%)`;
+        range = `   ${rt.attrs[by]} ${E.fmt(lo)} (open) to ${E.fmt(hi)} (solid)`;
+      }
       ctx.save();
       ctx.beginPath();
       ctx.rect(0, 0, w, ph);
       ctx.clip();
       ctx.lineWidth = 0.6;
       ctx.strokeStyle = '#000';
-      for (let q = 0; q < K; q++) {
+      for (let q = 0; q < tones; q++) {
         ctx.beginPath();
         for (let i = 0; i < show; i++)
-          if (s.st[i] === q) {
+          if (tone(i) === q) {
             const [x, y] = pos(i);
             ctx.moveTo(x + rr, y);
             ctx.arc(x, y, rr, 0, 6.2832);
           }
-        ctx.fillStyle = fill(q);
+        ctx.fillStyle = ink(q);
         ctx.fill();
-        if (q === 0) ctx.stroke();
+        if (q === 0 || (by >= 0 && q < 3)) ctx.stroke();
       }
       ctx.restore();
       ctx.fillStyle = '#000';
@@ -617,7 +796,7 @@
       ctx.strokeRect(0.5, ph + 3, w - 1, 8);
       R.text(
         ctx,
-        R.clipText(ctx, `${rt.states.map((k, i) => `${k} ${s.c[i]}`).join('  ')}   t=${E.fmt(rt.t)}`, w - 12),
+        R.clipText(ctx, `${rt.states.map((k, i) => `${k} ${s.c[i]}`).join('  ')}${range}   t=${E.fmt(rt.t)}`, w - 12),
         6,
         h - 3,
         8,
@@ -634,7 +813,13 @@
     if (n.type === 'queue')
       return [`${head}: queue`, list('arrivals', 'servers', 'service', 'shape', 'patience', 'room', 'onward')];
     if (n.type === 'population')
-      return [`${head}: ${p.N} agents, ${p.contact}`, ...split(p.rules), ...split(p.params), 'start: ' + p.init];
+      return [
+        `${head}: ${p.N} agents, ${p.contact}`,
+        ...split(p.rules),
+        ...split(p.attrs),
+        ...split(p.params),
+        'start: ' + p.init
+      ];
     if (n.type === 'series')
       return [
         `${head}: data`,
@@ -780,7 +965,7 @@
   const p2 = n => n.props.between === 'hold last value';
 
   // counts, for one agent at a time, of the others within r of it (the plane wraps round)
-  const grid = (x, y, st, r, seen) => {
+  const grid = (x, y, st, r, seen, also) => {
     const N = x.length,
       G = Math.max(1, Math.min(200, Math.floor(1 / r))),
       head = new Int32Array(G * G).fill(-1),
@@ -800,11 +985,14 @@
         for (const dx of span)
           for (let j = head[((cx + dx + G) % G) + G * ((cy + dy + G) % G)]; j >= 0; j = link[j]) {
             if (j === i) continue;
-            let ex = Math.abs(x[j] - x[i]),
-              ey = Math.abs(y[j] - y[i]);
-            if (ex > 0.5) ex = 1 - ex;
-            if (ey > 0.5) ey = 1 - ey;
-            if (ex * ex + ey * ey < r * r) seen[st[j]]++;
+            let ex = x[j] - x[i],
+              ey = y[j] - y[i];
+            if (Math.abs(ex) > 0.5) ex -= Math.sign(ex);
+            if (Math.abs(ey) > 0.5) ey -= Math.sign(ey);
+            if (ex * ex + ey * ey < r * r) {
+              seen[st[j]]++;
+              if (also) also(j, ex, ey);
+            }
           }
     };
   };

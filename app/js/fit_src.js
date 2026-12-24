@@ -348,6 +348,7 @@
   };
   // the source a fit names; with none named, the model, or the first block when there is no model
   F.source = f => {
+    if (f && f.of === ' model') return model(); // the optimiser always wants the model
     const id = (f && f.of) || '';
     if (id) {
       const n = E.byId(id);

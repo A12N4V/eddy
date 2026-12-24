@@ -265,9 +265,9 @@
     },
     population: {
       idea: 'Individuals that change state by rules. The whole follows from who meets whom, so the same rates can give an outbreak in a mixed crowd and none on a network.',
-      eq: 'P(change in dt) = 1 − e^(−rate·dt),  rate = f(near(X), share(X), counts, trait, parameters)',
+      eq: 'P(change in dt) = 1 − e^(−rate·dt),  rate = f(near(X), share(X), counts, trait, own values, parameters)',
       read: 'Counts jump because people are whole. Runs with other seeds differ, most when few agents hold a state: use an ensemble before drawing conclusions.',
-      try: 'Change contact from the plane to well mixed, then scale free. Write a threshold rule: Not -> Yes : share(Yes) > trait ? 1 : 0.',
+      try: "Change contact from the plane to well mixed, then scale free. Write a threshold rule: Not -> Yes : share(Yes) > trait ? 1 : 0. Then give each agent an opinion that drifts to its contacts: o = random(), o' = avg(o) - o.",
       ref: 'Wilensky & Rand, An Introduction to Agent-Based Modeling (2015)'
     },
     series: {

@@ -2,6 +2,7 @@
 // three kinds of Graph (dependency matrix, influence map, scenario comparison) and the MAP side panel.
 //   node.meta   = { owner, status, conf, tags, note, lo, hi }   register entry; lo/hi is the target band
 //   doc.fit     = measured data and fit settings, see fit.js
+//   doc.opt     = a goal, its limits and the settings to decide, see opt.js
 //   doc.scen    = [{ name, over: { parameter: value } }]         saved scenarios
 'use strict';
 (() => {
@@ -412,9 +413,9 @@
     return v + sd * E.qnorm(Math.min(1 - 1e-12, Math.max(1e-12, p)));
   };
   // Latin hypercube: N rows, each parameter covering its whole range evenly, the same rows for every scenario
-  const cube = (N, K) => {
+  const cube = (N, K, seed = 20011) => {
     const rs = E.rngState();
-    E.seedRng(20011);
+    E.seedRng(seed);
     try {
       return Array.from({ length: K }, () => {
         const p = Array.from({ length: N }, (_, i) => i);
@@ -448,12 +449,23 @@
       (E.doc.scen || []).some(s => /\b(random|gauss)\s*\(/.test(Object.values(s.eqs || {}).join(' ')))
     );
   };
+  // N draws of the uncertain parameters: put(i, over) adds draw i to the values set for a run. A value set there
+  // replaces an absolute range, and keeps a plus-or-minus one
+  S.draws = (N, seed) => {
+    const un = S.uncertain(),
+      U = cube(N, un.length, seed);
+    return (i, over) =>
+      un.forEach((n, j) => {
+        const sp = spreadOf(n),
+          set = n._nm in over;
+        if (!(set && sp.lo !== undefined)) over[n._nm] = drawAt(sp, set ? +over[n._nm] : +n.props.value, U[j][i]);
+      });
+  };
   // many runs of every scenario, in slices so the page stays live: step(ms) works that long and says whether it is done
   S.ensemble = (T, outs, N = 200) => {
     E.sd.compile();
     N = S.varies() ? Math.max(20, Math.min(1000, Math.round(+N) || 200)) : 1;
-    const un = S.uncertain(),
-      U = cube(N, un.length),
+    const draw = S.draws(N),
       sc = list(),
       ys = sc.map(() => []); // per scenario, per run: {out: {t, y}}
     let done = 0;
@@ -472,13 +484,7 @@
             do {
               const i = done % N,
                 over = Object.assign({}, u.over);
-              un.forEach((n, j) => {
-                const sp = spreadOf(n),
-                  set = n._nm in over;
-                // a scenario that sets the parameter replaces an absolute range, and keeps a plus-or-minus one
-                if (!(set && sp.lo !== undefined))
-                  over[n._nm] = drawAt(sp, set ? +over[n._nm] : +n.props.value, U[j][i]);
-              });
+              draw(i, over);
               ys[k].push(E.sd.run(over, T, outs, N > 1 ? i + 1 : 0, 20000));
               done++;
             } while (done % N && performance.now() - t0 < ms);
@@ -1371,6 +1377,7 @@
       }
     }
 
+    E.opt.panel(ins, ui);
     E.fit.panel(ins, ui, add);
 
     // leverage
