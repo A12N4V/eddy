@@ -1,4 +1,4 @@
-// The documentation's own script: theme button, enlarged pictures and the small live figures.
+// The documentation's own script: menus, search, copying, recordings, enlarged pictures and the live figures.
 (() => {
   const root = document.documentElement;
   const demos = [];
@@ -13,10 +13,12 @@
   };
 
   const box = document.createElement('dialog');
+  box.className = 'zoom';
   box.setAttribute('aria-label', 'Enlarged picture');
   box.onclick = () => box.close();
   document.body.append(box);
   document.querySelectorAll('.shot img').forEach(img => {
+    if (img.closest('a')) return;
     img.tabIndex = 0;
     img.setAttribute('role', 'button');
     img.onclick = () => {
@@ -28,6 +30,198 @@
       e.preventDefault();
       img.onclick();
     };
+  });
+
+  /* ---- menus ---- */
+  const menus = [...document.querySelectorAll('.menu')],
+    burger = document.querySelector('.burger'),
+    wide = matchMedia('(min-width: 941px)'),
+    hover = matchMedia('(hover: hover)');
+  const closeMenus = keep => menus.forEach(m => m !== keep && (m.open = false));
+  menus.forEach(m => {
+    // once one menu is open, pointing at another opens that one
+    m.addEventListener('pointerenter', () => {
+      if (!wide.matches || !hover.matches || m.open || !menus.some(x => x.open)) return;
+      closeMenus(m);
+      m.open = true;
+    });
+    m.addEventListener('click', e => {
+      if (!e.target.closest('a')) return;
+      closeMenus();
+      showNav(false);
+    });
+  });
+  const showNav = on => {
+    root.classList.toggle('open-nav', on);
+    burger.setAttribute('aria-expanded', on);
+  };
+  burger.onclick = () => showNav(!root.classList.contains('open-nav'));
+  wide.addEventListener('change', () => (showNav(false), closeMenus()));
+  addEventListener('click', e => {
+    if (wide.matches && !e.target.closest('.menu')) closeMenus();
+  });
+  document.querySelector('#nav').addEventListener('focusout', e => {
+    if (wide.matches && e.relatedTarget && !e.relatedTarget.closest('#nav')) closeMenus();
+  });
+  addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    const open = menus.find(m => m.open);
+    if (open) {
+      open.open = false;
+      open.firstElementChild.focus();
+    } else showNav(false);
+  });
+
+  /* ---- search ---- */
+  const find = document.querySelector('.find'),
+    sheet = document.querySelector('.find use').getAttribute('href').split('#')[0],
+    sbox = document.createElement('dialog');
+  if (!/Mac|iPhone|iPad/.test(navigator.platform)) find.querySelector('kbd').textContent = 'Ctrl K';
+  sbox.className = 'search';
+  sbox.setAttribute('aria-label', 'Search the docs');
+  sbox.innerHTML =
+    '<input type="search" placeholder="Search pages, blocks and templates" aria-label="Search" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="found"><ul id="found" role="listbox"></ul>';
+  document.body.append(sbox);
+  const input = sbox.firstChild,
+    list = sbox.lastChild;
+  let at = 0;
+  const mark = i => {
+    const links = [...list.querySelectorAll('a')];
+    if (!links.length) return;
+    at = (i + links.length) % links.length;
+    links.forEach((a, k) => {
+      a.classList.toggle('on', k === at);
+      a.setAttribute('aria-selected', k === at);
+    });
+    input.setAttribute('aria-activedescendant', links[at].id);
+    links[at].scrollIntoView({ block: 'nearest' });
+  };
+  const search = () => {
+    const words = input.value.toLowerCase().split(/\s+/).filter(Boolean),
+      rows = window.EDDY_SEARCH || [];
+    const score = ([name, where, , , text]) => {
+      const n = name.toLowerCase(),
+        all = `${n} ${where} ${text}`.toLowerCase();
+      if (!words.every(w => all.includes(w))) return 0;
+      const base = words.reduce((s, w) => s + (n === w ? 12 : n.startsWith(w) ? 8 : n.includes(' ' + w) ? 6 : n.includes(w) ? 4 : 1), 0);
+      return base + (where === 'Template' ? 0 : 0.5);
+    };
+    const hits = words.length
+      ? rows
+          .map(r => [score(r), r])
+          .filter(h => h[0])
+          .sort((a, b) => b[0] - a[0])
+          .slice(0, 30)
+          .map(h => h[1])
+      : rows.filter(r => r[1] === 'Page');
+    list.replaceChildren(
+      ...hits.map(([name, where, href, ic], i) => {
+        const li = document.createElement('li'),
+          a = document.createElement('a');
+        a.href = href;
+        a.id = 'hit' + i;
+        a.setAttribute('role', 'option');
+        if (where === 'Template') a.target = '_blank';
+        a.innerHTML = `<svg class="ic" aria-hidden="true"><use href="${sheet}#${ic}"/></svg><span></span><small></small>`;
+        a.children[1].textContent = name;
+        a.children[2].textContent = where === 'Page' ? '' : where;
+        a.onclick = () => sbox.close();
+        a.onpointermove = () => i !== at && mark(i);
+        li.append(a);
+        return li;
+      })
+    );
+    if (!hits.length) {
+      const p = document.createElement('p');
+      p.textContent = window.EDDY_SEARCH ? 'Nothing found. Try one word.' : 'Loading…';
+      list.append(p);
+    }
+    mark(0);
+  };
+  const openSearch = () => {
+    if (sbox.open) return;
+    closeMenus();
+    if (!window.EDDY_SEARCH && !find.dataset.asked) {
+      find.dataset.asked = 1;
+      document.head.append(Object.assign(document.createElement('script'), { src: find.dataset.search, onload: search }));
+    }
+    sbox.showModal();
+    input.select();
+    search();
+  };
+  find.onclick = openSearch;
+  input.oninput = search;
+  input.onkeydown = e => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      mark(at + (e.key === 'ArrowDown' ? 1 : -1));
+    } else if (e.key === 'Enter') list.querySelector('a.on')?.click();
+  };
+  sbox.onclick = e => e.target === sbox && sbox.close();
+  addEventListener('keydown', e => {
+    const typing = e.target.closest?.('input, textarea, select');
+    if ((e.key.toLowerCase() === 'k' && (e.metaKey || e.ctrlKey)) || (e.key === '/' && !typing)) {
+      e.preventDefault();
+      openSearch();
+    }
+  });
+
+  /* ---- copy a listing ---- */
+  document.querySelectorAll('.code').forEach(c => {
+    const b = Object.assign(document.createElement('button'), { type: 'button', className: 'copy' });
+    const draw = (ic, label) => {
+      b.innerHTML = `<svg class="ic" aria-hidden="true"><use href="${sheet}#${ic}"/></svg>`;
+      b.setAttribute('aria-label', label);
+    };
+    draw('copy', 'Copy');
+    b.onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(c.querySelector('pre').textContent);
+      } catch {
+        return draw('copy', 'Copying is blocked: select the text instead');
+      }
+      b.classList.add('ok');
+      draw('check', 'Copied');
+      setTimeout(() => (b.classList.remove('ok'), draw('copy', 'Copy')), 1500);
+    };
+    c.append(b);
+  });
+
+  /* ---- where the reader is ---- */
+  const marks = [...document.querySelectorAll('.toc a')].map(a => [a, document.getElementById(a.hash.slice(1))]);
+  if (marks.length) {
+    let queued = 0;
+    const here = () => {
+      queued = 0;
+      const end = innerHeight + scrollY >= document.body.scrollHeight - 4;
+      const now = end ? marks.at(-1) : marks.findLast(([, s]) => s.getBoundingClientRect().top < 140) || marks[0];
+      for (const m of marks) m === now ? m[0].setAttribute('aria-current', 'true') : m[0].removeAttribute('aria-current');
+    };
+    addEventListener('scroll', () => (queued ||= requestAnimationFrame(here)), { passive: true });
+    here();
+  }
+
+  /* ---- recordings: a still until the reader reaches it ---- */
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  document.querySelectorAll('.shot.clip').forEach(fig => {
+    const imgs = [...fig.querySelectorAll('img[data-clip]')];
+    let choice = null;
+    const play = on => {
+      if (fig.classList.contains('playing') === on) return;
+      fig.classList.toggle('playing', on);
+      for (const i of imgs) {
+        i.dataset.still ||= i.getAttribute('src');
+        i.src = on ? i.dataset.clip : i.dataset.still;
+      }
+    };
+    fig.querySelector('.play').onclick = () => play((choice = !fig.classList.contains('playing')));
+    if (fig.closest('a')) {
+      const card = fig.closest('a');
+      card.addEventListener('pointerenter', () => !calm.matches && play(true));
+      card.addEventListener('pointerleave', () => play(false));
+      return;
+    }
+    new IntersectionObserver(e => play(choice ?? (e.at(-1).isIntersecting && !calm.matches)), { threshold: 0.35 }).observe(fig);
   });
 
   /* ---- live figures ---- */

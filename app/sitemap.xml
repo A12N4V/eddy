@@ -1,9 +1,45 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://a12n4v.github.io/eddy/</loc></url>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://a12n4v.github.io/eddy/</loc></url>
   <url><loc>https://a12n4v.github.io/eddy/docs/</loc></url>
   <url><loc>https://a12n4v.github.io/eddy/docs/interface.html</loc></url>
   <url><loc>https://a12n4v.github.io/eddy/docs/tutorials.html</loc></url>
-  <url><loc>https://a12n4v.github.io/eddy/docs/theory.html</loc></url>
+  <url><loc>https://a12n4v.github.io/eddy/docs/tutorial-growth.html</loc></url>
+  <url><loc>https://a12n4v.github.io/eddy/docs/tutorial-causal.html</loc></url>
+  <url><loc>https://a12n4v.github.io/eddy/docs/tutorial-stockroom.html</loc></url>
+  <url><loc>https://a12n4v.github.io/eddy/docs/tutorial-chain.html</loc></url>
+  <url><loc>https://a12n4v.github.io/eddy/docs/tutorial-cash.html</loc></url>
+  <url><loc>https://a12n4v.github.io/eddy/docs/tutorial-adoption.html</loc></url>
+  <url><loc>https://a12n4v.github.io/eddy/docs/tutorial-helpdesk.html</loc></url>
+  <url><loc>https://a12n4v.github.io/eddy/docs/tutorial-subscriptions.html</loc></url>
+  <url><loc>https://a12n4v.github.io/eddy/docs/tutorial-project.html</loc></url>
+  <url><loc>https://a12n4v.github.io/eddy/docs/tutorial-overload.html</loc></url>
+  <url><loc>https://a12n4v.github.io/eddy/docs/tutorial-learning.html</loc></url>
+  <url><loc>https://a12n4v.github.io/eddy/docs/tutorial-dose.html</loc></url>
+  <url><loc>https://a12n4v.github.io/eddy/docs/tutorial-epidemic.html</loc></url>
+  <url><loc>https://a12n4v.github.io/eddy/docs/tutorial-chance.html</loc></url>
+  <url><loc>https://a12n4v.github.io/eddy/docs/tutorial-contagion.html</loc></url>
+  <url><loc>https://a12n4v.github.io/eddy/docs/tutorial-neuron.html</loc></url>
+  <url><loc>https://a12n4v.github.io/eddy/docs/tutorial-decision.html</loc></url>
+  <url><loc>https://a12n4v.github.io/eddy/docs/tutorial-thermostat.html</loc></url>
+  <url><loc>https://a12n4v.github.io/eddy/docs/tutorial-resonance.html</loc></url>
+  <url><loc>https://a12n4v.github.io/eddy/docs/tutorial-cruise.html</loc></url>
+  <url><loc>https://a12n4v.github.io/eddy/docs/tutorial-doubling.html</loc></url>
+  <url><loc>https://a12n4v.github.io/eddy/docs/tutorial-butterfly.html</loc></url>
+  <url><loc>https://a12n4v.github.io/eddy/docs/tutorial-sync.html</loc></url>
+  <url><loc>https://a12n4v.github.io/eddy/docs/tutorial-fishery.html</loc></url>
+  <url><loc>https://a12n4v.github.io/eddy/docs/tutorial-patterns.html</loc></url>
+  <url><loc>https://a12n4v.github.io/eddy/docs/tutorial-lynx.html</loc></url>
+  <url><loc>https://a12n4v.github.io/eddy/docs/tutorial-predator.html</loc></url>
+  <url><loc>https://a12n4v.github.io/eddy/docs/tutorial-climate.html</loc></url>
+  <url><loc>https://a12n4v.github.io/eddy/docs/tutorial-arms.html</loc></url>
+  <url><loc>https://a12n4v.github.io/eddy/docs/tutorial-market.html</loc></url>
+  <url><loc>https://a12n4v.github.io/eddy/docs/tutorial-opinion.html</loc></url>
   <url><loc>https://a12n4v.github.io/eddy/docs/blocks.html</loc></url>
+  <url><loc>https://a12n4v.github.io/eddy/docs/theory.html</loc></url>
+  <url><loc>https://a12n4v.github.io/eddy/docs/equations.html</loc></url>
+  <url><loc>https://a12n4v.github.io/eddy/docs/engine.html</loc></url>
   <url><loc>https://a12n4v.github.io/eddy/docs/files.html</loc></url>
+  <url><loc>https://a12n4v.github.io/eddy/docs/mcp.html</loc></url>
+  <url><loc>https://a12n4v.github.io/eddy/docs/templates.html</loc></url>
 </urlset>

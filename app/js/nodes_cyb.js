@@ -283,7 +283,7 @@
     },
     samples: n => Array.from(E.getRt(n).o),
     sampleName: 'opinion',
-    badge: (n, rt) => (rt.stat.cl || 0) + ' camps',
+    badge: (n, rt) => (rt.stat.cl || 0) + (rt.stat.cl === 1 ? ' camp' : ' camps'),
     actions: [
       {
         label: 'SHUFFLE OPINIONS',
@@ -347,16 +347,10 @@
       ctx.rotate(-Math.PI / 2);
       R.text(ctx, 'opinion', 0, 0, 8.5, { a: 'center', c: '#555' });
       ctx.restore();
-      R.text(ctx, 'time → (last 30 s)', L, h - 12, 8.5, { c: '#555' });
-      const s = rt.stat;
-      R.text(
-        ctx,
-        `${s.cl || 0} camps · sd ${E.fmt(s.sd || 0)} · ε ${E.fmt(+n.props.eps)} (≈ ${Math.max(1, Math.floor(1 / (2 * +n.props.eps)))} expected)`,
-        w - 6,
-        h - 12,
-        8.5,
-        { a: 'right', w: 700 }
-      );
+      const note = `sd ${E.fmt(rt.stat.sd || 0)} · ε ${E.fmt(+n.props.eps)} (≈ ${Math.max(1, Math.floor(1 / (2 * +n.props.eps)))} expected)`;
+      // monospace: 0.62 em a character; the axis note gives way when the node is narrow
+      if (w - 6 - L > (note.length + 14) * 8.5 * 0.62) R.text(ctx, 'last 30 s →', L, h - 12, 8.5, { c: '#555' });
+      R.text(ctx, note, w - 6, h - 12, 8.5, { a: 'right', w: 700 });
     }
   });
 })();

@@ -28,7 +28,7 @@ x(t+1) = f(x(t))      steps</pre>
 </tbody></table></div>
 <p><b>To find the type of a loop</b>, count its negative links. An even number makes it reinforcing, an odd number balancing. Reinforcing does not mean good, and balancing does not mean stable.</p>
 <p>{{open Logistic growth}} {{open Bass diffusion}}</p>
-<p class="src">Sterman, <i>Business Dynamics</i>, ch. 5–9. Try it: <a href="tutorials.html#growth">your first model</a>.</p>
+<p class="src">Sterman, <i>Business Dynamics</i>, ch. 5–9. Try it: <a href="tutorial-growth.html">your first model</a>.</p>
 </div></section>
 
 <section class="mod" id="delay"><header><h2>Delay</h2><p>Why good corrections overshoot.</p></header><div class="body">
@@ -40,7 +40,7 @@ x(t+1) = f(x(t))      steps</pre>
 <p>In a supply chain, each firm adds its own delay and the swings grow from firm to firm. If a firm forecasts with an average of the last p periods and waits L periods for goods, the variance of its orders is larger than that of its demand by at least</p>
 <pre class="eq">1 + 2L/p + 2L²/p²</pre>
 <p>{{open Goal seeking with delay}} {{open Beer distribution game}}</p>
-<p class="src">Sterman, ch. 11 and 17. Chen, Drezner, Ryan and Simchi-Levi, <i>Management Science</i> (2000). Try it: <a href="tutorials.html#stockroom">the stockroom</a>.</p>
+<p class="src">Sterman, ch. 11 and 17. Chen, Drezner, Ryan and Simchi-Levi, <i>Management Science</i> (2000). Try it: <a href="tutorial-stockroom.html">the stockroom</a>.</p>
 </div></section>
 
 <section class="mod" id="control"><header><h2>Control</h2><p>Hold a system where you want it.</p></header><div class="body">
@@ -56,7 +56,7 @@ x(t+1) = f(x(t))      steps</pre>
 <pre class="eq">variety of outcomes ≥ variety of disturbances / variety of responses</pre>
 <p>Conant and Ashby added that the simplest best regulator of a system behaves as a <b>model</b> of it. That is a reason to build models at all.</p>
 <p>{{open Thermostat: relay vs PID}} {{open PID loop with dead time}}</p>
-<p class="src">Ashby, <i>An Introduction to Cybernetics</i>, ch. 11. Wiener, <i>Cybernetics</i>, ch. 4. Conant and Ashby (1970). Try it: <a href="tutorials.html#thermostat">a slow sensor</a>.</p>
+<p class="src">Ashby, <i>An Introduction to Cybernetics</i>, ch. 11. Wiener, <i>Cybernetics</i>, ch. 4. Conant and Ashby (1970). Try it: <a href="tutorial-thermostat.html">a slow sensor</a>.</p>
 </div></section>
 
 <section class="mod" id="tipping"><header><h2>Tipping points</h2><p>Small change, new behaviour.</p></header><div class="body">
@@ -71,7 +71,7 @@ x(t+1) = f(x(t))      steps</pre>
 <h3>Early warning</h3>
 <p>Near a fold a system recovers ever more slowly from small shocks. With recovery rate λ and noise σ, its variance grows as σ²/2λ, and each value looks more like the one before. The signal has limits: it can miss a sudden shock, and it can appear without any tipping point.</p>
 <p>{{open Ice–albedo tipping point}} {{open Pitchfork bifurcation}} {{open Hopf: Brusselator}}</p>
-<p class="src">Strogatz, ch. 3 and 8. Scheffer et al., <i>Nature</i> (2009). Try it: <a href="tutorials.html#overload">a service that cannot recover</a>.</p>
+<p class="src">Strogatz, ch. 3 and 8. Scheffer et al., <i>Nature</i> (2009). Try it: <a href="tutorial-overload.html">a service that cannot recover</a>.</p>
 </div></section>
 
 <section class="mod" id="chaos"><header><h2>Chaos</h2><p>Fixed rules, no long forecast.</p></header><div class="body">
@@ -85,7 +85,7 @@ x(t+1) = f(x(t))      steps</pre>
 <p>One value splits into 2, then 4, then 8, ever sooner. The gaps between splits shrink by a factor that tends to 4.669, the same for a whole class of maps. Chaos begins near r = 3.57.</p>
 <p>A forecast of one path fails, but the shape of the attractor and its averages can still be known. That is the difference between weather and climate.</p>
 <p>{{open Lorenz in 3D}} {{open Logistic map}} {{open Reservoir computer forecasts Lorenz}}</p>
-<p class="src">Lorenz (1963). Feigenbaum (1978). Strogatz, ch. 9–10. Try it: <a href="tutorials.html#butterfly">two skies</a>.</p>
+<p class="src">Lorenz (1963). Feigenbaum (1978). Strogatz, ch. 9–10. Try it: <a href="tutorial-butterfly.html">two skies</a>.</p>
 </div></section>
 
 <section class="mod" id="networks"><header><h2>Networks</h2><p>The pattern of links.</p></header><div class="body">
@@ -100,7 +100,7 @@ x(t+1) = f(x(t))      steps</pre>
 <h3>Large is not always stable</h3>
 <p>May showed that a random community of n species, with a share C of them linked at strength σ, is stable only if σ√(nC) is below the self-limiting of each species. Real communities last because their links are not random.</p>
 <p>{{open SIS epidemic on scale-free}} {{open Voter model on grid}}</p>
-<p class="src">Watts and Strogatz (1998). Barabási and Albert (1999). May (1972). Clauset, Shalizi and Newman (2009). Try it: <a href="tutorials.html#contagion">two networks</a>.</p>
+<p class="src">Watts and Strogatz (1998). Barabási and Albert (1999). May (1972). Clauset, Shalizi and Newman (2009). Try it: <a href="tutorial-contagion.html">two networks</a>.</p>
 </div></section>
 
 <section class="mod" id="emergence"><header><h2>Order from many parts</h2><p>Nobody is in charge.</p></header><div class="body">
@@ -125,7 +125,7 @@ x(t+1) = f(x(t))      steps</pre>
 <p>The formulas assume that everyone meets everyone. Age, homes, travel and changing behaviour all move the numbers, which is why EDDY also has versions by age, by agent and by network.</p>
 <p>Products spread in much the same way, with one more route: some people buy without having met a user. That is the Bass model.</p>
 <p>{{open One epidemic, three kinds of model}} {{open Epidemic by age, with hospitals}}</p>
-<p class="src">Kermack and McKendrick (1927). Bass (1969). Sterman, ch. 9. Try it: <a href="tutorials.html#epidemic">a lockdown</a>.</p>
+<p class="src">Kermack and McKendrick (1927). Bass (1969). Sterman, ch. 9. Try it: <a href="tutorial-epidemic.html">a lockdown</a>.</p>
 </div></section>
 
 <section class="mod" id="queues"><header><h2>Queues</h2><p>Why the last bit of capacity costs so much.</p></header><div class="body">
@@ -135,7 +135,7 @@ x(t+1) = f(x(t))      steps</pre>
 <p>A team planned to be 100% busy has an endless queue. Spare time is what absorbs chance.</p>
 <p><b>Little's law</b> holds for almost any steady queue: the number in the system equals the arrival rate times the time spent in it. With 20 open tasks and 4 finished a week, a new task takes 5 weeks. To finish sooner, start less.</p>
 <p>{{open Contact centre staffing}} {{open Staffing at the lowest cost}}</p>
-<p class="src">Erlang (1917). Little (1961). Try it: <a href="tutorials.html#helpdesk">the help desk</a>.</p>
+<p class="src">Erlang (1917). Little (1961). Try it: <a href="tutorial-helpdesk.html">the help desk</a>.</p>
 </div></section>
 
 <section class="mod" id="strategy"><header><h2>Strategy</h2><p>When the parts think.</p></header><div class="body">
@@ -195,7 +195,7 @@ x(t+1) = f(x(t))      steps</pre>
 </ol>
 <p>Information is often the cheapest strong one. It adds a loop that was not there.</p>
 <p>{{open Limits to growth}} {{open Shifting the burden}} {{open Brooks’ law}}</p>
-<p class="src">Senge, <i>The Fifth Discipline</i> (1990). Meadows, <i>Leverage Points</i> (1999). Try it: <a href="tutorials.html#causal">map a stubborn problem</a>.</p>
+<p class="src">Senge, <i>The Fifth Discipline</i> (1990). Meadows, <i>Leverage Points</i> (1999). Try it: <a href="tutorial-causal.html">map a stubborn problem</a>.</p>
 </div></section>
 
 <section class="mod" id="fitting"><header><h2>Models and data</h2><p>What a good fit does and does not show.</p></header><div class="body">
@@ -207,7 +207,7 @@ x(t+1) = f(x(t))      steps</pre>
 </ul>
 <p>A model that passes is not true. It is not yet refuted, for this use. Sterman's tests go beyond the curve: do the units agree, does each equation make sense at extremes, does the behaviour come from the right loops, does the advice hold when the unsure values move?</p>
 <p>{{open Lynx and hare: fitted to data}}</p>
-<p class="src">Sterman, ch. 21. Burnham and Anderson, <i>Model Selection and Multimodel Inference</i> (2002). Try it: <a href="tutorials.html#lynx">lynx and hare</a>.</p>
+<p class="src">Sterman, ch. 21. Burnham and Anderson, <i>Model Selection and Multimodel Inference</i> (2002). Try it: <a href="tutorial-lynx.html">lynx and hare</a>.</p>
 </div></section>
 
 <section class="mod" id="method"><header><h2>How to build a model</h2><p>From a question to an answer you can defend.</p></header><div class="body">

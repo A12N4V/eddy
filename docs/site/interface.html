@@ -22,6 +22,7 @@
 <tr><td>Move without snapping</td><td>Hold <kbd>alt</kbd> while you drag</td></tr>
 <tr><td>Resize</td><td>Select the block and drag its bottom right corner</td></tr>
 </tbody></table></div>
+{{shot do-build|Double-click to add a stock, then drag from its dot to add a graph that is already linked|Double-click, type a name, press enter. Drag from the dot to add the next block already linked.|}}
 <h3>What a link means</h3>
 <ul>
 <li>A <b>double line</b> is a flow of material into or out of a stock.</li>
@@ -31,6 +32,7 @@
 </ul>
 <p>Select a link and press <kbd>+</kbd>, <kbd>−</kbd>, <kbd>0</kbd> or <kbd>D</kbd> to set its sign, clear it, or mark a delay.</p>
 <p>The circles marked <b>R</b> and <b>B</b> are feedback loops: reinforcing and balancing. EDDY finds and labels them for you.</p>
+{{shot do-loops|Clicking a loop in the Inspect panel lights it up on the canvas|Click a loop in <b>Inspect</b> to light it up on the canvas.|}}
 </div></section>
 
 <section class="mod" id="add"><header><h2>Add</h2><p>The list of blocks.</p></header><div class="body">
@@ -45,7 +47,7 @@
 <li><a href="blocks.html#views"><b>Views</b></a>: the graph.</li>
 <li><a href="blocks.html#notation"><b>Notation</b></a>: notes, frames and maths.</li>
 </ul>
-</div>{{shot panel-add|The Add panel with a filter box and the groups of blocks||panel}}</div>
+</div>{{shot panel-add|The Add panel with a filter box and the groups of blocks||narrow}}</div>
 </div></section>
 
 <section class="mod" id="inspect"><header><h2>Inspect</h2><p>One block, or the whole model.</p></header><div class="body">
@@ -60,7 +62,7 @@
 <li><b>Actions</b>: run it alone, enlarge it, save a figure, a video or a CSV, duplicate, or read its theory.</li>
 </ul>
 <p>Select several blocks to make a <b>submodel</b> or a <b>frame</b>, or to export them as one figure.</p>
-</div>{{shot panel-node|The Inspect panel for a flow: name, equation, where it comes from and goes to, inputs, outputs and connections||panel}}</div>
+</div>{{shot panel-node|The Inspect panel for a flow: name, equation, where it comes from and goes to, inputs, outputs and connections||narrow}}</div>
 <h3>With nothing selected</h3>
 <div class="split"><div>
 <p>The panel shows the settings of the model.</p>
@@ -74,14 +76,14 @@
 <li><b>Feedback loops</b>: every loop. Click one to light it up on the canvas.</li>
 <li><b>Equations</b>: the whole model as text.</li>
 </ul>
-</div>{{shot panel-model|The Inspect panel for the model: simulation settings, display settings and the list of feedback loops||panel}}</div>
+</div>{{shot panel-model|The Inspect panel for the model: simulation settings, display settings and the list of feedback loops||narrow}}</div>
 </div></section>
 
 <section class="mod" id="outline"><header><h2>Outline</h2><p>The model as a list.</p></header><div class="body">
 <div class="split"><div>
 <p>All blocks by kind, with their current values. Click one to go to it. Use the outline when a model is too large to see at once.</p>
 <p>From the keyboard, <kbd>]</kbd> and <kbd>[</kbd> step through the blocks and <kbd>Enter</kbd> opens the inspector.</p>
-</div>{{shot panel-outline|The Outline panel listing the blocks of the model||panel}}</div>
+</div>{{shot panel-outline|The Outline panel listing the blocks of the model||narrow}}</div>
 </div></section>
 
 <section class="mod" id="graph"><header><h2>Graph</h2><p>One block draws every model.</p></header><div class="body">
@@ -97,7 +99,7 @@
 <tr><td>Matrix, influence map, scenarios</td><td>The structure of the model and its compared runs</td></tr>
 </tbody></table></div>
 <p>Move over a curve to read it. Scroll to zoom, drag to pan, double-click to reset. You can limit the series, set a time window, use a log axis and add observed data as dots.</p>
-</div>{{shot panel-graph|The Inspect panel for a graph: view, series, time window, axis and observed data||panel}}</div>
+</div>{{shot panel-graph|The Inspect panel for a graph: view, series, time window, axis and observed data||narrow}}</div>
 <h3 id="calculator">Calculator</h3>
 <p>A graph is also a graphing calculator. Write one expression per line:</p>
 <pre><code>y = x^2                     a function
@@ -120,21 +122,21 @@ y1 ~ m x1 + b               a fit to the table</code></pre>
 <li><b>Strength</b> nudges each element in test runs and records how far the others move.</li>
 <li><b>Elements</b> is a table of every element, its role, owner and status.</li>
 </ul>
-</div>{{shot panel-map|The Map panel with the counts of elements, links and loops, trace, targets and scenarios||panel}}</div>
+</div>{{shot panel-map|The Map panel with the counts of elements, links and loops, trace, targets and scenarios||narrow}}</div>
 <h3 id="scenarios">Scenarios</h3>
 <p>Set the sliders and press <b>Save current</b>. Do it again for the next case. Then run them all from time 0 and compare them in one graph. A scenario can also replace an equation or switch an element off. If parameters have an uncertainty, set <b>runs each</b> above 1 and each scenario gets a range as well as a line.</p>
 <h3 id="best">Find the best</h3>
 <div class="split"><div>
 <p>State a goal, such as <code>mean(cost)</code> as small as possible. Add limits, one per line, such as <code>mean(desk_waiting) &lt;= 1</code>. Tick the parameters that may change, and press <b>Search</b>.</p>
 <p>If the model has chance in it, the limits must hold in the share of runs you ask for. The winner is then tested on new runs that the search did not see.</p>
-<p>Try it in <a href="tutorials.html#helpdesk">the help desk tutorial</a>.</p>
-</div>{{shot panel-best|The Find the best section: goal, limits, runs per choice and the parameters that may change||panel}}</div>
+<p>Try it in <a href="tutorial-helpdesk.html">the help desk tutorial</a>.</p>
+</div>{{shot panel-best|The Find the best section: goal, limits, runs per choice and the parameters that may change||narrow}}</div>
 <h3 id="fit">Fit to data</h3>
 <div class="split"><div>
 <p>Load a CSV with time in the first column and one series in each other column. Say what each column measures, tick what the data should decide, and press <b>Fit</b>.</p>
 <p>Each value comes back with a 95% range, or with a warning when the data does not settle it. <b>Hold back</b> keeps the last part of the data out of the fit, to test the prediction.</p>
-<p>Try it in <a href="tutorials.html#lynx">the lynx and hare tutorial</a>.</p>
-</div>{{shot panel-fit|The Fit to data section: pasted data, what each column measures and the parameters to fit||panel}}</div>
+<p>Try it in <a href="tutorial-lynx.html">the lynx and hare tutorial</a>.</p>
+</div>{{shot panel-fit|The Fit to data section: pasted data, what each column measures and the parameters to fit||narrow}}</div>
 </div></section>
 
 <section class="mod" id="submodels"><header><h2>Submodels</h2><p>Build a part once, use it many times.</p></header><div class="body">
@@ -147,7 +149,8 @@ y1 ~ m x1 + b               a fit to the table</code></pre>
 <li><b>Make separate</b> cuts a copy loose. <b>Ungroup</b> puts the blocks back on the canvas.</li>
 </ul>
 <p>Read a value inside a copy by joining the names: <code>retailer_orders</code>.</p>
-</div>{{shot panel-sub|The Inspect panel for a submodel copy: its inputs, starting values and replaced equations||panel}}</div>
+</div>{{shot panel-sub|The Inspect panel for a submodel copy: its inputs, starting values and replaced equations||narrow}}</div>
+{{shot do-sub|Double-clicking the retailer block opens the submodel that all four firms share|Double-click a copy to open the part that all four firms share.|}}
 </div></section>
 
 <section class="mod" id="review"><header><h2>Review</h2><p>Comments, versions and sharing.</p></header><div class="body">
@@ -160,21 +163,21 @@ y1 ~ m x1 + b               a fit to the table</code></pre>
 <li><b>Combine with a file</b> merges a colleague's copy. When both of you changed the same thing, you choose.</li>
 </ul>
 <p>There is no server, so there are no accounts and no live editing.</p>
-</div>{{shot panel-review|The Review panel with comments, versions and sharing||panel}}</div>
+</div>{{shot panel-review|The Review panel with comments, versions and sharing||narrow}}</div>
 </div></section>
 
 <section class="mod" id="theory"><header><h2>Theory</h2><p>What the selected block means.</p></header><div class="body">
 <div class="split"><div>
 <p>Select a block and open Theory to read the idea, the equation, how to read its picture, something to try, and a source. Open <b>Math formulation</b> for the full equations.</p>
 <p>With nothing selected, the panel shows the main ideas of complexity. The <b>Docs</b> link at the top right brings you to this site. The <a href="theory.html">theory page</a> tells the longer story.</p>
-</div>{{shot panel-theory|The Theory panel for a flow, with its idea, equation and a figure||panel}}</div>
+</div>{{shot panel-theory|The Theory panel for a flow, with its idea, equation and a figure||narrow}}</div>
 </div></section>
 
 <section class="mod" id="templates"><header><h2>Templates</h2><p>Worked models to run and take apart.</p></header><div class="body">
 <div class="split"><div>
 <p>Search by name or idea, or choose a subject. Opening a template replaces the canvas. <kbd>⌘Z</kbd> brings your own model back.</p>
-<p>The <a href="files.html#templates">full list</a> has a link to each one.</p>
-</div>{{shot templates|The Templates panel with a search box, subjects and previews||panel}}</div>
+<p>The <a href="templates.html">full list</a> has a link to each one.</p>
+</div>{{shot templates|The Templates panel with a search box, subjects and previews||narrow}}</div>
 </div></section>
 
 <section class="mod" id="figures"><header><h2>Figures</h2><p>Pictures for papers and slides.</p></header><div class="body">

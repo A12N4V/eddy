@@ -302,7 +302,7 @@
         log(rt);
       }
     },
-    badge: (n, rt) => 'n=' + rt.t,
+    badge: (n, rt) => 'n=' + +rt.t.toFixed(3),
     draw: (ctx, n, rt, w, h) => drawSys(ctx, n, rt, w, h, true)
   });
 

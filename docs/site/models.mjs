@@ -1,9 +1,7 @@
 // The models built in the tutorials, as compact specs for the eddy_build tool.
 // check: what a headless run must show, so a tutorial can never promise a result the app does not give.
-const n = (key, type, x, y, props, w, h) => ({ key, type, x, y, props: { name: key, ...props }, ...(w ? { w, h } : {}) });
-const p = (key, x, y, value, min, max, more) => n(key, 'param', x, y, { value, min, max, ...more });
-const g = (x, y, w, h, props) => ({ key: 'g', type: 'graph', x, y, w, h, props: props || {} });
-const ls = (...a) => a.map(s => { const [from, to, sign] = s.split(' '); return { from, to, ...(sign ? { sign } : {}) }; });
+import { g, ls, n, p } from './spec.mjs';
+import more from './models-more.mjs';
 
 export default {
   growth: {
@@ -193,5 +191,6 @@ export default {
     links: ls('setpoint heat +', 'gain heat +', 'reading heat -', 'room reading', 'room loss +', 'outside loss -', 'room g', 'heat g', 'reading g'),
     sim: { dt: 0.05, method: 'rk4', speed: 2, T: 80 },
     check: { seconds: 40, cases: [{ set: { gain: 0.3 }, last: { room: [16.1, 16.4] } }] }
-  }
+  },
+  ...more
 };
