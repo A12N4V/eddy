@@ -163,7 +163,8 @@
               cap = room ? val(room, V, t, h, 'room') : Infinity,
               pat = patience ? val(patience, V, t, h, 'patience') : Infinity,
               on = onward ? val(onward, V, t, h, 'fraction going on') : 0,
-              next = E.doc.links
+              next = E.sub
+                .links()
                 .filter(l => l.from === n.id)
                 .map(l => E.byId(l.to))
                 .filter(b => b && b.type === 'queue')
@@ -171,7 +172,7 @@
             s.c = Math.floor(val(servers, V, t, h, 'servers'));
             // customers sent here by other queues in the step before this one
             const sent = [];
-            for (const l of E.doc.links)
+            for (const l of E.sub.links())
               if (l.to === n.id && E.byId(l.from)?.type === 'queue')
                 for (const o of V['@' + l.from]?.out || []) if (o.to === n.id) sent.push(o.t + h);
             sent.sort((a, b) => a - b);

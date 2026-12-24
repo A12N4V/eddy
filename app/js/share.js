@@ -47,9 +47,11 @@
       }));
   // the model alone: what a version keeps and what two models are compared by
   H.strip = d => {
+    d = E.sub.closed(d);
     const o = { v: d.v || E.FORMAT, title: d.title, nodes: d.nodes, links: list(d.links), sim: d.sim };
     if (list(d.scen).length) o.scen = d.scen;
     if (d.fit) o.fit = d.fit;
+    if (d.subs && Object.keys(d.subs).length) o.subs = d.subs;
     return copy(o);
   };
 
@@ -138,7 +140,7 @@
   H.restore = v => swap(full(v.doc));
   // the whole file: the model, its comments and its versions
   H.file = () => {
-    const d = Object.assign({ eddy: 1 }, E.doc, { v: E.FORMAT });
+    const d = Object.assign({ eddy: 1 }, E.sub.closed(E.doc), { v: E.FORMAT });
     delete d.hist;
     if (H.versions().length) d.versions = H.versions();
     return d;
@@ -147,7 +149,7 @@
   // ---------- compare ----------
   // props a file leaves out count as their defaults, so an old file and a new one compare fairly
   const full = d => {
-    d = E.migrate(copy(d));
+    d = E.migrate(copy(E.sub.closed(d)));
     return {
       ...d,
       nodes: list(d.nodes)
@@ -178,11 +180,17 @@
     }
     return o;
   };
+  // a submodel with every prop filled in, so old and new files compare fairly
+  const bare = q => ({
+    ...q,
+    ...(({ nodes, links }) => ({ nodes, links }))(full({ v: E.FORMAT, nodes: q.nodes, links: q.links }))
+  });
   const settings = d => {
     const o = { title: d.title };
     for (const k in d.sim || {}) if (k !== 'sdPaused') o['sim.' + k] = d.sim[k];
     for (const s of list(d.scen)) o['scenario ' + s.name] = s;
     if (d.fit) o.fit = d.fit;
+    for (const k in d.subs || {}) o['submodel ' + k] = bare(d.subs[k]);
     return o;
   };
   const PLACE = new Set(['x', 'y', 'w', 'h', 'bend']);
@@ -284,12 +292,14 @@
       if (k.startsWith('sim.')) doc.sim[k.slice(4)] = S[k];
       else if (k.startsWith('scenario ')) (doc.scen ||= []).push(S[k]);
       else if (k === 'fit') doc.fit = S[k];
+      else if (k.startsWith('submodel ')) (doc.subs ||= {})[k.slice(9)] = S[k];
     }
     // a link or flow end whose node is gone goes too
     const ids = new Set(doc.nodes.map(n => n.id));
     doc.links = res.link.filter(l => ids.has(l.from) && ids.has(l.to));
     for (const n of doc.nodes)
-      if (n.type === 'flow') for (const k of ['from', 'to']) if (n.props[k] && !ids.has(n.props[k])) n.props[k] = '';
+      if (n.type === 'flow')
+        for (const k of ['from', 'to']) if (n.props[k] && !ids.has(String(n.props[k]).split('/')[0])) n.props[k] = '';
     // comments: both sets; one that either side resolved stays resolved
     const cs = new Map();
     for (const c of [...H.cleanComments(mine.comments), ...H.cleanComments(theirs.comments)]) {
@@ -336,6 +346,7 @@
   };
   // settle one conflict the other way
   H.takeTheirs = c => {
+    E.sub.close(true);
     if (c.gone) {
       if (c.what === 'node') E.delNodes([c.id]);
       else E.doc.links = E.doc.links.filter(l => l.id !== c.id);
@@ -344,7 +355,11 @@
       if (c.key === 'title') d.title = c.theirs;
       else if (c.key === 'fit') c.theirs ? (d.fit = c.theirs) : delete d.fit;
       else if (c.key.startsWith('sim.')) d.sim[c.key.slice(4)] = c.theirs;
-      else {
+      else if (c.key.startsWith('submodel ')) {
+        const k = c.key.slice(9);
+        if (c.theirs) (d.subs ||= {})[k] = c.theirs;
+        else if (d.subs) delete d.subs[k];
+      } else {
         const rest = list(d.scen).filter(s => 'scenario ' + s.name !== c.key);
         d.scen = c.theirs ? [...rest, c.theirs] : rest;
         if (!d.scen.length) delete d.scen;
@@ -393,6 +408,7 @@
   };
   const show = v => {
     if (v === undefined || v === '') return 'nothing';
+    if (Array.isArray(v?.nodes)) return v.nodes.length + ' elements: ' + v.nodes.map(E.nameOf).join(', ').slice(0, 60);
     const s = typeof v === 'object' ? JSON.stringify(v) : String(v);
     return s.length > 70 ? s.slice(0, 68) + '…' : s;
   };

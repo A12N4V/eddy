@@ -124,7 +124,7 @@
     return go(ast);
   };
   // check the whole document; returns [{ id, msg }] for flows (and variables) whose units do not add up
-  U.check = (doc = E.doc) => {
+  U.check = (doc = { nodes: E.sub.nodes(), sim: E.doc.sim }) => {
     const env = {},
       byName = {},
       out = [];

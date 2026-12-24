@@ -69,7 +69,8 @@
     if (sd.ver === E.version) return;
     sd.ver = E.version;
     sd.err = null;
-    const els = E.doc.nodes.filter(sd.isEl);
+    const all = E.sub.nodes(), // copies of submodels taken apart into their elements
+      els = all.filter(sd.isEl);
     sd.nodes = els;
     const byName = {};
     sd.byName = byName;
@@ -111,7 +112,7 @@
     const names = Object.keys(byName).concat(sd.ext.map(q => q[0]));
     sd.names = names;
     const known = new Set([...names, 't', 'dt', 'PI', 'true', 'false', 'Infinity', 'NaN']);
-    const { find, use, done } = blocks(byName, known);
+    const { find, use, done } = blocks(byName, known, all);
     const decl = src => {
       const ids = E.astNames(E.parse(src)).ids.filter(x => !E.RESERVED.has(x) && x !== 't' && x !== 'dt');
       return ids.length ? `const {${[...new Set(ids)].join(',')}}=$V;` : '';
@@ -166,6 +167,11 @@
         rt.err = e instanceof SyntaxError ? 'syntax: ' + e.message : e.message;
       }
     }
+    for (const n of els)
+      if (n.type === 'flow')
+        for (const k of ['from', 'to'])
+          if (String(n.props[k] || '').includes('/') && !E.byId(n.props[k]))
+            E.getRt(n).err ||= `the stock this flow goes ${k} is no longer in its submodel: choose it again`;
     const cells = done();
     // topological order of auxiliaries (vars and flows); stocks and params are known
     const order = [],
@@ -225,12 +231,12 @@
   // The values of a block can be used in any equation: x when only one block has an x, and block_x always.
   // A block with a cell (equation system, queue, population) then advances with the model, step by step, in
   // live runs, sweeps and fits alike. Other blocks keep their own clock and give their present value.
-  const blocks = (byName, known) => {
+  const blocks = (byName, known, all) => {
     const table = new Map(),
       users = [];
     sd.clash = new Map();
     const offer = (n, name, q) => {
-      const own = n.label || n.props.name,
+      const own = n.virt ? n.virt.nm : n.label || n.props.name,
         pre = own ? E.ident(own) + '_' : null;
       const put = (k, bare) => {
         if (known.has(k) || E.RESERVED.has(k)) return;
@@ -243,11 +249,11 @@
         }
       };
       if (pre) put(pre + name, false);
-      put(name, true);
+      put((n.virt ? n.virt.scope : '') + name, true);
     };
-    for (const n of E.doc.nodes) {
+    for (const n of all) {
       const t = E.type(n);
-      if (!t || t.sink || sd.isEl(n) || !t.series) continue;
+      if (!t || t.sink || n.type === 'sub' || sd.isEl(n) || !t.series) continue;
       const rt = E.getRt(n);
       if (rt.unmet) rt.err = rt.unmet = null;
       rt.reads = null;
@@ -275,12 +281,12 @@
       }
     };
     const done = () => {
-      for (const n of E.doc.nodes) {
+      for (const n of all) {
         const c = !sd.isEl(n) && E.getRt(n).cell;
-        if (c && (c.always || c.ext.length)) join(n);
+        if (c && (n.virt || c.always || c.ext.length)) join(n);
       }
       sd.cells = [];
-      for (const n of E.doc.nodes) {
+      for (const n of all) {
         let rt = sd.isEl(n) ? {} : E.getRt(n);
         if (!rt.cell) continue;
         const on = joined.has(n);
@@ -821,18 +827,19 @@
 
   // ---------- loops ----------
   const loops = (E.loops = { list: [], implicit: [], hiEdges: new Set(), ver: -1, sel: -1 });
+  const top = id => String(id).split('/')[0];
   loops.edges = () => {
     const ed = [];
     const have = new Set();
-    for (const l of E.doc.links) {
+    for (const l of E.sub.links()) {
       const a = E.byId(l.from),
         b = E.byId(l.to);
-      if (!a || !b || E.type(b).sink || E.type(a).fc || E.type(b).fc) continue;
+      if (!a || !b || a.type === 'sub' || b.type === 'sub' || E.type(b).sink || E.type(a).fc || E.type(b).fc) continue;
       if (a.type === 'flow' && (a.props.to === b.id || a.props.from === b.id)) continue; // the pipe counts, once
       ed.push({ from: l.from, to: l.to, sign: l.sign === '-' ? -1 : 1 });
       have.add(l.from + '>' + l.to);
     }
-    for (const f of E.doc.nodes)
+    for (const f of E.sub.nodes())
       if (f.type === 'flow') {
         if (f.props.to && E.byId(f.props.to)) ed.push({ from: f.id, to: f.props.to, sign: 1, pipe: true });
         if (f.props.from && E.byId(f.props.from)) ed.push({ from: f.id, to: f.props.from, sign: -1, pipe: true });
@@ -885,13 +892,18 @@
           const src = giver(d);
           if (src && src !== n) add(src, n, 1);
         }
-    loops.implicit = imp.map(e => ({
-      id: 'imp' + e.from + e.to,
-      from: e.from,
-      to: e.to,
-      sign: e.sign < 0 ? '-' : '+',
-      bend: 0.08
-    }));
+    // on the canvas an element inside a copy of a submodel stands at the copy: one arrow for each pair, and none
+    // within a copy
+    const drawn = new Map(E.doc.links.map(l => [l.from + '>' + l.to, 1]));
+    loops.implicit = [];
+    for (const e of imp) {
+      const from = top(e.from),
+        to = top(e.to),
+        k = from + '>' + to;
+      if (from === to || drawn.has(k)) continue;
+      drawn.set(k, 1);
+      loops.implicit.push({ id: 'imp' + from + to, from, to, sign: e.sign < 0 ? '-' : '+', bend: 0.08 });
+    }
     return ed.concat(imp);
   };
   loops.compute = () => {
@@ -942,13 +954,19 @@
     loops.hiEdges = new Set();
     const L = loops.list[i];
     if (!L) return;
-    for (let k = 0; k < L.nodes.length; k++) loops.hiEdges.add(L.nodes[k] + '>' + L.nodes[(k + 1) % L.nodes.length]);
+    L.nodes.forEach((a, k) => {
+      const b = L.nodes[(k + 1) % L.nodes.length];
+      loops.hiEdges.add(a + '>' + b);
+      loops.hiEdges.add(top(a) + '>' + top(b));
+    });
   };
   loops.drawLabels = (ctx, vis) => {
     const seen = {};
     loops.list.forEach((L, i) => {
       const ns = L.nodes.map(E.byId).filter(Boolean);
       if (ns.length < 2 || !ns.every(vis)) return;
+      // a loop wholly inside one copy of a submodel is shown when the submodel is open, and in the loop list
+      if (loops.sel !== i && ns.every(n => n.virt && n.virt.host === ns[0].virt?.host)) return;
       if (loops.list.length > 12 && loops.sel !== i && ns.length > 4) return;
       let cx = 0,
         cy = 0;

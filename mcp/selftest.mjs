@@ -859,7 +859,118 @@ const agents = () => {
   const cell = c.rows[0].cells[0];
   ok(cell.lo < cell.hi, 'scenarios: a queue counts as random ' + JSON.stringify(c).slice(0, 300));
 };
+// submodels: a part used many times gives the numbers of the model written out in full
+const submodels = () => {
+  const N = node,
+    sim = { dt: 0.01, method: 'rk4', speed: 1, T: 50 };
+  const region = {
+    nodes: [
+      N('P', 'stock', { name: 'P', init: '10' }),
+      N('g', 'param', { name: 'g', value: 0.3, min: 0, max: 1 }),
+      N('K', 'param', { name: 'K', value: 50, min: 10, max: 300 }),
+      N('f', 'flow', { name: 'grow', eq: 'g*P*(1 - P/K)', from: '', to: 'P' })
+    ],
+    links: []
+  };
+  const copyOf = (key, set = '', of = 'region') => N(key, 'sub', { name: key, of, set });
+  const go = (nodes, subs = { region }, T = 5) => {
+    const b = build({ nodes, links: [], sim, subs });
+    return { ...b, o: run(b.doc, T, 0) };
+  };
+  // the last sample of a 5 s run is one step before its end
+  const end5 = 4.99;
+  const logistic = (P0, r, K, t) => K / (1 + (K / P0 - 1) * Math.exp(-r * t));
+
+  const two = go([
+    copyOf('a'),
+    copyOf('b', 'g = 0.6\nK = 100\nP = 5'),
+    N('t', 'var', { name: 'tot', eq: 'a_P + b_P' })
+  ]);
+  ok(!two.o.errors.length && !two.problems.length, 'submodel: ' + [...two.o.errors, ...two.problems].join(' | '));
+  close(
+    last(two.o).tot,
+    logistic(10, 0.3, 50, end5) + logistic(5, 0.6, 100, end5),
+    1e-3,
+    'submodel: two copies, own values'
+  );
+
+  // an input that reads the model outside, and the same part inside another part
+  const pair = { nodes: [N('q', 'param', { name: 'rate', value: 0.3 }), copyOf('in', 'g = rate')], links: [] };
+  const nest = go([copyOf('w', 'rate = 2*z', 'pair'), N('z', 'param', { name: 'z', value: 0.3 }), N('t', 'var', { name: 'tot', eq: 'w_in_P' })], { region, pair }); // prettier-ignore
+  ok(!nest.o.errors.length, 'nested submodel: ' + nest.o.errors.join(' | '));
+  close(last(nest.o).tot, logistic(10, 0.6, 50, end5), 1e-3, 'nested submodel: value handed down two levels');
+
+  // a flow outside, piped into a stock inside
+  const pipe = build({ nodes: [copyOf('a', 'g = 0'), N('m', 'flow', { name: 'm', eq: '2', from: '', to: 'a/P' })], links: [], sim, subs: { region } }); // prettier-ignore
+  close(last(run({ ...pipe.doc }, 5, 0)).a_P ?? NaN, 10 + 2 * end5, 1e-3, 'submodel: flow into a stock inside');
+
+  // problems are named
+  const says = (nodes, subs, re, what) => {
+    const e = go(nodes, subs).o.errors.join(' | ');
+    ok(re.test(e), `${what}: said "${e}"`);
+  };
+  says([copyOf('x', '', 'loop')], { loop: { nodes: [copyOf('y', '', 'loop')], links: [] } }, /contain itself/, 'submodel inside itself'); // prettier-ignore
+  says([copyOf('a', 'zz = 3')], { region }, /nothing called zz/, 'unknown input');
+  says([copyOf('a', '', 'gone')], { region }, /gone/, 'missing submodel');
+
+  // group, then ungroup, leaves the numbers alone; so does a trip through a file
+  const flat = build({
+    nodes: [...region.nodes, N('h', 'var', { name: 'half', eq: 'P/2' }), N('k', 'param', { name: 'other', value: 1 })],
+    links: [],
+    sim
+  });
+  const want = last(run(flat.doc, 5, 0)).half;
+  install(flat.doc);
+  const inst = E.sub.group(
+    ['P', 'g', 'K', 'f'].map(k => flat.ids[k]),
+    'town'
+  );
+  ok(E.sub.list().join() === 'town' && E.doc.nodes.length === 3, 'group: one copy in place of four parts');
+  const saved = JSON.parse(JSON.stringify(E.doc));
+  close(last(run(saved, 5, 0)).half, want, 1e-9, 'group: same numbers');
+  install(saved);
+  E.sub.open('town');
+  const closed = E.sub.closed(JSON.parse(JSON.stringify(E.doc)));
+  ok(!closed.at && closed.nodes.length === 3 && closed.subs.town.nodes.length === 4, 'a file saved while a submodel is open is whole'); // prettier-ignore
+  E.sub.close(true);
+  E.sub.ungroup(E.doc.nodes.find(n => n.type === 'sub'));
+  close(last(run(JSON.parse(JSON.stringify(E.doc)), 5, 0)).half, want, 1e-9, 'ungroup: same numbers');
+
+  // a scenario and the parameter list reach values inside a copy
+  install(build({ nodes: [copyOf('a'), copyOf('b')], links: [], sim, subs: { region } }).doc);
+  E.sd.compile();
+  E.sysmap.apply({ name: 's', over: { a_g: 0.5 }, eqs: {}, off: [] });
+  E.sd.compile();
+  ok(E.sd.byName.a_g.props.value == 0.5 && E.sd.byName.b_g.props.value == 0.3, 'scenario: sets one copy only');
+
+  // fitting reaches a value inside a copy, and leaves the other copy alone
+  const f = TOOLS.find(t => t.name === 'eddy_fit').run({
+    spec: { nodes: [copyOf('a', 'P = 5'), copyOf('b')], links: [], sim: { ...sim, dt: 0.05 }, subs: { region } },
+    csv: 'year,size\n' + Array.from({ length: 16 }, (_, t) => `${t},${logistic(5, 0.4, 50, t)}`).join('\n'),
+    map: { size: 'a_P' },
+    free: { a_g: [0, 1] }
+  });
+  close(f.values[0].value, 0.4, 1e-3, 'fit: a value inside a copy');
+  const set = Object.fromEntries(f.doc.nodes.map(n => [n.props.name, n.props.set]));
+  ok(/g = 0\.(4|39)/.test(set.a) && !/g/.test(set.b), 'fit: written to that copy only ' + JSON.stringify(set));
+
+  // the bullwhip: peaks rise up the chain, everything settles at known values
+  const { doc } = docFrom({ template: 'Supply chain from one submodel' });
+  const o = run(doc, 20, 0),
+    end = Object.fromEntries(o.nodes.flatMap(n => n.series).map(s => [s.name, s.last]));
+  const firms = ['retailer', 'wholesaler', 'distributor', 'factory'];
+  for (const f of firms) {
+    close(end[f + '_orders'], 8, 0.01, `supply chain: ${f} orders settle at demand`);
+    close(end[f + '_inventory'], 20, 0.02, `supply chain: ${f} stock back at target`);
+  }
+  const peak = firms.map(f => Math.max(...run(doc, 20, 2000).nodes.flatMap(n => n.series).find(s => s.name === f + '_orders_now').y.filter(Number.isFinite))); // prettier-ignore
+  ok(
+    peak.every((v, i) => v > (i ? peak[i - 1] : 8)),
+    'supply chain: peaks rise ' + peak.map(v => v.toFixed(2))
+  );
+};
 [
+  submodels,
   basics,
   fitting,
   function rangesA() {

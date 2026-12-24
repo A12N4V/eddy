@@ -24,6 +24,7 @@ const ORDER = [
   'nodes_cx',
   'nodes_pop',
   'nodes_ops',
+  'nodes_sub',
   'calc',
   'typeset',
   'calc3d',
@@ -150,22 +151,17 @@ const propSpec = type =>
 
 // node fields besides props that a document may carry: title, plot window, register entry, colour, paused
 const KEEP = ['label', 'vp', 'meta', 'color', 'accent', 'paused'];
-// same rules as the app's importer (ui.js io.validate) plus the link rules and an engine dry run
-const normalise = d => {
-  if (!d || !Array.isArray(d.nodes)) throw new Error('not an EDDY document: it needs a nodes array');
-  if (d.nodes.length > 2000) throw new Error(`too many nodes (${d.nodes.length}): the limit is 2000`);
-  if (Array.isArray(d.links) && d.links.length > 8000)
-    throw new Error(`too many links (${d.links.length}): the limit is 8000`);
-  d = E.migrate(Object.assign({}, d));
-  const problems = [];
-  const nodes = [];
+// nodes and links of a document or of one submodel; `at` says which, in the problems it reports
+const parts = (d, at, problems) => {
+  const nodes = [],
+    links = [];
   for (const n of d.nodes) {
     if (!n || !n.id) {
-      problems.push('a node has no id');
+      problems.push(at + 'a node has no id');
       continue;
     }
     if (!E.types[n.type]) {
-      problems.push(`node ${n.id}: unknown type "${n.type}" (see eddy_list_types)`);
+      problems.push(`${at}node ${n.id}: unknown type "${n.type}" (see eddy_list_types)`);
       continue;
     }
     const props = Object.assign(E.defaults(n.type, n.props), n.props || {}),
@@ -173,29 +169,43 @@ const normalise = d => {
       can = E.propsOf(n.type, props);
     for (const k of Object.keys(n.props || {}))
       if (!(k in can) && !['name', 'text'].includes(k))
-        problems.push(`node ${n.id} (${n.type}): prop "${k}" is not one of ${Object.keys(can).join(', ') || 'none'}`);
+        problems.push(
+          `${at}node ${n.id} (${n.type}): prop "${k}" is not one of ${Object.keys(can).join(', ') || 'none'}`
+        );
     const o = { id: String(n.id), type: n.type, x: +n.x || 0, y: +n.y || 0, w: +n.w || t.w, h: +n.h || t.h, props };
     for (const k of KEEP) if (n[k] !== undefined) o[k] = n[k];
     nodes.push(o);
   }
   const ids = new Map(nodes.map(n => [n.id, n]));
-  const links = [];
   for (const l of d.links || []) {
     const a = ids.get(l && l.from),
       b = ids.get(l && l.to);
     if (!a || !b) {
-      problems.push(`link ${l && l.from} → ${l && l.to}: missing endpoint`);
+      problems.push(`${at}link ${l && l.from} → ${l && l.to}: missing endpoint`);
       continue;
     }
     if (!E.canLink(a, b))
-      problems.push(`link ${a.id} (${a.type}) → ${b.id} (${b.type}) is not allowed by EDDY's link rules`);
+      problems.push(`${at}link ${a.id} (${a.type}) → ${b.id} (${b.type}) is not allowed by EDDY's link rules`);
     links.push(Object.assign({ id: l.id || 'l' + links.length, sign: '+', bend: 0.12, delay: false }, l));
   }
   for (const n of nodes)
     if (n.type === 'flow')
+      // an end inside a copy of a submodel ("copy/stock") is checked when the model compiles
       for (const k of ['from', 'to'])
-        if (n.props[k] && !ids.has(n.props[k]))
-          problems.push(`flow ${n.id}: props.${k} = "${n.props[k]}" is not a node id`);
+        if (n.props[k] && !ids.has(String(n.props[k]).split('/')[0]))
+          problems.push(`${at}flow ${n.id}: props.${k} = "${n.props[k]}" is not a node id`);
+  return { nodes, links };
+};
+// same rules as the app's importer (ui.js io.validate) plus the link rules and an engine dry run
+const normalise = d => {
+  d = E.sub.closed(d);
+  if (!d || !Array.isArray(d.nodes)) throw new Error('not an EDDY document: it needs a nodes array');
+  if (d.nodes.length > 2000) throw new Error(`too many nodes (${d.nodes.length}): the limit is 2000`);
+  if (Array.isArray(d.links) && d.links.length > 8000)
+    throw new Error(`too many links (${d.links.length}): the limit is 8000`);
+  d = E.migrate(Object.assign({}, d));
+  const problems = [];
+  const { nodes, links } = parts(d, '', problems);
   const doc = {
     v: E.FORMAT,
     title: d.title || 'untitled',
@@ -203,6 +213,11 @@ const normalise = d => {
     links,
     sim: Object.assign({ dt: 0.05, method: 'rk4', speed: 1 }, d.sim || {})
   };
+  const subs = Object.entries(d.subs || {}).filter(([, q]) => q && Array.isArray(q.nodes));
+  if (subs.length)
+    doc.subs = Object.fromEntries(
+      subs.map(([k, q]) => [k, { ...q, ...parts(E.migrate({ v: d.v, ...q }), `submodel ${k}: `, problems) }])
+    );
   const scen = E.sysmap.cleanScen(d.scen);
   if (scen.length) doc.scen = scen;
   const fit = E.fit.clean(d.fit);
@@ -353,21 +368,20 @@ const run = (doc, seconds, points, only) => {
 };
 
 // compact builder: nodes by key, links by key, automatic grid layout for nodes without x/y
-const build = spec => {
+const place = (list, problems, at = '') => {
   const nodes = [],
-    keyToId = {},
-    problems = [];
+    ids = {};
   let col = 0,
     row = 0;
-  for (const [i, s] of (spec.nodes || []).entries()) {
+  for (const [i, s] of (list || []).entries()) {
     const key = s.key || s.id || s.props?.name || 'n' + i;
     if (!E.defOf(s.type)) {
-      problems.push(`node ${key}: unknown type "${s.type}"`);
+      problems.push(`${at}node ${key}: unknown type "${s.type}"`);
       continue;
     }
     const t = E.defOf(s.type),
       id = 'n' + (i + 1).toString(36) + '_' + String(key).replace(/[^\w]/g, '').slice(0, 12);
-    keyToId[key] = id;
+    ids[key] = id;
     let x = s.x,
       y = s.y;
     if (x == null || y == null) {
@@ -385,12 +399,33 @@ const build = spec => {
       )
     );
   }
-  const ref = k => keyToId[k] || k;
-  for (const n of nodes)
-    if (n.type === 'flow') for (const k of ['from', 'to']) if (n.props[k]) n.props[k] = ref(n.props[k]);
-  const links = (spec.links || []).map((l, i) =>
-    Object.assign({}, l, { id: 'l' + i, from: ref(l.from), to: ref(l.to) })
-  );
+  return { nodes, ids };
+};
+const build = spec => {
+  const problems = [],
+    { nodes, ids: keyToId } = place(spec.nodes, problems),
+    subs = Object.fromEntries(
+      Object.entries(spec.subs || {}).map(([k, d]) => [k, { d, ...place(d.nodes, problems, `submodel ${k}: `) }])
+    );
+  // a key, or a path into a copy of a submodel: "north/backlog"
+  const refIn = (nodes, ids) => k => {
+    const [a, ...more] = String(k).split('/'),
+      id = ids[a] || a;
+    if (!more.length) return id;
+    const sub = subs[nodes.find(n => n.id === id)?.props.of];
+    return id + '/' + (sub ? refIn(sub.nodes, sub.ids)(more.join('/')) : more.join('/'));
+  };
+  const wire = (nodes, ids, list) => {
+    const ref = refIn(nodes, ids);
+    for (const n of nodes)
+      if (n.type === 'flow') for (const k of ['from', 'to']) if (n.props[k]) n.props[k] = ref(n.props[k]);
+    return (list || []).map((l, i) => Object.assign({}, l, { id: 'l' + i, from: ref(l.from), to: ref(l.to) }));
+  };
+  const ref = refIn(nodes, keyToId),
+    links = wire(nodes, keyToId, spec.links),
+    defs = Object.fromEntries(
+      Object.entries(subs).map(([k, q]) => [k, { nodes: q.nodes, links: wire(q.nodes, q.ids, q.d.links) }])
+    );
   const fit = spec.fit && spec.fit.of ? { ...spec.fit, of: ref(spec.fit.of) } : spec.fit;
   const comments = (spec.comments || []).map((c, i) => ({
     id: 'c' + i,
@@ -398,7 +433,7 @@ const build = spec => {
     ...c,
     node: c.node ? ref(c.node) : ''
   }));
-  const v = normalise({ title: spec.title, sim: spec.sim, scen: spec.scen, fit, comments, nodes, links });
+  const v = normalise({ title: spec.title, sim: spec.sim, scen: spec.scen, fit, comments, nodes, links, subs: defs });
   v.problems.unshift(...problems);
   v.ids = keyToId;
   return v;
@@ -543,13 +578,18 @@ const TOOLS = [
   {
     name: 'eddy_build',
     description:
-      'Build an EDDY document from a compact spec. Nodes: [{key, type, props, x?, y?, w?, h?}] (no x/y = automatic grid). Links: [{from: key, to: key, sign?: "+"|"-", delay?: bool}]. Flow props from/to may name stock keys. Returns the document and any problems (unknown types or props, links EDDY would refuse).',
+      'Build an EDDY document from a compact spec. Nodes: [{key, type, props, x?, y?, w?, h?}] (no x/y = automatic grid). Links: [{from: key, to: key, sign?: "+"|"-", delay?: bool}]. Flow props from/to may name stock keys. Parts used many times: subs {name: {nodes, links}}, and copies of them as nodes of type sub with props {name, of, set}. Returns the document and any problems (unknown types or props, links EDDY would refuse).',
     inputSchema: {
       type: 'object',
       properties: {
         title: { type: 'string' },
         nodes: { type: 'array', items: { type: 'object' } },
         links: { type: 'array', items: { type: 'object' } },
+        subs: {
+          type: 'object',
+          description:
+            'submodels: {firm: {nodes, links}}. A copy is {key, type: "sub", props: {name: "a", of: "firm", set: "input = value or equation" (one per line)}}; read its values as a_<element>; a flow end may be "copyKey/stockKey"'
+        },
         sim: {
           type: 'object',
           description: '{dt, method: rk4|euler|stiff (fast and slow rates together), speed, T, seed}'

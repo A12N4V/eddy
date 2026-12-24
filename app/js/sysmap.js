@@ -60,7 +60,7 @@
   S.analyse = () => {
     if (memo && memo.doc === E.doc && memo.ver === E.version) return memo;
     E.loops.update();
-    const nodes = E.doc.nodes.filter(isPart),
+    const nodes = E.sub.nodes().filter(isPart),
       N = nodes.length,
       idx = new Map(nodes.map((n, i) => [n.id, i])),
       out = nodes.map(() => []),
@@ -280,7 +280,7 @@
       if (off.length) c.off = off;
       return [c];
     });
-  const params = () => E.doc.nodes.filter(n => n.type === 'param' && n._nm);
+  const params = () => E.sub.nodes().filter(n => n.type === 'param' && n._nm);
   S.capture = name => {
     E.sd.compile();
     const over = Object.fromEntries(params().map(n => [n._nm, +n.props.value]));
@@ -304,15 +304,17 @@
       lost
     };
   };
-  const setOff = (n, v) => {
-    if (n.type === 'lookup') Object.assign(n.props, { input: '0', pts: `0:${v},1:${v}` });
+  const setOff = (n, v, keep) => {
+    if (keep && n.virt) E.sub.put(n, 'eq', v);
+    else if (n.type === 'lookup') Object.assign(n.props, { input: '0', pts: `0:${v},1:${v}` });
     else if (n.type === 'delay') Object.assign(n.props, { input: String(v), init: String(v) });
     else n.props.eq = String(v);
   };
-  const setEqs = u => {
+  const setEqs = (u, keep) => {
     for (const [k, v] of Object.entries(u.eqs)) {
       const n = E.sd.byName[k];
-      n.props[FIELD[n.type]] = v;
+      if (keep) E.sub.put(n, FIELD[n.type], v);
+      else n.props[FIELD[n.type]] = v;
       if (n.type === 'stock') delete u.over[k]; // an equation for the start wins over a number
     }
   };
@@ -348,16 +350,16 @@
   S.apply = sc => {
     E.sd.compile();
     const u = usable(sc);
-    setEqs(u);
+    setEqs(u, true);
     if (u.off.length) {
       E.touch();
       E.sd.compile();
       const v = heldAt(u);
-      for (const k of u.off) setOff(E.sd.byName[k], v[k]);
+      for (const k of u.off) setOff(E.sd.byName[k], v[k], true);
     }
     for (const [k, v] of Object.entries(u.over)) {
       const n = E.sd.byName[k];
-      n.type === 'param' ? (n.props.value = v) : (n.props.init = String(v));
+      E.sub.put(n, n.type === 'param' ? 'value' : 'init', n.type === 'param' ? v : String(v));
     }
     E.touch();
     return u.lost;
@@ -558,7 +560,16 @@
   const strengthKey = T => {
     E.sd.compile();
     const { dt, method, seed } = E.doc.sim;
-    return JSON.stringify([T, dt, method, seed, E.doc.nodes.filter(E.sd.isEl).map(n => [n.id, n.type, n.props])]);
+    return JSON.stringify([
+      T,
+      dt,
+      method,
+      seed,
+      E.sub
+        .nodes()
+        .filter(E.sd.isEl)
+        .map(n => [n.id, n.type, n.props])
+    ]);
   };
   const nudged = (n, f, y0) => {
     const nm = n._nm,
@@ -870,9 +881,9 @@
     const el = m => E.sd.isEl(m) && m.type !== 'param';
     return (
       E.inputs(n).find(el) ||
-      E.doc.nodes.find(m => el(m) && S.band(m)) ||
-      E.doc.nodes.find(m => m.type === 'stock') ||
-      E.doc.nodes.find(el)
+      E.sub.nodes().find(m => el(m) && S.band(m)) ||
+      E.sub.nodes().find(m => m.type === 'stock') ||
+      E.sub.nodes().find(el)
     );
   };
   E.variant('graph', 'scen', {
@@ -903,7 +914,10 @@
         E.doc.scen,
         E.doc.sim.dt,
         E.doc.sim.method,
-        E.doc.nodes.filter(E.sd.isEl).map(m => m.props)
+        E.sub
+          .nodes()
+          .filter(E.sd.isEl)
+          .map(m => m.props)
       ]);
       if (rt.key !== key) {
         rt.key = key;
@@ -1247,7 +1261,7 @@
     // scenarios
     const sc = E.doc.scen || [];
     sub('SCENARIOS', sc.length ? String(sc.length) : '');
-    if (!E.doc.nodes.some(n => n.type === 'param') || !E.doc.nodes.some(n => n.type === 'stock'))
+    if (!E.sub.nodes().some(n => n.type === 'param') || !E.sub.nodes().some(n => n.type === 'stock'))
       help('Scenarios need a stock-and-flow model with at least one Parameter node.');
     else {
       if (!sc.length)

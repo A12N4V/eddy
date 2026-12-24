@@ -24,6 +24,80 @@
   // ================= BUSINESS =================
   add(
     'BUSINESS',
+    'Supply chain from one submodel',
+    'four firms, one part, the bullwhip effect',
+    {
+      desc: 'Retailer, wholesaler, distributor and factory all run the same ordering rule, so the rule is built once, as the submodel “firm”, and used four times. Each copy takes the orders of the firm below it as its demand. A single step in customer demand then grows into a larger swing at each stage up the chain.',
+      look: 'Compare the peaks in the orders graph: each firm up the chain orders more than the one below. Double-click a firm to open the submodel and raise adjust: all four calm down at once. Or select one firm and give only that copy a different lead.',
+      facts: [
+        'In the end every firm orders exactly what customers buy (8), and every stock is back at its target (20)',
+        'Goods on order settle at demand × lead (Little’s law): 8 × 2 = 16',
+        'The peak of orders rises at every step up the chain: the bullwhip effect'
+      ],
+      source:
+        'Sterman (1989), Modeling managerial behavior; Lee, Padmanabhan & Whang (1997). Parameters illustrative, in weeks.'
+    },
+    () => {
+      const { doc, N, L, V, G } = kit({ dt: 0.05, method: 'rk4', speed: 5, T: 100 });
+      // the part: one firm
+      const p = E.tplB(),
+        X = (x, y, name, value, min, max) => P(p.N, x, y, name, value, min, max);
+      const demand = X(40, 40, 'demand', 4, 0, 20),
+        smooth = X(40, 330, 'smooth', 2, 0.5, 10),
+        target = X(40, 410, 'target', 20, 0, 60),
+        adjust = X(260, 410, 'adjust', 3, 1, 12),
+        lead = X(480, 410, 'lead', 2, 0.5, 8);
+      const seen = p.N('stock', 260, 280, { name: 'expected', init: '4' }),
+        line = p.N('stock', 420, 120, { name: 'on_order', init: '8' }),
+        inv = p.N('stock', 760, 120, { name: 'inventory', init: '20' });
+      const learn = p.F(80, 240, 'learn', '(demand - expected)/smooth', '', seen),
+        orders = p.F(240, 130, 'orders', 'max(0, expected + (target - inventory + expected*lead - on_order)/adjust)', '', line), // prettier-ignore
+        arrive = p.F(600, 130, 'arrive', 'on_order/lead', line, inv),
+        ship = p.F(940, 130, 'ship', 'demand', inv, '');
+      p.L(demand, learn);
+      p.L(smooth, learn, '-');
+      p.L(seen, orders);
+      p.L(target, orders);
+      p.L(adjust, orders, '-');
+      p.L(inv, orders, '-');
+      p.L(line, orders, '-');
+      p.L(lead, arrive, '-');
+      p.L(demand, ship);
+      doc.subs = { firm: { nodes: p.doc.nodes, links: p.doc.links } };
+      // the chain: four copies
+      const buy = V(40, 80, 'customers', '4 + 4*step(t, 5)');
+      let below = buy,
+        reads = 'customers';
+      const firms = ['retailer', 'wholesaler', 'distributor', 'factory'].map((name, i) => {
+        const n = N('sub', 240 + i * 280, 40, {
+          name,
+          of: 'firm',
+          set: `demand = ${reads}`,
+          show: 'inventory, orders'
+        });
+        L(below, n);
+        below = n;
+        reads = name + '_orders';
+        return n;
+      });
+      const o = ['retailer', 'wholesaler', 'distributor', 'factory'].map((f, i) =>
+        V(240 + i * 280, 230, f + '_orders_now', f + '_orders')
+      );
+      firms.forEach((f, i) => L(f, o[i]));
+      G(240, 320, 'Orders', 'units a week', [buy, ...o], 520, 260);
+      text(
+        N,
+        800,
+        320,
+        '# ONE PART, FOUR COPIES\nDouble-click a firm to open it.\nA change there reaches all four.\nA value set on a copy changes only that one.',
+        380,
+        120
+      );
+      return doc;
+    }
+  );
+  add(
+    'BUSINESS',
     'Contact centre staffing',
     'two linked queues, patience and cost',
     {

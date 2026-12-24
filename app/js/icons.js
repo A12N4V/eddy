@@ -87,6 +87,7 @@
     fn: '<rect x="2" y="2" width="12" height="12" rx="1"/><path d="M9.5 4.2c-1.2-.4-1.9.3-2 1.4L7 11.8M5.5 7.5h4"/>',
     symbol:
       '<path d="M8 2.5a5.5 5.5 0 1 1-5.2 3.7"/><path d="M1.6 4.6l1.3 1.7 1.8-1.2"/><path d="M6.6 6h1.6a1 1 0 0 1 0 2H6.6V6zm0 2v2.8M8.4 8l1 2.8"/>',
+    sub: '<rect x="1.5" y="2.5" width="13" height="11" rx="1"/><rect x="4" y="5" width="3" height="2.5"/><rect x="9" y="8.5" width="3" height="2.5"/><path d="M7 6.2h3.5v2.3"/>',
     stock:
       '<rect x="2" y="3.5" width="12" height="9" rx="1"/><path d="M2.6 9h10.8v2.9H2.6z" fill="currentColor" stroke="none" opacity=".55"/>',
     flow: '<path d="M1 8h3.2M11.8 8H15"/><path d="M4.2 5l7.6 6V5l-7.6 6z"/>',

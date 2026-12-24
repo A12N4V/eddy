@@ -31,7 +31,9 @@ E.touch = () => {
   E.version++;
 };
 E.uid = p => (p || 'n') + Math.random().toString(36).slice(2, 8);
-E.byId = id => E.doc.nodes.find(n => n.id === id);
+// an id with a slash is an element inside a copy of a submodel (nodes_sub.js)
+E.byId = id =>
+  E.sub && typeof id === 'string' && id.includes('/') ? E.sub.byId(id) : E.doc.nodes.find(n => n.id === id);
 E.linkById = id => E.doc.links.find(l => l.id === id);
 // ---------- families ----------
 // A family is one node type with several kinds, chosen by one prop: Graph (view) and Operator (op).
@@ -275,7 +277,7 @@ E.delNodes = ids => {
   E.doc.links = E.doc.links.filter(l => !s.has(l.from) && !s.has(l.to));
   for (const n of E.doc.nodes)
     if (n.type === 'flow') {
-      for (const k of ['from', 'to']) if (s.has(n.props[k])) n.props[k] = '';
+      for (const k of ['from', 'to']) if (s.has(String(n.props[k] || '').split('/')[0])) n.props[k] = '';
     }
   ids.forEach(id => E.rt.delete(id));
   E.touch();
@@ -303,6 +305,24 @@ E.addLink = (from, to) => {
         ? 'flowchart blocks link to flowchart blocks (Start also feeds Watch and Plot)'
         : 'flowchart blocks only take arrows from flowchart blocks'
     );
+    return null;
+  }
+  // a copy of a submodel: its values are read by name; a link into it sets the input of the same name, and a flow is
+  // piped to its stock
+  if (b.type === 'sub') {
+    if (a.type !== 'flow') return E.sub.bind(a, b) ? 'pipe' : null;
+    const st = E.sub.kids(b).filter(q => q.type === 'stock');
+    if (st.length !== 1) {
+      E.ui.toast(st.length ? `choose the stock in ${E.nameOf(a)}'s “to” list` : `${E.nameOf(b)} has no stock`);
+      return null;
+    }
+    a.props.to = st[0].id;
+    E.touch();
+    return 'pipe';
+  }
+  if (a.type === 'sub' && !E.type(b).sink) {
+    const o = E.type(a).series(a)[0]?.name || E.ident(a.props.name) + '_…';
+    E.ui.toast(`to use a value of ${E.nameOf(a)}, write its name in the equation, such as ${o}`);
     return null;
   }
   // a flow pointed at a stock becomes its inflow pipe
@@ -752,13 +772,19 @@ E.toJS = ast => {
 };
 E.prep = s => E.toJS(E.parse(s));
 // body: a JS function body (already prepared). argNames: identifiers bound by caller.
+const made = new Map(); // the same equation compiled once, however often the model is edited
 E.mkfn = (argNames, body) => {
+  const id = argNames.join() + '|' + body;
+  if (made.has(id)) return made.get(id);
+  if (made.size > 8000) made.clear();
   const used = new Set(argNames);
   const pre = MATHN.filter(m => !used.has(m))
     .map(m => `${m}=Math.${m}`)
     .concat(E.HELPERS.filter(h => !used.has(h)).map(h => `${h}=H.${h}`));
   const src = `"use strict";const ${pre.join(',')};return function(${argNames.join(',')}){${body}}`;
-  return new Function('H', src)(HELP);
+  const f = new Function('H', src)(HELP);
+  made.set(id, f);
+  return f;
 };
 E.idents = s => {
   try {
@@ -1053,8 +1079,9 @@ E.setSolo = n => {
       }
   }
   // anything built from stocks and equations needs the whole stock-flow model to advance
-  const sd = [...keep].some(id => E.sd.isEl(E.byId(id) || {}));
-  if (sd) for (const m of E.doc.nodes) if (E.sd.isEl(m)) keep.add(m.id);
+  const part = m => m && (E.sd.isEl(m) || m.type === 'sub'),
+    sd = [...keep].some(id => part(E.byId(id)));
+  if (sd) for (const m of E.doc.nodes) if (part(m)) keep.add(m.id);
   E.solo = { id: n.id, keep, sd };
   E.touch();
 };

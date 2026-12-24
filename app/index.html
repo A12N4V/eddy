@@ -83,6 +83,10 @@
   #wrap.drop { outline: 2px dashed var(--acc); outline-offset: -8px; }
   #cv { display: block; touch-action: none; transition: filter .35s; }
   html.dark #cv { filter: invert(1) hue-rotate(180deg) brightness(.92); }
+  #crumb { position: absolute; left: 10px; top: 10px; display: flex; align-items: center; gap: 10px; padding: 5px 12px 5px 5px; background: var(--panel); border-radius: 8px; box-shadow: var(--shadow), 0 4px 14px rgba(0,0,0,.06); font-size: 12px; } #crumb[hidden] { display: none; } #crumb .dim { color: var(--mid); }
+  #crumb button, .subdef button { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; padding: 4px 7px; border-radius: 6px; font-size: 11px; font-weight: 600; color: var(--mid); } #crumb button:hover, .subdef button:hover { background: var(--hov); color: var(--ink); }
+  .fld.subin { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); align-items: center; gap: 8px; margin: 4px 12px; } .fld.subin .fl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin: 0; } .fld.subin.on .fl { color: var(--ink); font-weight: 700; }
+  .subdef { padding: 3px 12px; flex-wrap: wrap; gap: 4px; } .subdef .rn { flex: 1; min-width: 0; } .help.err { color: #c0392b; } .help.err[hidden] { display: none; }
   .dock { position: absolute; right: 10px; bottom: 10px; display: flex; align-items: center; gap: 1px; padding: 3px; background: var(--panel); border-radius: 8px; box-shadow: var(--shadow), 0 4px 14px rgba(0,0,0,.06); }
   .dock .tb { height: 24px; min-width: 24px; padding: 0 4px; }
   .dock .z { font-size: 11px; min-width: 40px; font-variant-numeric: tabular-nums; }
@@ -337,7 +341,7 @@
   <aside id="side" class="card" data-view="inspect"><nav id="pal"></nav><div id="insp"></div></aside>
   <div id="sgrip" title="drag to resize · double-click to reset"></div>
   <main id="wrap" class="card"><canvas id="cv" tabindex="0" role="application" aria-roledescription="model canvas" aria-label="Model canvas. Press ] and [ to move between nodes, Enter to inspect, F to fit, Space to play or pause." aria-describedby="a11y"></canvas>
-    <div id="a11y" class="sr"></div><p id="a11ysel" class="sr" aria-live="polite"></p>
+    <div id="a11y" class="sr"></div><div id="crumb" hidden></div><p id="a11ysel" class="sr" aria-live="polite"></p>
     <div class="dock"><span class="t" id="tval"></span><button class="tb" id="zout" data-tip="Zoom out" data-k="−" data-i="zoomOut"></button><button class="tb z" id="zval" data-tip="Zoom to 100%" data-k="0">100%</button><button class="tb" id="zin" data-tip="Zoom in" data-k="+" data-i="zoomIn"></button><button class="tb" id="fitb" data-tip="Fit everything" data-k="F" data-i="fit"></button><button class="tb" id="hlp" data-tip="Shortcuts" data-k="?" data-i="help"></button></div></main>
 </div>
 <div id="toast"></div>
@@ -393,43 +397,45 @@
     </div>
   </div>
 </div></div>
-<script src="js/core.js?v=f223ebe0"></script>
+<script src="js/core.js?v=3cefe7c1"></script>
 <script src="js/sys.js?v=4770e020"></script>
-<script src="js/icons.js?v=48d9da84"></script>
+<script src="js/icons.js?v=abb08559"></script>
 <script src="js/lib.js?v=5c4751f9"></script>
 <script src="js/render.js?v=5b9a09b5"></script>
-<script src="js/sd.js?v=f17d5597"></script>
+<script src="js/sd.js?v=a794b48a"></script>
 <script src="js/nodes_model.js?v=a95ec901"></script>
 <script src="js/nodes_dyn.js?v=5ff7f40d"></script>
 <script src="js/nodes_sys.js?v=b1ec44af"></script>
 <script src="js/nodes_view.js?v=61ac912d"></script>
 <script src="js/nodes_cx.js?v=c5a22539"></script>
-<script src="js/nodes_pop.js?v=e47f9947"></script>
+<script src="js/nodes_pop.js?v=8db12942"></script>
 <script src="js/nodes_ops.js?v=99ff82df"></script>
+<script src="js/nodes_sub.js?v=6446a751"></script>
 <script src="js/calc.js?v=1698963d"></script>
 <script src="js/typeset.js?v=56a8fd36"></script>
 <script src="js/calc3d.js?v=4b92fb4f"></script>
-<script src="js/nodes_graph.js?v=58ce7764"></script>
-<script src="js/sysmap.js?v=f388c1d0"></script>
+<script src="js/nodes_graph.js?v=5844363b"></script>
+<script src="js/sysmap.js?v=26adf1e2"></script>
 <script src="js/fit.js?v=553659e9"></script>
-<script src="js/fit_src.js?v=58cbbdd8"></script>
-<script src="js/share.js?v=7f59c93a"></script>
+<script src="js/fit_src.js?v=1134f847"></script>
+<script src="js/share.js?v=ee41197c"></script>
 <script src="js/import.js?v=04ed3a69"></script>
 <script src="js/nodes_cyb.js?v=f6e909af"></script>
 <script src="js/nodes_fc.js?v=f65e098c"></script>
-<script src="js/theory.js?v=5b55bc52"></script>
+<script src="js/theory.js?v=748dd6dc"></script>
 <script src="js/theory_math.js?v=d01d2cef"></script>
-<script src="js/ui.js?v=f2765565"></script>
+<script src="js/ui.js?v=f984a44a"></script>
+<script src="js/ui_sub.js?v=7d5079a9"></script>
 <script src="js/templates.js?v=d6757322"></script>
 <script src="js/templates_cyb.js?v=e14aea94"></script>
 <script src="js/templates_fc.js?v=96d3e86c"></script>
 <script src="js/templates_biz.js?v=4c27a031"></script>
-<script src="js/templates_x.js?v=b3d95267"></script>
-<script src="js/units.js?v=db4825ef"></script>
+<script src="js/templates_x.js?v=4cfcd042"></script>
+<script src="js/units.js?v=74094565"></script>
 <script src="js/tpl_info.js?v=d2e97c2b"></script>
 <script src="js/gallery.js?v=96d703c4"></script>
 <script src="js/guide.js?v=292d1b8a"></script>
 <script src="js/tour.js?v=ac6edf70"></script>
-<script src="js/main.js?v=7e907cc4"></script>
+<script src="js/main.js?v=5d0ec99f"></script>
 </body>
 </html>

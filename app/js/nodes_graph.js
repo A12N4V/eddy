@@ -303,7 +303,7 @@
       else if (t.own) p.exprs = E.calc.setValue(p.exprs, t.own, q);
       else if (t.slider)
         p.params = E.writeParams(E.parseParams(p.params).map(s => (s.name === t.slider ? { ...s, v: q } : s)));
-      else t.node.props.value = q;
+      else E.sub.put(t.node, 'value', q);
     });
     if (put[0] !== null || put[1] !== null) p.exprs = E.calc.movePoint(p.exprs, g.line, g.k, put);
     E.touch();

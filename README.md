@@ -12,6 +12,7 @@ infinite canvas are wired into models that run live.
   also a graphing calculator: functions, inequalities, polar curves, tables, regression, sliders.
 - **System map:** roles, feedback loops, dependency matrix, cause tracing, a register with owners and targets,
   measured strength of each effect, and scenario comparison with uncertainty bands.
+- **Submodels:** build a part once, use copies of it with their own inputs, and nest them. A change to the part changes every copy.
 - **Fit to data:** estimate the parameters and starting values of a stock-and-flow model, or of an ODE, map, reaction,
   agent or network block, from a CSV, with 95% ranges, warnings for values the data does not fix, and a held-back test.
 - **Review and share:** comments, named versions, a list of changes, links, and combining two people's copies. No
@@ -23,7 +24,6 @@ infinite canvas are wired into models that run live.
 - **Showcase:** a guided tour of the interface.
 
 The limits, and how the models were checked against known answers, are in [docs/critique3.md](docs/critique3.md).
-There are no reusable submodels yet.
 
 ## Run
 

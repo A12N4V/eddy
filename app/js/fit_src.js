@@ -29,9 +29,19 @@
       knobs: nodes.flatMap(n => {
         const p = n.props;
         if (!n._nm) return [];
-        if (n.type === 'param') return [{ nm: n._nm, kind: 'param', lo: +p.min, hi: +p.max, ...slider(p, 'value') }];
+        if (n.type === 'param')
+          return [
+            {
+              nm: n._nm,
+              kind: 'param',
+              lo: +p.min,
+              hi: +p.max,
+              ...slider(p, 'value'),
+              ...(n.virt ? { set: v => E.sub.put(n, 'value', v) } : {})
+            }
+          ];
         if (n.type === 'stock' && constant(p.init))
-          return [{ nm: n._nm, kind: 'start', v: +p.init, set: v => (p.init = String(v)) }];
+          return [{ nm: n._nm, kind: 'start', v: +p.init, set: v => E.sub.put(n, 'init', String(v)) }];
         return [];
       }),
       dt: step(),

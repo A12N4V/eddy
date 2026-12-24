@@ -259,7 +259,7 @@
       return field(lab, s);
     }
     if (def.kind === 'stock') {
-      const stocks = E.doc.nodes.filter(m => m.type === 'stock');
+      const stocks = E.sub.nodes().filter(m => m.type === 'stock');
       const s = h(
         'select',
         { on: { change: e => setProp(n, k, e.target.value, def) } },
@@ -624,6 +624,9 @@
     try {
       a11y();
     } catch (e) {}
+    // an element inside a copy of a submodel is selected as the copy
+    for (const id of [...E.sel]) if (String(id).includes('/')) E.sel.delete(id) && E.sel.add(id.split('/')[0]);
+    E.sub.bar();
     const sel = [...E.sel].map(E.byId).filter(Boolean),
       key = [...E.sel].join() + '|' + (E.selLink || '');
     if (key !== selKey) {
@@ -663,6 +666,7 @@
         h(
           'div',
           { cls: 'btns' },
+          btn('SUBMODEL', () => E.sub.groupSel(), 'pri', 'sub'),
           btn('FRAME', () => E.view.frameSel()),
           btn('PNG', () => E.io.pngSel(), '', 'image'),
           btn('COPY JSON', () => E.io.copySel()),
@@ -760,6 +764,7 @@
       if (d.note) ins.append(h('p', { cls: 'help' }, d.note));
       if (k === 'exprs' && t.report) ins.append(linesBox(n), reportBox(n));
     }
+    if (n.type === 'sub') ins.append(E.sub.panel(n));
     if (E.R.axCache.has(n)) ins.append(viewportBox(n));
     ins.append(connBox(n));
     if (E.sysmap.isPart(n)) ins.append(E.sysmap.registerBox(n, ui));
@@ -1601,7 +1606,7 @@
             'CHECK units',
             () => {
               const r = E.units.check();
-              if (!E.doc.nodes.some(n => n.props && n.props.unit))
+              if (!E.sub.nodes().some(n => n.props && n.props.unit))
                 return ui.toast('no units set: give stocks, flows and parameters a unit to check them');
               if (!r.length) return ui.toast('units are consistent');
               E.sel.clear();
@@ -1731,8 +1736,9 @@
       );
       ins.append(box);
     }
-    const sdn = d.nodes.filter(E.sd.isEl),
-      cells = d.nodes.filter(n => E.getRt(n).cell);
+    const every = d === E.doc ? E.sub.nodes() : d.nodes,
+      sdn = every.filter(E.sd.isEl),
+      cells = every.filter(n => E.getRt(n).cell);
     if (sdn.length || cells.length) {
       ins.append(h('div', { cls: 'ih sub' }, 'EQUATIONS'));
       const lines = [];
@@ -1812,6 +1818,7 @@
     );
     const body = h('div');
     ins.append(body);
+    E.sub.outline(ins);
     const fill = () => {
       body.innerHTML = '';
       if (!E.doc.nodes.length) return body.append(h('p', { cls: 'help' }, 'No nodes yet.'));
@@ -2359,23 +2366,31 @@
   };
   io.validate = d => {
     if (!d || !Array.isArray(d.nodes)) throw new Error('not an EDDY file (no nodes)');
-    d = E.migrate(d);
+    d = E.migrate(E.sub.closed(d));
     if (d.newer) setTimeout(() => ui.toast('this file was made by a newer EDDY: some parts may not load'), 1200);
-    const nodes = d.nodes.filter(n => n && E.types[n.type] && n.id),
-      skipped = d.nodes.length - nodes.length;
-    for (const n of nodes) {
-      n.props = Object.assign(E.defaults(n.type, n.props), n.props || {});
-      const t = E.defOf(n.props[E.types[n.type].selector]) || E.types[n.type];
-      n.w = +n.w || t.w;
-      n.h = +n.h || t.h;
-      n.x = +n.x || 0;
-      n.y = +n.y || 0;
-    }
-    const ids = new Set(nodes.map(n => n.id));
-    const links = (d.links || [])
-      .filter(l => l && ids.has(l.from) && ids.has(l.to))
-      .map(l => Object.assign({ id: E.uid('l'), sign: '+', bend: 0.12, delay: false }, l));
+    const part = q => {
+      const nodes = q.nodes.filter(n => n && E.types[n.type] && n.id);
+      for (const n of nodes) {
+        n.props = Object.assign(E.defaults(n.type, n.props), n.props || {});
+        const t = E.defOf(n.props[E.types[n.type].selector]) || E.types[n.type];
+        n.w = +n.w || t.w;
+        n.h = +n.h || t.h;
+        n.x = +n.x || 0;
+        n.y = +n.y || 0;
+      }
+      const ids = new Set(nodes.map(n => n.id));
+      const links = (q.links || [])
+        .filter(l => l && ids.has(l.from) && ids.has(l.to))
+        .map(l => Object.assign({ id: E.uid('l'), sign: '+', bend: 0.12, delay: false }, l));
+      return { nodes, links };
+    };
+    const { nodes, links } = part(d),
+      skipped = d.nodes.length - nodes.length,
+      subs = {};
+    for (const [k, q] of Object.entries(d.subs || {}))
+      if (q && Array.isArray(q.nodes)) subs[k] = { ...q, ...part(E.migrate({ v: d.v, ...q })) };
     return {
+      subs,
       nodes,
       links,
       skipped,
@@ -2397,6 +2412,7 @@
       links: v.links,
       sim: Object.assign({ dt: 0.05, method: 'rk4', speed: 1 }, v.sim || {})
     };
+    if (Object.keys(v.subs).length) E.doc.subs = v.subs;
     if (v.scen.length) E.doc.scen = v.scen;
     if (v.fit) E.doc.fit = v.fit;
     if (v.comments.length) E.doc.comments = v.comments;
@@ -2420,6 +2436,7 @@
   io.merge = d => {
     const v = io.validate(d.nodes ? d : { nodes: [] });
     if (!v.nodes.length) return;
+    E.sub.merge(v.subs, v.nodes);
     const map = {},
       b = E.R.bounds(v.nodes),
       c = E.view.center();
@@ -2429,7 +2446,12 @@
       n.x += c[0] - b.x - b.w / 2;
       n.y += c[1] - b.y - b.h / 2;
     }
-    for (const n of v.nodes) if (n.type === 'flow') for (const k of ['from', 'to']) n.props[k] = map[n.props[k]] || '';
+    for (const n of v.nodes)
+      if (n.type === 'flow')
+        for (const k of ['from', 'to']) {
+          const [a, ...rest] = String(n.props[k] || '').split('/');
+          n.props[k] = map[a] ? [map[a], ...rest].join('/') : '';
+        }
     for (const l of v.links) {
       l.from = map[l.from];
       l.to = map[l.to];
@@ -2453,10 +2475,13 @@
       const n = E.byId(id);
       if (n && n.type === 'frame') E.view.inFrame(n).forEach(x => ids.add(x));
     }
+    const nodes = E.doc.nodes.filter(n => ids.has(n.id)),
+      subs = E.sub.used(nodes);
     return {
       eddy: 1,
       v: E.FORMAT,
-      nodes: E.doc.nodes.filter(n => ids.has(n.id)),
+      ...(Object.keys(subs).length ? { subs } : {}),
+      nodes,
       links: E.doc.links.filter(l => ids.has(l.from) && ids.has(l.to))
     };
   };

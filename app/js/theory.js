@@ -249,6 +249,13 @@
       try: 'Link Lorenz and drag slowly: the two wings sit at an angle, not in one plane. Link Rössler and raise c past 4 to see the loop double.',
       ref: 'Strogatz, Nonlinear Dynamics and Chaos, ch. 9 and 12'
     },
+    sub: {
+      idea: 'A part of a system, built once and used many times. Copies share their structure but not their numbers.',
+      eq: 'copy_i: ẋᵢ = f(xᵢ, pᵢ, uᵢ),  uᵢ = g(the rest of the model)',
+      read: 'Inside, a submodel sees only itself. Everything from outside enters through its inputs, so you can check the part alone before joining it to the rest. What identical parts do together, such as swings that grow along a chain, comes from how they are joined.',
+      try: 'Open the supply chain template and raise adjust inside the submodel: all four firms calm down. Then set it on one copy only.',
+      ref: 'Simon (1962), The Architecture of Complexity; Sterman (2000) ch. 17–18'
+    },
     queue: {
       idea: 'Arrivals and service times are random, so work bunches up. A line forms even when the servers have enough capacity on average, and it grows without limit as load approaches 1.',
       eq: 'ρ = λs / c,  L = λW (Little),  one server: Lq = ρ²(1 + cv²) / (2(1 − ρ))',

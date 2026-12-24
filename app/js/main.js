@@ -489,6 +489,7 @@
       E.commit();
       E.ui.refresh();
     } else if (y - n.y < R.TB && n.type !== 'frame' && !E.type(n).bare) E.ui.renameInline(n);
+    else if (n.type === 'sub' && n.props.of) E.sub.enter(n.props.of);
     else {
       const f = document.querySelector('#insp .row textarea, #insp .row input[type=text]');
       if (f) {
