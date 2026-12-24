@@ -10,5 +10,11 @@
     "format": "npx -y prettier@3.6.2 --write \"app/js/*.js\" \"mcp/*.mjs\" \"scripts/*.mjs\"",
     "stamp": "node scripts/bust.mjs",
     "docs": "python3 docs/src/build.py"
+  },
+  "license": "MIT",
+  "homepage": "https://a12n4v.github.io/eddy/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/A12N4V/eddy.git"
   }
 }

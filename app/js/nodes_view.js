@@ -1344,20 +1344,15 @@
       // the axis ends where the power has dropped out of sight
       let end = rt.P.length - 1;
       while (end > 8 && rt.P[end] < rt.P[rt.peak] * 1e-12) end--;
-      const A = R.axes(
-        ctx,
-        w,
-        h,
-        R.range([rt.F.slice(0, end + 1)], 0),
-        R.settle(rt, 'p', R.logRange([rt.P], 12), true),
-        {
-          logy: true,
-          logx: n.props.logf,
-          xl: 'f',
-          yl: '|X|²',
-          b: 30
-        }
-      );
+      // headroom keeps the peak clear of the axis label
+      const [lo, hi] = R.logRange([rt.P], 12);
+      const A = R.axes(ctx, w, h, R.range([rt.F.slice(0, end + 1)], 0), R.settle(rt, 'p', [lo, hi * 12], true), {
+        logy: true,
+        logx: n.props.logf,
+        xl: 'f',
+        yl: '|X|²',
+        b: 30
+      });
       ctx.save();
       ctx.beginPath();
       ctx.rect(A.m.l, A.m.t, A.pw, A.ph);

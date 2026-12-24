@@ -47,4 +47,4 @@ It does not replace AnyLogic, Vensim or Stella for a large model with several au
 
 **Working together**
 - No accounts and no live editing: both need a server. Work is kept in the browser until you save a file or share a link.
-- A link made on your own computer opens only there. Share the file, or host the `app` folder.
+- A link made on your own computer opens only there. Share from https://a12n4v.github.io/eddy/, or send the file.
