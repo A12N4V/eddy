@@ -37,7 +37,7 @@
     theory:
       '<path d="M8 3.6C6.4 2.4 4.2 2.1 1.8 2.4v10.4c2.4-.3 4.6 0 6.2 1.2 1.6-1.2 3.8-1.5 6.2-1.2V2.4c-2.4-.3-4.6 0-6.2 1.2zM8 3.6V14"/><path d="M3.8 6h2.4M3.8 8.5h2.4M9.8 6h2.4" stroke-width="1"/>',
     map: '<circle cx="3.4" cy="8" r="1.9"/><circle cx="12.2" cy="3.6" r="1.9"/><circle cx="12.2" cy="12.4" r="1.9"/><path d="M5.1 7.1l5.4-2.6M5.1 8.9l5.4 2.6M12.2 5.5v5"/>',
-    review: '<path d="M2 2.5h12v8.5H7.5L4.5 14v-3H2z"/><path d="M5 5.5h6M5 8h4"/>',
+    versions: '<circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/>',
     models: '<path d="M8 1.8 14.5 5 8 8.2 1.5 5z"/><path d="M1.5 8 8 11.2 14.5 8M1.5 11 8 14.2 14.5 11"/>',
     add: '<path d="M8 2.5v11M2.5 8h11" stroke-width="1.8"/>',
     sliders:

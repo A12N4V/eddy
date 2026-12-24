@@ -1,5 +1,4 @@
 // EDDY share: working on one model with other people, without a server.
-//   doc.comments = [{ id, node, to, by, at, text, done }]   node = '' for the whole model, to = the comment answered
 //   versions     = [{ id, name, by, at, doc }]              kept beside the document and saved in its file
 // A link or file carries the last version both sides had, so two people's changes can be combined.
 'use strict';
@@ -19,21 +18,6 @@
     eq = (a, b) => a === b || json(a) === json(b);
 
   // ---------- clean what a file or link brings ----------
-  H.cleanComments = v => {
-    const seen = new Set();
-    return list(v)
-      .filter(c => c && c.id && typeof c.text === 'string' && c.text.trim() && !seen.has(c.id) && seen.add(c.id))
-      .slice(0, 2000)
-      .map(c => ({
-        id: str(c.id, 40),
-        node: str(c.node, 80),
-        ...(c.to ? { to: str(c.to, 40) } : {}),
-        by: str(c.by, 60),
-        at: +c.at || 0,
-        text: c.text.slice(0, 4000),
-        ...(c.done ? { done: true } : {})
-      }));
-  };
   H.cleanVersions = v =>
     list(v)
       .filter(q => q && q.id && q.doc && Array.isArray(q.doc.nodes))
@@ -72,32 +56,6 @@
     }
   };
 
-  // ---------- comments ----------
-  H.comments = () => E.doc.comments || [];
-  // always a new array, so counts can be kept per array
-  const put = a => (a.length ? (E.doc.comments = a) : delete E.doc.comments);
-  H.comment = (text, node = '', to) => {
-    if (!text.trim()) return null;
-    const c = H.cleanComments([{ id: E.uid('c'), node, to, by: H.me(), at: Date.now(), text: text.trim() }])[0];
-    put([...H.comments(), c]);
-    return c;
-  };
-  H.resolve = (id, done = true) => {
-    put(H.comments().map(c => (c.id === id ? { ...c, done } : c)));
-  };
-  H.removeComment = id => put(H.comments().filter(c => c.id !== id && c.to !== id));
-  const counts = new WeakMap();
-  H.count = id => {
-    const a = E.doc.comments;
-    if (!a) return 0;
-    if (!counts.has(a)) {
-      const m = {};
-      for (const c of a) if (!c.done && !c.to && c.node) m[c.node] = (m[c.node] || 0) + 1;
-      counts.set(a, m);
-    }
-    return counts.get(a)[id] || 0;
-  };
-
   // ---------- versions ----------
   // kept by document (doc.hist), so undoing "open another model" brings its versions back too
   const sets = new Map();
@@ -125,11 +83,10 @@
     return last && !H.diff(last.doc, E.doc).length ? last : H.save(name);
   };
   const swap = d => {
-    const { hist, comments } = E.doc;
+    const { hist } = E.doc;
     E.commit();
     E.doc = { sim: { dt: 0.05, method: 'rk4', speed: 1 }, ...copy(d), v: E.FORMAT };
     if (hist) E.doc.hist = hist;
-    if (d.comments === undefined && comments) E.doc.comments = comments;
     E.trace = null;
     E.rt.clear();
     E.sel.clear();
@@ -139,7 +96,7 @@
     E.commit();
   };
   H.restore = v => swap(full(v.doc));
-  // the whole file: the model, its comments and its versions
+  // the whole file: the model and its versions
   H.file = () => {
     const d = Object.assign({ eddy: 1 }, E.sub.closed(E.doc), { v: E.FORMAT });
     delete d.hist;
@@ -303,13 +260,6 @@
     for (const n of doc.nodes)
       if (n.type === 'flow')
         for (const k of ['from', 'to']) if (n.props[k] && !ids.has(String(n.props[k]).split('/')[0])) n.props[k] = '';
-    // comments: both sets; one that either side resolved stays resolved
-    const cs = new Map();
-    for (const c of [...H.cleanComments(mine.comments), ...H.cleanComments(theirs.comments)]) {
-      const p = cs.get(c.id);
-      cs.set(c.id, p ? { ...p, ...(p.done || c.done ? { done: true } : {}) } : c);
-    }
-    doc.comments = [...cs.values()].sort((a, b) => a.at - b.at);
     // two elements with one name cannot both be used in equations
     const names = {},
       twice = new Set();
@@ -335,17 +285,15 @@
       mine = H.versions(),
       base = H.common(mine, theirs);
     H.mark('before combining');
-    const r = H.merge(base && base.doc, { ...H.strip(E.doc), comments: E.doc.comments }, d);
+    const r = H.merge(base && base.doc, H.strip(E.doc), d);
     const before = E.doc,
-      was = H.diff(before, r.doc),
-      heard = r.doc.comments.length - H.comments().length;
+      was = H.diff(before, r.doc);
     if (before.sim?.sdPaused !== undefined) r.doc.sim.sdPaused = before.sim.sdPaused;
     swap(r.doc);
-    if (!E.doc.comments.length) delete E.doc.comments;
     const all = new Map([...H.versions(), ...theirs].map(v => [v.id, v]));
     H.setVersions([...all.values()].sort((a, b) => a.at - b.at).slice(-MAX));
     H.save('combined');
-    return { ...r, base: base && base.name, changes: was, heard };
+    return { ...r, base: base && base.name, changes: was };
   };
   // settle one conflict the other way
   H.takeTheirs = c => {
@@ -390,7 +338,7 @@
     new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(T)).arrayBuffer());
   H.pack = async v => {
     const { doc, ...tag } = v;
-    const s = JSON.stringify({ ...doc, comments: E.doc.comments, tag });
+    const s = JSON.stringify({ ...doc, tag });
     return b64(await pipe(new TextEncoder().encode(s), new CompressionStream('deflate-raw')));
   };
   // a link holds one version; the reader's copy starts from it
@@ -417,13 +365,10 @@
     return s.length > 70 ? s.slice(0, 68) + '…' : s;
   };
   const word = k => k.replace(/^props\.|^meta\./, '');
-  let resolved = false,
-    replyTo = null,
-    seen = null, // the version compared with the model
+  let seen = null, // the version compared with the model
     report = null; // the last combine
   H.panel = (ins, ui) => {
     const { h, btn } = ui,
-      sel = E.sel.size === 1 ? E.byId([...E.sel][0]) : null,
       done = () => (E.commit(), ui.refresh()),
       sub = (t, r) => ins.append(h('div', { cls: 'ih sub' }, t, h('span', { cls: 'id' }, r || ''))),
       help = t => ins.append(h('p', { cls: 'help' }, t)),
@@ -436,18 +381,6 @@
         E.view.fit([n]);
         ui.refresh();
       };
-    const write = (hint, send) => {
-      const t = h('textarea', { rows: 2, placeholder: hint, style: 'white-space:pre-wrap', 'aria-label': hint });
-      const go = () => {
-        if (!t.value.trim()) return t.focus();
-        send(t.value);
-        done();
-      };
-      t.addEventListener('keydown', e => {
-        if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) go();
-      });
-      return [h('label', { cls: 'fld' }, t), go];
-    };
     const changes = D => {
       const ul = h('div', { cls: 'chg' });
       for (const c of D.slice(0, 200))
@@ -471,7 +404,7 @@
     if (report) {
       sub('COMBINED', report.base ? 'since ' + report.base : '');
       help(
-        `${report.changes.length} ${report.changes.length === 1 ? 'change' : 'changes'} and ${report.heard} new ${report.heard === 1 ? 'comment' : 'comments'} came in.` +
+        `${report.changes.length} ${report.changes.length === 1 ? 'change' : 'changes'} came in.` +
           (report.known
             ? ''
             : ' The two files share no version, so nothing was deleted and every difference is listed below.')
@@ -509,83 +442,16 @@
       row(btn('DONE', () => ((report = null), ui.refresh()), 'pri', 'check'));
     }
 
-    // comments
-    const all = H.comments(),
-      open = all.filter(c => !c.to && !c.done),
-      shut = all.filter(c => !c.to && c.done);
-    sub('COMMENTS', `${open.length} open`);
+    // versions
+    const V = H.versions();
+    sub('SAVED', V.length ? String(V.length) : '');
     const me = h('input', {
       type: 'text',
       value: H.me(),
-      placeholder: 'Shown on your comments and versions',
+      placeholder: 'Shown on your versions',
       on: { change: e => H.setMe(e.target.value) }
     });
     ins.append(h('label', { cls: 'fld' }, h('span', { cls: 'fl' }, 'your name'), me));
-    const [box, send] = write(sel ? 'Comment on ' + E.nameOf(sel) : 'Comment on the whole model', t =>
-      H.comment(t, sel ? sel.id : '')
-    );
-    ins.append(box);
-    row(btn('COMMENT', send, 'pri', 'plus'));
-    if (!all.length) help('Select a node to comment on it.');
-    for (const c of resolved ? [...open, ...shut] : open) {
-      const n = c.node && E.byId(c.node);
-      const kids = all.filter(q => q.to === c.id);
-      const el = h(
-        'div',
-        { cls: 'cm' + (c.done ? ' done' : '') },
-        h(
-          'div',
-          { cls: 'cw' + (n ? ' clk' : ''), on: { click: () => n && goto(n.id) } },
-          h('b', {}, c.node ? (n ? E.nameOf(n) : 'deleted node') : 'Whole model'),
-          ` · ${c.by || 'no name'} · ${when(c.at)}`
-        ),
-        h('div', { cls: 'ct' }, c.text),
-        kids.map(k =>
-          h(
-            'div',
-            { cls: 'cr' },
-            h('div', { cls: 'cw' }, `${k.by || 'no name'} · ${when(k.at)}`),
-            h('div', { cls: 'ct' }, k.text)
-          )
-        )
-      );
-      if (replyTo === c.id) {
-        const [b, go] = write('Reply', t => ((replyTo = null), H.comment(t, c.node, c.id)));
-        el.append(
-          b,
-          h(
-            'div',
-            { cls: 'btns' },
-            btn('SEND', go, 'pri', 'check'),
-            btn('CANCEL', () => ((replyTo = null), ui.refresh()), '', 'x')
-          )
-        );
-        setTimeout(() => b.querySelector('textarea').focus(), 0);
-      } else
-        el.append(
-          h(
-            'div',
-            { cls: 'btns' },
-            btn('REPLY', () => ((replyTo = c.id), ui.refresh()), '', 'undo'),
-            btn(c.done ? 'REOPEN' : 'RESOLVE', () => (H.resolve(c.id, !c.done), done()), '', 'check'),
-            btn('DELETE', () => (H.removeComment(c.id), done()), 'warn')
-          )
-        );
-      ins.append(el);
-    }
-    if (shut.length)
-      row(
-        btn(
-          resolved ? 'HIDE RESOLVED' : `SHOW ${shut.length} RESOLVED`,
-          () => ((resolved = !resolved), ui.refresh()),
-          '',
-          'check'
-        )
-      );
-
-    // versions
-    const V = H.versions();
-    sub('VERSIONS', V.length ? String(V.length) : '');
     const nm = h('input', {
       type: 'text',
       placeholder: 'What changed, e.g. added recovery',
@@ -596,7 +462,7 @@
       ui.refresh();
       ui.toast('version saved');
     };
-    ins.append(h('label', { cls: 'fld' }, h('span', { cls: 'fl' }, 'name'), nm));
+    ins.append(h('label', { cls: 'fld' }, h('span', { cls: 'fl' }, 'version name'), nm));
     row(btn('SAVE VERSION', keep, 'pri', 'plus'));
     if (!V.length)
       help('A version keeps the model as it is now, to compare with or go back to. Files carry all versions.');
@@ -647,7 +513,7 @@
       btn('COMBINE WITH A FILE', () => pickFile(ui), '', 'import')
     );
     help(
-      'A link holds the model and its comments. A file also holds every version. Send either one, then combine the file that comes back: changes made on one side are taken, and where both sides changed the same thing you choose.'
+      'A link holds the model. A file also holds every version. Send either one, then combine the file that comes back: changes made on one side are taken, and where both sides changed the same thing you choose.'
     );
     if (H.local())
       help('This copy of EDDY runs on your computer, so its links open only here. Send the file to other people.');
@@ -689,19 +555,5 @@
       }
     };
     f.click();
-  };
-  // the box in the inspector
-  H.nodeBox = (n, ui) => {
-    const k = H.count(n.id);
-    return ui.h(
-      'div',
-      { cls: 'btns' },
-      ui.btn(
-        k ? `${k} ${k === 1 ? 'COMMENT' : 'COMMENTS'}` : 'COMMENT',
-        () => ui.setView('review'),
-        k ? 'pri' : '',
-        'review'
-      )
-    );
   };
 })();

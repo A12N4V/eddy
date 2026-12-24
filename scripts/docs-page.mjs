@@ -281,7 +281,7 @@ export const menus = ({ tutorials, types, groups }) => {
           title: 'Share',
           items: [
             item('interface.html#submodels', 't-sub', 'Submodels', 'Reuse a part'),
-            item('interface.html#review', 'review', 'Review', 'Comments and versions'),
+            item('interface.html#versions', 'versions', 'Versions', 'Saved states and sharing'),
             item('interface.html#figures', 'image', 'Figures', 'PNG for papers'),
             item('files.html#links', 'link', 'Links', 'A model in a URL')
           ]

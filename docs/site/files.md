@@ -33,7 +33,7 @@ Put time in the first column. A header is optional. Leave a cell blank or write 
 | --- | --- |
 | `#tpl=name` | A template |
 | `#load=…` | A model written as base64url JSON |
-| `#z=…` | A packed model. **Review → Copy link** makes these |
+| `#z=…` | A packed model. **Versions → Copy link** makes these |
 | `&run=1` | Add it to start the model at once |
 
 The model is in the part after `#`, which browsers do not send to the web server. Anyone who has the link can open the model.
@@ -72,7 +72,6 @@ A model is one JSON object.
 | `scen` | Scenarios: `name` and the values changed in `over` |
 | `opt` | The last search: goal, sense, limits and free settings |
 | `fit` | Data, column matches and the parameters set free |
-| `comments` | Review notes |
 
 ## Checks
 

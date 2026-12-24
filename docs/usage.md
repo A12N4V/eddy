@@ -17,7 +17,7 @@
 - **Find the best:** least cost or largest catch, within limits you write down, over whole-number or continuous
   choices. With chance in the model, limits must hold in a stated share of runs, and the winner is tested on new runs.
 - **Agents:** state-change rules, values of their own that change (dose, opinion, home), movement goals, timetables.
-- **Review and share:** comments, named versions, a list of changes, links, and combining two people's copies. No
+- **Versions and sharing:** named versions, a list of changes, links, and combining two people's copies. No
   accounts or live editing: there is no server.
 - **Import:** Vensim, Stella and XMILE models.
 - **Figures:** PNG export gives a node's contents as a titled, captioned figure, one journal column wide (89 mm) at
@@ -31,7 +31,7 @@
 Links can open a model directly:
 - `#tpl=<template name>` opens a template.
 - `#load=<base64url JSON>` opens a document.
-- `#z=<packed JSON>` opens a shared version; Review → COPY LINK makes these.
+- `#z=<packed JSON>` opens a shared version; Versions → COPY LINK makes these.
 - Add `&run=1` to start it running.
 
 ## MCP server

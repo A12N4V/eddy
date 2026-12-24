@@ -225,9 +225,7 @@ const normalise = d => {
   if (fit) doc.fit = fit;
   const opt = E.opt.clean(d.opt);
   if (opt) doc.opt = opt;
-  const comments = E.share.cleanComments(d.comments),
-    versions = E.share.cleanVersions(d.versions);
-  if (comments.length) doc.comments = comments;
+  const versions = E.share.cleanVersions(d.versions);
   if (versions.length) doc.versions = versions;
   return { doc, problems };
 };
@@ -431,19 +429,12 @@ const build = spec => {
       Object.entries(subs).map(([k, q]) => [k, { nodes: q.nodes, links: wire(q.nodes, q.ids, q.d.links) }])
     );
   const fit = spec.fit && spec.fit.of ? { ...spec.fit, of: ref(spec.fit.of) } : spec.fit;
-  const comments = (spec.comments || []).map((c, i) => ({
-    id: 'c' + i,
-    at: Date.now(),
-    ...c,
-    node: c.node ? ref(c.node) : ''
-  }));
   const v = normalise({
     title: spec.title,
     sim: spec.sim,
     scen: spec.scen,
     fit,
     opt: spec.opt,
-    comments,
     nodes,
     links,
     subs: defs
@@ -612,11 +603,6 @@ const TOOLS = [
         opt: {
           type: 'object',
           description: '{goal, sense, limits, free, whole, T, runs, sure}, as eddy_optimise describes them'
-        },
-        comments: {
-          type: 'array',
-          items: { type: 'object' },
-          description: '[{node: key, by, text}], shown in the Review panel; no node = about the whole model'
         }
       },
       required: ['nodes']
@@ -657,7 +643,7 @@ const TOOLS = [
   {
     name: 'eddy_compare',
     description:
-      'List what changed from one EDDY file to another (nodes, links, settings), or combine two people\'s copies. With `combine: true` the result starts from `a` ("mine"), takes what only `b` ("theirs") changed since the newest version both files hold, keeps `a` where both changed the same thing and lists those as `conflicts` (tell the user). Comments from both are kept. Give `to` to save the combined file.',
+      'List what changed from one EDDY file to another (nodes, links, settings), or combine two people\'s copies. With `combine: true` the result starts from `a` ("mine"), takes what only `b` ("theirs") changed since the newest version both files hold, keeps `a` where both changed the same thing and lists those as `conflicts` (tell the user). Give `to` to save the combined file.',
     inputSchema: {
       type: 'object',
       properties: {

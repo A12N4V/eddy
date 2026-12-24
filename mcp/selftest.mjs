@@ -483,19 +483,11 @@ const files = () => {
             { key: 'q', type: 'param', props: { name: 'q', value: 1 } },
             { key: 'z', type: 'param', props: { name: 'z', value: 1 } }
           ],
-          links: [{ from: 'r', to: 'f' }],
-          comments: [{ node: 'S', by: 'A', text: 'why 10?' }]
+          links: [{ from: 'r', to: 'f' }]
         }
       }).doc,
       by = (d, nm) => d.nodes.find(n => n.props.name === nm);
     install(two(base));
-    ok(H.count(by(E.doc, 'S').id) === 1, 'comments: a spec comment sits on its node');
-    const c = H.comment('from the survey', by(E.doc, 'S').id, H.comments()[0].id);
-    ok(H.count(by(E.doc, 'S').id) === 1 && c.to, 'comments: a reply does not count as another');
-    H.resolve(H.comments()[0].id);
-    ok(H.count(by(E.doc, 'S').id) === 0, 'comments: a resolved one leaves the count');
-    H.removeComment(H.comments()[0].id);
-    ok(!E.doc.comments, 'comments: deleting one takes its replies');
     const v = H.save('first');
     ok(H.mark('x').id === v.id, 'versions: no second version of the same model');
     by(E.doc, 'r').props.value = 0.5;
@@ -517,12 +509,11 @@ const files = () => {
     by(theirs, 'f').x += 50;
     theirs.nodes = theirs.nodes.filter(n => n.props.name !== 'z');
     theirs.nodes.push({ ...two(by(base, 'r')), id: 'new', props: { ...by(base, 'r').props, name: 't' } });
-    theirs.comments.push({ id: 'cc', node: '', by: 'B', at: 1, text: 'done' });
     const r = H.merge(base, mine, theirs);
     ok(by(r.doc, 'S').props.init === '20' && by(r.doc, 't') && !by(r.doc, 'z'), 'combine: their changes come in');
     ok(by(r.doc, 'r').props.value === 0.2 && by(r.doc, 'r').props.unit === '1/day', 'combine: by field, mine kept');
     ok(by(r.doc, 'q') && r.conflicts.length === 2, 'combine: conflicts ' + JSON.stringify(r.conflicts));
-    ok(r.doc.comments.length === 2 && by(r.doc, 'f').x === by(base, 'f').x + 50, 'combine: comments and places');
+    ok(by(r.doc, 'f').x === by(base, 'f').x + 50, 'combine: places');
     ok(!H.merge(base, mine, mine).conflicts.length, 'combine: the same copy twice changes nothing');
     const n0 = H.merge(null, mine, theirs);
     ok(!n0.known && by(n0.doc, 'z') && by(n0.doc, 't'), 'combine: without a common version nothing is deleted');
@@ -544,10 +535,6 @@ const files = () => {
       });
     fs.rmSync(dir, { recursive: true });
     ok(t.since === 'sent' && t.conflicts.length === 2 && !t.problems, 'eddy_compare: ' + JSON.stringify(t.problems));
-    ok(
-      H.cleanComments([{ id: 1 }, { id: 2, text: 'a' }, { id: 2, text: 'b' }, null]).length === 1,
-      'comments: bad ones dropped'
-    );
   }
   // import: small files whose results are known
   {

@@ -17,7 +17,7 @@ export const SHOTS = {
   'panel-model': panel(900, 'E.sel.clear();E.ui.showSide(true)'),
   'panel-outline': panel(460, "E.ui.setView('outline')"),
   'panel-map': panel(900, "E.ui.setView('map')"),
-  'panel-review': panel(720, "E.ui.setView('review')"),
+  'panel-versions': panel(720, "E.share.local=()=>false;E.share.save('first forecast');E.ui.setView('versions')"),
   'panel-theory': panel(860, pick("n.props.name==='orders'") + "E.ui.setView('theory')"),
   'panel-graph': panel(720, pick("n.type==='graph'")),
   'panel-sub': panel(860, pick("n.type==='sub'"), 'Supply chain from one submodel'),

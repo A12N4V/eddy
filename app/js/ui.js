@@ -561,7 +561,7 @@
     inspect: 'INSPECTOR',
     outline: 'OUTLINE',
     map: 'SYSTEM MAP',
-    review: 'REVIEW',
+    versions: 'VERSIONS',
     theory: 'THEORY',
     templates: 'TEMPLATES'
   };
@@ -665,7 +665,7 @@
     if (ui.view === 'add') return;
     if (ui.view === 'outline') return outlinePanel(ins);
     if (ui.view === 'map') return E.sysmap.panel(ins, ui);
-    if (ui.view === 'review') return E.share.panel(ins, ui);
+    if (ui.view === 'versions') return E.share.panel(ins, ui);
     if (ui.view === 'templates') return E.gallery.panel(ins);
     if (ui.view === 'theory') return theoryPanel(ins, sel.length === 1 ? sel[0] : null);
     if (E.selLink) {
@@ -782,7 +782,6 @@
     ins.append(connBox(n));
     if (E.sysmap.isPart(n)) ins.append(E.sysmap.registerBox(n, ui));
     ins.append(accentBox(n));
-    ins.append(E.share.nodeBox(n, ui));
     // any type with csv(n) -> rows of arrays gets a CSV button (views: phase, hist, spectrum, recurrence, info, …)
     const csvAct =
       t.csv && !(t.actions || []).some(a => a.label === 'CSV')
@@ -2412,7 +2411,6 @@
       scen: E.sysmap.cleanScen(d.scen),
       fit: E.fit.clean(d.fit),
       opt: E.opt.clean(d.opt),
-      comments: E.share.cleanComments(d.comments),
       versions: E.share.cleanVersions(d.versions)
     };
   };
@@ -2430,7 +2428,6 @@
     if (v.scen.length) E.doc.scen = v.scen;
     if (v.fit) E.doc.fit = v.fit;
     if (v.opt) E.doc.opt = v.opt;
-    if (v.comments.length) E.doc.comments = v.comments;
     E.doc.hist = E.uid('h');
     if (v.versions.length) E.share.setVersions(v.versions);
     E.trace = null;

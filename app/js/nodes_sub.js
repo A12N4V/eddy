@@ -17,7 +17,7 @@
     ode: ['eqs', 'init'],
     map: ['eqs', 'init']
   };
-  const FIELDS = ['nodes', 'links', 'comments', 'scen', 'fit', 'opt'];
+  const FIELDS = ['nodes', 'links', 'scen', 'fit', 'opt'];
   const isCell = n => CELL.has(n.type);
   const isPart = n => E.sd.isEl(n) || isCell(n);
   S.isPart = n => isPart(n) || n.type === 'sub';
@@ -373,7 +373,7 @@
   };
   const store = () => {
     const d = stash();
-    for (const k of ['comments', 'scen', 'fit']) {
+    for (const k of ['scen', 'fit']) {
       const v = d[k];
       if (v && !(Array.isArray(v) ? v.length : Object.keys(v).length)) delete d[k];
     }

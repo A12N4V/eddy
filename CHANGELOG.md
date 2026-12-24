@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Removed: comments. The Review panel is now Versions, with saved versions and sharing.
 - Docs site: the interface, thirteen tutorials, theory with live figures, every block and template.
 - Docs link in the Theory tab.
 - Fixed: large networks no longer spill out of their block.

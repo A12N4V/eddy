@@ -43,7 +43,6 @@ headless, so you can build and test a model before the user ever sees it.
    - Have a Vensim, Stella or XMILE file? `eddy_import {path}`. Pass on its `notes`.
    - Two copies of one model? `eddy_compare {a, b}` lists the changes; `combine: true` merges them. Show the user every
      item in `conflicts`: the merge kept `a` there.
-   - To leave a remark for the user, add `comments: [{node: key, by, text}]` to the spec. Do not resolve or delete theirs.
 5. **Hand it over.**
    - `eddy_open_url` gives a link (the model travels in the URL hash and runs on open). The app must be
      served, e.g. `python3 -m http.server 8766 -d app`.
