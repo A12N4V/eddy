@@ -1,4 +1,5 @@
 title: A catch limit with no safety margin
+search: Fishery model: maximum sustainable yield
 sub: The largest sustainable catch, and one bad year.
 min: 10
 group: earth

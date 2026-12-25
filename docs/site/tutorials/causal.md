@@ -1,4 +1,5 @@
 title: Map a stubborn problem
+search: How to draw a causal loop diagram
 sub: Causal loops, no numbers.
 min: 10
 group: basics

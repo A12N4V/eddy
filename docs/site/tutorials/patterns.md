@@ -1,4 +1,5 @@
 title: Four coats from one rule
+search: Reaction-diffusion: Turing patterns
 sub: Spots and stripes from two chemicals.
 min: 5
 group: earth

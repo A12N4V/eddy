@@ -1,4 +1,5 @@
 title: A neuron from two equations
+search: Neuron model with spikes and a phase plane
 sub: Read a phase plane.
 min: 5
 group: mind

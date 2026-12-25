@@ -1,4 +1,5 @@
 title: A service that cannot recover
+search: Retry storm: a queue that cannot recover
 sub: Retries keep an outage alive.
 min: 10
 group: software

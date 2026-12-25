@@ -1,4 +1,5 @@
 title: Two networks, one disease
+search: Epidemic on a network: hubs against a ring
 sub: Who is linked to whom matters.
 min: 5
 group: health

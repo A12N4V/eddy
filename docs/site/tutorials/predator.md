@@ -1,4 +1,5 @@
 title: More food, fewer foxes
+search: Predator-prey model: paradox of enrichment
 sub: Helping the prey can wreck the whole food chain.
 min: 10
 group: earth

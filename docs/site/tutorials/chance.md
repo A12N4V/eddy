@@ -1,4 +1,5 @@
 title: One case, eight outbreaks
+search: Stochastic SIR model with random outbreaks
 sub: The same disease, the same town, a different result each time.
 min: 5
 group: health

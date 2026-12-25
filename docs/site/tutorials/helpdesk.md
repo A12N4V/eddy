@@ -1,4 +1,5 @@
 title: How many on the help desk?
+search: Queueing model: how many help desk staff
 sub: A queue, a cost and a search.
 min: 10
 group: business

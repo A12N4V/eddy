@@ -420,6 +420,18 @@ export const shell = (p, nav, hash) => {
     url,
     isPartOf: { '@type': 'WebSite', name: 'EDDY', url: 'https://a12n4v.github.io/eddy/' }
   };
+  // the path a search engine shows above a result, ending in the page itself
+  const own = p.key + '.html',
+    trail = [
+      { label: 'EDDY docs', href: '' },
+      ...(p.crumbs || []).slice(1).filter(c => !c.href.includes('#') && c.href !== own),
+      { label: p.h1, href: own }
+    ];
+  const path = p.crumbs && {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: trail.map((c, i) => ({ '@type': 'ListItem', position: i + 1, name: c.label, item: SITE + c.href }))
+  };
   const step = (to, word) =>
     to ? `<a href="${to.href}"><small>${word}</small><b>${esc(to.label)}</b></a>` : '<span></span>';
   return `<!DOCTYPE html>
@@ -439,7 +451,7 @@ export const shell = (p, nav, hash) => {
 <meta property="og:url" content="${url}">
 <meta property="og:image" content="https://a12n4v.github.io/eddy/brand/og.png">
 <meta name="twitter:card" content="summary_large_image">
-<script type="application/ld+json">${JSON.stringify(data)}</script>
+<script type="application/ld+json">${JSON.stringify(data)}</script>${path ? `\n<script type="application/ld+json">${JSON.stringify(path)}</script>` : ''}
 <script>try{document.documentElement.dataset.theme=localStorage.getItem('eddy-docs-theme')||'light'}catch(e){}document.documentElement.classList.add('js')</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

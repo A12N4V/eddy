@@ -1,4 +1,5 @@
 title: A stockroom that overshoots
+search: Inventory model: why stock overshoots
 sub: Delay turns a sensible rule into a swing.
 min: 10
 group: basics

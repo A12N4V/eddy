@@ -1,4 +1,5 @@
 title: Cruise control on a hill
+search: PID controller simulation: cruise control
 sub: What the P and the I in a PID controller do.
 min: 10
 group: physics

@@ -1,4 +1,5 @@
 title: A drug taken every eight hours
+search: Pharmacokinetic model: repeated drug doses
 sub: Keep the level between too little and too much.
 min: 10
 group: health

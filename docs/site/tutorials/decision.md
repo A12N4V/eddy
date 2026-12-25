@@ -1,4 +1,5 @@
 title: How two groups of neurons decide
+search: Neural decision model: mutual inhibition
 sub: Mutual inhibition turns a slight difference into a clear choice.
 min: 10
 group: mind

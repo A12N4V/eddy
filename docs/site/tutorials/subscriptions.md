@@ -1,4 +1,5 @@
 title: The ceiling of a subscription business
+search: Subscription churn model: the growth ceiling
 sub: Signups and churn fix the size you can reach.
 min: 5
 group: business

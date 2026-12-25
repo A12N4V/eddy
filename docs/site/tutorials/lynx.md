@@ -1,4 +1,5 @@
 title: Lynx and hare: fit real data
+search: Fit a Lotka-Volterra model to real data
 sub: Let the data choose the values.
 min: 10
 group: earth

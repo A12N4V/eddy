@@ -1,4 +1,5 @@
 title: An epidemic and a lockdown
+search: SIR epidemic model with a lockdown
 sub: Compare policies with scenarios.
 min: 10
 group: health

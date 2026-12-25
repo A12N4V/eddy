@@ -1,4 +1,5 @@
 title: From one point to chaos
+search: Logistic map and period doubling to chaos
 sub: A map with one line.
 min: 5
 group: physics

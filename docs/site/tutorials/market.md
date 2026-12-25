@@ -1,4 +1,5 @@
 title: Farmers who chase last year’s price
+search: Cobweb model: why farm prices swing
 sub: Sensible forecasts can make a market swing.
 min: 5
 group: society

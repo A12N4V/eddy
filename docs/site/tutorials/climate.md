@@ -1,4 +1,5 @@
 title: The ice that would not melt
+search: Climate tipping point: ice-albedo feedback
 sub: Dim the sun, bring it back, and the planet stays frozen.
 min: 10
 group: earth

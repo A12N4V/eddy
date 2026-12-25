@@ -382,7 +382,7 @@ const build = async () => {
       key: 'tutorial-' + t.key,
       source: `tutorials/${t.key}.md`,
       nav: t.title,
-      title: `${t.title} | EDDY tutorial`,
+      title: `${t.search} | EDDY tutorial`,
       desc: `${t.sub} A step-by-step EDDY tutorial: ${t.alt[0].toLowerCase() + t.alt.slice(1)}.`,
       h1: t.title,
       lede: esc(t.sub),
@@ -421,7 +421,13 @@ const build = async () => {
   for (const p of pages) {
     const at = p.key === 'index' ? './' : p.key + '.html',
       t = tut.get(p.key.replace(/^tutorial-/, ''));
-    rows.push([p.nav, t ? 'Tutorial, ' + GROUPS[t.group][0] : 'Page', at, t ? t.icon : 'book', p.desc]);
+    rows.push([
+      p.nav,
+      t ? 'Tutorial, ' + GROUPS[t.group][0] : 'Page',
+      at,
+      t ? t.icon : 'book',
+      t ? `${t.search}. ${p.desc}` : p.desc
+    ]);
     if (t || p.key === 'tutorials') continue;
     for (const [, id, h] of p.body.matchAll(/<section class="mod" id="([^"]+)"[^>]*><header><h2>(.*?)<\/h2>/g))
       rows.push([plain(h), p.nav, `${at}#${id}`, 'file', '']);

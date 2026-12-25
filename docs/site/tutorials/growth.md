@@ -1,4 +1,5 @@
 title: Your first model
+search: Logistic growth: your first model
 sub: Growth that meets a limit.
 min: 5
 group: basics

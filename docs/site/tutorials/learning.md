@@ -1,4 +1,5 @@
 title: Why training blows up
+search: Gradient descent: why training blows up
 sub: Gradient descent as a system with a stability limit.
 min: 10
 group: software

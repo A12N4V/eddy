@@ -1,4 +1,5 @@
 title: Open minds agree, closed minds split
+search: Bounded confidence model of opinions
 sub: People who only listen to similar views.
 min: 5
 group: society

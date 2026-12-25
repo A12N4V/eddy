@@ -1,4 +1,5 @@
 title: When rhythms lock together
+search: Kuramoto model: how oscillators synchronise
 sub: Fireflies, heart cells and power grids share one threshold.
 min: 5
 group: physics

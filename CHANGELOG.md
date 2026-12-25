@@ -9,6 +9,7 @@
 - Docs front page: a live drawing that flows from one chaotic system to the next, and a cover for each subject.
 - The app and the docs open in light mode; the app now remembers a switch to dark.
 - Docs link in the Theory tab.
+- Search: tutorial pages are titled with the model they teach, and carry breadcrumbs.
 - Fixed: large networks no longer spill out of their block.
 
 ## 1.0.0

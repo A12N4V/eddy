@@ -1,4 +1,5 @@
 title: The project that stays 90% done
+search: Rework cycle: why projects stay 90% done
 sub: Mistakes that nobody has found yet count as finished work.
 min: 10
 group: business

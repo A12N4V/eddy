@@ -1,4 +1,5 @@
 title: Growth that runs out of cash
+search: Cash flow model for a growing startup
 sub: A profitable business can still go broke. Find the fastest safe growth.
 min: 15
 group: business

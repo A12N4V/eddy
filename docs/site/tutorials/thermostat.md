@@ -1,4 +1,5 @@
 title: A room and a slow sensor
+search: Thermostat model: feedback with a delay
 sub: Why control swings.
 min: 10
 group: physics

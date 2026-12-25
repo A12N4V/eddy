@@ -1,4 +1,5 @@
 title: An arms race nobody wants
+search: Richardson arms race model
 sub: Two careful sides, one runaway loop.
 min: 5
 group: society

@@ -1,4 +1,5 @@
 title: How a new product spreads
+search: Bass diffusion model: how a new product spreads
 sub: Advertising starts it, word of mouth carries it.
 min: 10
 group: business

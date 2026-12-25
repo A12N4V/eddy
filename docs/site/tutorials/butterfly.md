@@ -1,4 +1,5 @@
 title: Two skies, one butterfly
+search: Lorenz attractor and the butterfly effect
 sub: Chaos in an equation block.
 min: 5
 group: physics

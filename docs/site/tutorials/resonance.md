@@ -1,4 +1,5 @@
 title: A small push at the right moment
+search: Resonance: simulate a driven oscillator
 sub: Why a swing, a bridge or a wine glass answers one rhythm.
 min: 5
 group: physics

@@ -1,4 +1,5 @@
 title: A supply chain from one part
+search: Bullwhip effect: a supply chain simulation
 sub: Submodels.
 min: 10
 group: business
