@@ -223,18 +223,18 @@ const dither = g => {
 };
 
 Object.entries(FIGURES).forEach(([key, [name, law, draw]], n) => {
-  const text = (x, y, s, anchor = 'start', fill = '#9a9a96') =>
+  // dark ink on nothing, so the page shows through; the dark theme inverts it in docs.css
+  const text = (x, y, s, anchor = 'start', fill = '#62625e') =>
     `<text x="${x}" y="${y}" text-anchor="${anchor}" fill="${fill}">${s}</text>`;
   writeFileSync(
     join(OUT, `g-${key}.svg`),
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" width="400" height="300">` +
-      `<rect width="400" height="300" fill="#000"/>` +
-      `<path d="M14 28H386M14 272H386" stroke="#fff" stroke-opacity=".35" fill="none"/>` +
-      `<path d="${dither(draw())}" fill="#f2f2ee"/>` +
+      `<path d="M14 28H386M14 272H386" stroke="#141412" stroke-opacity=".3" fill="none"/>` +
+      `<path d="${dither(draw())}" fill="#141412"/>` +
       `<g font-family="ui-monospace,Menlo,Consolas,monospace" font-size="11" letter-spacing="1">` +
       text(14, 19, 'EDDY // ' + key.toUpperCase()) +
       text(386, 19, 'FIG. 0' + (n + 1), 'end') +
-      text(14, 289, name, 'start', '#f2f2ee') +
+      text(14, 289, name, 'start', '#141412') +
       text(386, 289, law.length > 24 ? '' : law, 'end') +
       `</g></svg>\n`
   );

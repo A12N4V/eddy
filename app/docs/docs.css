@@ -211,7 +211,8 @@ details > summary { cursor: pointer; }
 .cards span, .gallery span { color: var(--soft); font-size: 13px; line-height: 1.55; }
 .cards.covers { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .cards.covers a { padding: 0 0 14px; overflow: hidden; }
-.covers img { display: block; width: 100%; height: auto; margin-bottom: 12px; border-bottom: 1px solid var(--line); background: #000; }
+.covers img { display: block; width: 100%; height: auto; margin-bottom: 12px; border-bottom: 1px solid var(--line); }
+[data-theme='dark'] .covers img { filter: invert(1); border-color: #d8d8d8; }
 .covers :is(b, span, small) { padding: 0 14px; }
 @media (max-width: 940px) { .cards.covers { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 520px) { .cards.covers { grid-template-columns: 1fr; } }
