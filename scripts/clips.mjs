@@ -45,18 +45,6 @@ const SCENES = {
       await s.hold(8);
     }
   },
-  'do-slide': {
-    tpl: 'Goal seeking with delay',
-    bare: true,
-    size: [1000, 420],
-    run: 90,
-    async play(s) {
-      await s.hold(14);
-      await s.drag(at.node('w', 0.06, 0.78), at.node('w', 0.96, 0.78));
-      await s.key('R');
-      await s.hold(22);
-    }
-  },
   'do-loops': {
     doc: SHOTS['t-adoption'].doc,
     size: [1000, 560],

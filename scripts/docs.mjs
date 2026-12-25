@@ -265,10 +265,10 @@ const build = async () => {
     '{{templates}}': templateList(templates),
     '{{tools}}': await toolList(),
     '{{blocks}}': blockPage(types, groups),
-    '{{groups}}': `<ul class="cards">${order
+    '{{groups}}': `<ul class="cards covers">${order
       .map(g => {
         const mine = tutorials.filter(t => t.group === g);
-        return `<li><a href="tutorials.html#${g}">${icon('g-' + g)}<b>${GROUPS[g][0]}</b><span>${GROUPS[g][1]}</span><small>${mine.length} tutorials</small></a></li>`;
+        return `<li><a href="tutorials.html#${g}"><img src="img/g-${g}.svg?v=${hash(`img/g-${g}.svg`)}" width="400" height="300" alt="" loading="lazy" decoding="async"><b>${GROUPS[g][0]}</b><span>${GROUPS[g][1]}</span><small>${mine.length} tutorials</small></a></li>`;
       })
       .join('')}</ul>`,
     '{{count}}': String(tutorials.length)
@@ -319,7 +319,9 @@ const build = async () => {
       ...meta,
       body: expand(text.slice(m[0].length).trim()),
       extra: `<p class="acts"><a class="open" href="tutorial-growth.html">Build your first model</a><a class="tpl" href="../">Open the app</a></p>`,
-      beside: shot('t-stockroom', tut.get('stockroom').alt),
+      beside:
+        `<canvas class="field" role="img" aria-label="Thousands of points following a chaotic system, drawn live. Every few seconds the equations change and the points flow into a new shape."></canvas>` +
+        `<button class="ib" type="button" id="hold" aria-pressed="false" aria-label="Pause the drawing">${icon('pause', 'off')}${icon('play', 'on')}</button>`,
       wide: true
     });
   }

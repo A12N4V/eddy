@@ -101,6 +101,8 @@
   .fld.subin { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); align-items: center; gap: 8px; margin: 4px 12px; } .fld.subin .fl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin: 0; } .fld.subin.on .fl { color: var(--ink); font-weight: 700; }
   .subdef { padding: 3px 12px; flex-wrap: wrap; gap: 4px; } .subdef .rn { flex: 1; min-width: 0; } .help.err { color: #c0392b; } .help.err[hidden] { display: none; }
   .dock { position: absolute; right: 10px; bottom: 10px; display: flex; align-items: center; gap: 1px; padding: 3px; background: var(--panel); border-radius: 8px; box-shadow: var(--shadow), 0 4px 14px rgba(0,0,0,.06); }
+  #nact { position: absolute; left: 0; top: 0; display: flex; align-items: center; padding: 3px; background: var(--panel); border-radius: 8px; box-shadow: var(--shadow), 0 4px 14px rgba(0,0,0,.12); touch-action: none; }
+  #nact[hidden] { display: none; } #nact .tb { width: 44px; height: 44px; color: var(--ink); } #nact span { padding: 0 4px 0 12px; font-size: 12px; white-space: nowrap; }
   .dock .tb { height: 24px; min-width: 24px; padding: 0 4px; }
   .dock .z { font-size: 11px; min-width: 40px; font-variant-numeric: tabular-nums; }
   .dock .t { font-size: 11px; color: var(--mid); padding: 0 8px; font-variant-numeric: tabular-nums; border-right: 1px solid var(--line); margin-right: 2px; }
@@ -357,6 +359,7 @@
   <div id="sgrip" title="drag to resize · double-click to reset"></div>
   <main id="wrap" class="card"><canvas id="cv" tabindex="0" role="application" aria-roledescription="model canvas" aria-label="Model canvas. Press ] and [ to move between nodes, Enter to inspect, F to fit, Space to play or pause." aria-describedby="a11y"></canvas>
     <div id="a11y" class="sr"></div><div id="crumb" hidden></div><p id="a11ysel" class="sr" aria-live="polite"></p>
+    <div id="nact" role="toolbar" aria-label="Selected node" hidden></div>
     <div class="dock"><span class="t" id="tval"></span><button class="tb" id="zout" data-tip="Zoom out" data-k="−" data-i="zoomOut"></button><button class="tb z" id="zval" data-tip="Zoom to 100%" data-k="0">100%</button><button class="tb" id="zin" data-tip="Zoom in" data-k="+" data-i="zoomIn"></button><button class="tb" id="fitb" data-tip="Fit everything" data-k="F" data-i="fit"></button><button class="tb" id="hlp" data-tip="Shortcuts" data-k="?" data-i="help"></button></div></main>
 </div>
 <div id="toast"></div>
@@ -414,7 +417,7 @@
 </div></div>
 <script src="js/core.js?v=4e5aab2d"></script>
 <script src="js/sys.js?v=4770e020"></script>
-<script src="js/icons.js?v=6ed5cd03"></script>
+<script src="js/icons.js?v=56374de7"></script>
 <script src="js/lib.js?v=663885b5"></script>
 <script src="js/render.js?v=807013f9"></script>
 <script src="js/sd.js?v=3cd2d208"></script>
@@ -440,7 +443,7 @@
 <script src="js/nodes_fc.js?v=f65e098c"></script>
 <script src="js/theory.js?v=a1291cb0"></script>
 <script src="js/theory_math.js?v=65aaca23"></script>
-<script src="js/ui.js?v=873d38f4"></script>
+<script src="js/ui.js?v=151c0519"></script>
 <script src="js/ui_sub.js?v=7d5079a9"></script>
 <script src="js/templates.js?v=477b48d8"></script>
 <script src="js/templates_cyb.js?v=50cd5407"></script>
@@ -452,6 +455,6 @@
 <script src="js/gallery.js?v=0c186222"></script>
 <script src="js/guide.js?v=292d1b8a"></script>
 <script src="js/tour.js?v=e80d16a0"></script>
-<script src="js/main.js?v=02ea724a"></script>
+<script src="js/main.js?v=96b476b5"></script>
 </body>
 </html>

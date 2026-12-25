@@ -227,6 +227,101 @@
     };
     setLims(P.n, zx(A.xr), xOnly ? A.yr : zy(A.yr));
   };
+  // ---------- fingers: two pinch and pan, one tap on a node opens a bar of actions beside it ----------
+  const fingers = new Map(); // pointerId -> [sx, sy]
+  const span = () => {
+    const [a, b] = [...fingers.values()];
+    return { d: Math.max(12, Math.hypot(a[0] - b[0], a[1] - b[1])), x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 };
+  };
+  // the first finger may have begun a drag: put that back before the pinch takes over
+  const startPinch = () => {
+    const d = drag;
+    if (d?.mode === 'move') for (const [m, x0, y0] of d.start) ((m.x = x0), (m.y = y0));
+    else if (d?.mode === 'resize') ((d.n.w = d.w), (d.n.h = d.h));
+    else if (d?.mode === 'vpan') setLims(d.P.n, d.xr, d.yr);
+    else if (d?.mode === 'body') {
+      E.type(d.n).release?.(d.n);
+      E.commit();
+    }
+    view.hover = null;
+    drag = { mode: 'pinch', ...span() };
+  };
+  const pinch = () => {
+    const s = span();
+    E.cam.x -= (s.x - drag.x) / E.cam.z;
+    E.cam.y -= (s.y - drag.y) / E.cam.z;
+    zoomAt(s.x, s.y, s.d / drag.d);
+    Object.assign(drag, s);
+  };
+  const nact = document.getElementById('nact');
+  let nactKey = '',
+    linkFrom = null;
+  const linkTo = n => {
+    const from = linkFrom;
+    linkFrom = null;
+    if (!n || n.id === from || n.type === 'frame' || !E.byId(from)) return;
+    if (!E.addLink(from, n.id)) return;
+    E.commit();
+    E.ui.refresh();
+  };
+  const placeBar = () => {
+    const n = view.touch && E.sel.size === 1 && !view.max && E.byId([...E.sel][0]),
+      busy = drag && (drag.mode !== 'move' || drag.moved);
+    if (!n || busy) {
+      if (!n) linkFrom = null;
+      nact.hidden = true;
+      return;
+    }
+    const runs = E.animated(n),
+      key = [n.id, runs && E.isRunning(n), linkFrom, document.getElementById('app').className].join();
+    if (key !== nactKey) {
+      nactKey = key;
+      nact.textContent = '';
+      const add = (icon, label, fn) => {
+        const b = document.createElement('button');
+        b.className = 'tb';
+        b.setAttribute('aria-label', label);
+        b.innerHTML = E.icon(icon, 18);
+        b.onclick = fn;
+        nact.append(b);
+      };
+      if (linkFrom) {
+        const s = document.createElement('span');
+        s.textContent = 'Tap the node to link to';
+        nact.append(s);
+        add('x', 'Cancel link', () => (linkFrom = null));
+      } else {
+        const open = E.ui.view === 'inspect' && !document.getElementById('app').classList.contains('noside');
+        add('sliders', open ? 'Close settings' : 'Settings', () => {
+          E.ui.setView('inspect');
+          resize();
+          view.reveal(n);
+        });
+        if (runs)
+          add(E.isRunning(n) ? 'pause' : 'play', E.isRunning(n) ? 'Pause' : 'Run', () => {
+            E.togglePause(n);
+            E.commit();
+            E.ui.refresh();
+          });
+        if (n.type !== 'frame') add('link', 'Link to another node', () => (linkFrom = n.id));
+        add('copy', 'Duplicate', () => view.duplicate());
+        add('trash', 'Delete', () => {
+          E.delNodes([n.id]);
+          E.sel.clear();
+          E.touch();
+          E.commit();
+          E.ui.refresh();
+        });
+      }
+    }
+    nact.hidden = false;
+    const [x, y] = view.toScreen(n.x, n.y),
+      w = nact.offsetWidth,
+      h = nact.offsetHeight,
+      below = y + n.h * E.cam.z + 10,
+      top = y - h - 10 >= 6 ? y - h - 10 : below + h <= view.H - 6 ? below : 6;
+    nact.style.transform = `translate(${Math.round(Math.max(6, Math.min(view.W - w - 6, x + (n.w * E.cam.z - w) / 2)))}px, ${Math.round(Math.min(top, view.H - h - 6))}px)`;
+  };
   cv.addEventListener('pointerdown', e => {
     mods(e);
     E.ui.closeMenu();
@@ -235,6 +330,13 @@
       sx = e.clientX - r.left,
       sy = e.clientY - r.top,
       [x, y] = toWorld(sx, sy);
+    view.touch = e.pointerType === 'touch';
+    if (view.touch) {
+      if (fingers.size < 2) fingers.set(e.pointerId, [sx, sy]);
+      if (drag?.mode === 'pinch') return;
+      if (fingers.size === 2) return startPinch();
+      if (linkFrom) return linkTo(hitNode(x, y));
+    }
     if (e.button === 1 || (e.button === 0 && view.space)) {
       drag = { mode: 'pan', sx, sy, cx: E.cam.x, cy: E.cam.y };
       return;
@@ -357,6 +459,11 @@
       sy = e.clientY - r.top,
       [x, y] = toWorld(sx, sy);
     view.mouse = [x, y];
+    if (fingers.has(e.pointerId)) fingers.set(e.pointerId, [sx, sy]);
+    if (drag?.mode === 'pinch') {
+      if (fingers.size === 2) pinch();
+      return;
+    }
     if (!drag) {
       const n = hitNode(x, y);
       let hv = n ? n.id : null;
@@ -439,6 +546,13 @@
     }
   });
   const up = e => {
+    fingers.delete(e.pointerId);
+    if (drag?.mode === 'pinch') {
+      // the finger that stays keeps panning
+      const [f] = fingers.values();
+      if (fingers.size < 2) drag = f ? { mode: 'pan', sx: f[0], sy: f[1], cx: E.cam.x, cy: E.cam.y } : null;
+      return;
+    }
     if (!drag) return;
     const d = drag;
     drag = null;
@@ -866,6 +980,7 @@
     if (E.headless) return requestAnimationFrame(frame);
     E.simStep(dt);
     paint(now);
+    placeBar();
     if (now - statT > 200) {
       statT = now;
       E.ui.sync();

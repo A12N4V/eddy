@@ -83,8 +83,13 @@ h1 { margin: 0 0 14px; font-size: clamp(27px, 3.6vw, 38px); font-weight: 800; li
 .lede { max-width: 66ch; margin: 0; color: var(--soft); font-size: 15.5px; line-height: 1.7; }
 .meta, .acts, .after { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 22px 0 0; color: var(--mute); font-size: 13px; }
 .meta span { display: inline-flex; align-items: center; gap: 7px; }
-.p-index .hero { position: relative; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); align-items: center; gap: 48px; padding: 56px 0; }
-.p-index .hero::before { content: ''; position: absolute; z-index: -1; inset: 0 calc(50% - 50vw); border-bottom: 1px solid var(--line); background: radial-gradient(var(--dot) 1px, transparent 1.4px) 50% 0 / 20px 20px var(--canvas); }
+.p-index .hero { position: relative; display: grid; min-height: min(660px, calc(100dvh - var(--bar) - 40px)); padding: 0; }
+.p-index .hero::before { content: ''; position: absolute; z-index: -2; inset: 0 calc(50% - 50vw); border-bottom: 1px solid var(--line); }
+.field { position: absolute; z-index: -1; top: 0; left: calc(50% - 50vw); width: 100vw; height: 100%; image-rendering: pixelated; pointer-events: none; }
+.p-index .lead { align-self: center; max-width: 460px; padding: 40px 0; }
+#hold[aria-pressed='false'] .on, #hold[aria-pressed='true'] .off { display: none; }
+#hold { position: absolute; right: 0; bottom: 14px; }
+html:not(.js) #hold { display: none; }
 .p-index .hero ~ .mod:first-of-type, .p-index .hero + .mod { border-top: 0; }
 .p-index .page { isolation: isolate; }
 .p-index { overflow-x: clip; }
@@ -190,6 +195,13 @@ details > summary { cursor: pointer; }
 
 /* ---- lists of pages ---- */
 .body ul:is(.cards, .gallery, .tpls), .chips { max-width: none; margin: 0 0 18px; padding: 0; list-style: none; }
+.body ol.three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; max-width: none !important; margin: 0; padding: 0; list-style: none; }
+.three li { margin: 0; }
+.three .shot { margin: 0 0 14px; }
+.three .shot img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; object-position: 0 0; }
+.three h3 { margin: 0; font-size: 15px; }
+.three p { margin: 2px 0 0; color: var(--soft); font-size: 13.5px; }
+@media (max-width: 820px) { .body ol.three { grid-template-columns: minmax(0, 1fr); } }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
 .cards li, .gallery li { margin: 0; }
 .cards a { display: block; height: 100%; padding: 17px 18px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); text-decoration: none; }
@@ -197,6 +209,12 @@ details > summary { cursor: pointer; }
 .cards .ic { display: block; width: 24px; height: 24px; margin-bottom: 12px; color: var(--hot); }
 .cards b, .cards span, .cards small { display: block; }
 .cards span, .gallery span { color: var(--soft); font-size: 13px; line-height: 1.55; }
+.cards.covers { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.cards.covers a { padding: 0 0 14px; overflow: hidden; }
+.covers img { display: block; width: 100%; height: auto; margin-bottom: 12px; border-bottom: 1px solid var(--line); background: #000; }
+.covers :is(b, span, small) { padding: 0 14px; }
+@media (max-width: 940px) { .cards.covers { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .cards.covers { grid-template-columns: 1fr; } }
 .cards small, .gallery small { display: block; margin-top: 8px; color: var(--mute); font-size: 12px; }
 .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 18px; }
 .gallery li { scroll-margin-top: 90px; }
@@ -261,7 +279,9 @@ dialog.search[open] { display: flex; flex-direction: column; }
   .js .panel { position: static; max-height: none; border: 0; background: none; box-shadow: none; }
   .cols, .dense .cols { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); padding: 4px 0 14px; }
   .panel .foot { padding: 8px 0 14px; }
-  .p-index .hero { grid-template-columns: minmax(0, 1fr); gap: 30px; padding-block: 38px; }
+  .p-index .hero { grid-template-rows: 320px auto; min-height: 0; }
+  .p-index .lead { grid-row: 2; max-width: none; padding: 8px 0 32px; }
+  #hold { top: 276px; bottom: auto; }
 }
 @media (max-width: 640px) {
   .page { padding: 0 16px; }

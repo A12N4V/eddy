@@ -254,7 +254,7 @@ export const menus = ({ tutorials, types, groups }) => {
         {
           title: 'Start',
           items: [
-            item('./#start', 'play', 'Quick start', 'Run a model, change it'),
+            item('./#how', 'play', 'How it works', 'Draw, run, explain'),
             item('./#choose', 'help', 'Choose a kind of model', 'Start from your question'),
             item('tutorial-growth.html', 't-stock', 'Build your first model', 'Ten minutes')
           ]
@@ -440,7 +440,7 @@ export const shell = (p, nav, hash) => {
 <meta property="og:image" content="https://a12n4v.github.io/eddy/brand/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">${JSON.stringify(data)}</script>
-<script>try{document.documentElement.dataset.theme=localStorage.getItem('eddy-docs-theme')||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light')}catch(e){}document.documentElement.classList.add('js')</script>
+<script>try{document.documentElement.dataset.theme=localStorage.getItem('eddy-docs-theme')||'light'}catch(e){}document.documentElement.classList.add('js')</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,400..800;1,400&display=swap" rel="stylesheet">
@@ -467,7 +467,7 @@ ${p.body}
 ${p.wide || heads.length < 2 ? '' : `<aside class="toc" aria-label="On this page"><h2>On this page</h2><ul>${heads.map(([, k, t]) => `<li><a href="#${k}">${t}</a></li>`).join('')}</ul></aside>`}
 </div>
 <footer class="end"><span>EDDY is free and open source under the MIT licence.</span><a href="https://github.com/A12N4V/eddy/issues">Report a problem</a><a href="https://github.com/A12N4V/eddy/tree/main/docs/site">Edit these docs</a></footer>
-<script src="docs.js?v=${hash('docs.js')}" defer></script>
+<script src="docs.js?v=${hash('docs.js')}" defer></script>${p.key === 'index' ? `\n<script src="home.js?v=${hash('home.js')}" defer></script>` : ''}
 </body>
 </html>
 `;

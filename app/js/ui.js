@@ -2997,10 +2997,23 @@
     $('#zval').onclick = () => V().zoomAt(V().W / 2, V().H / 2, 1 / E.cam.z);
     $('#fitb').onclick = () => V().fit();
     $('#cmd').onclick = () => ui.openCmd();
-    const mq = matchMedia('(prefers-color-scheme: dark)');
-    ui.setTheme(mq.matches);
-    mq.addEventListener?.('change', e => ui.setTheme(e.matches));
-    $('#theme').onclick = () => ui.setTheme(!document.documentElement.classList.contains('dark'));
+    // light until the reader picks dark, and then the pick is kept
+    let saved = null;
+    try {
+      saved = localStorage.getItem('eddy.theme');
+    } catch {
+      // private windows may refuse storage: start light
+    }
+    ui.setTheme(saved === 'dark');
+    $('#theme').onclick = () => {
+      const dark = !document.documentElement.classList.contains('dark');
+      ui.setTheme(dark);
+      try {
+        localStorage.setItem('eddy.theme', dark ? 'dark' : 'light');
+      } catch {
+        // the choice then lasts for this visit
+      }
+    };
     $('#tgs').onclick = () => ui.showSide($('#app').classList.contains('noside'));
     for (const b of document.querySelectorAll('#act [data-view]')) b.onclick = () => ui.setView(b.dataset.view);
     $('#title').oninput = e => {

@@ -5,6 +5,9 @@
 - Removed: comments. The Review panel is now Versions, with saved versions and sharing.
 - The top bar has Play/Pause and Tutorial buttons; the guided tour moved to the help panel and the ⋯ menu.
 - Docs site: the interface, thirteen tutorials, theory with live figures, every block and template.
+- Phones: pinch to zoom, and tap a node for settings, run, link, duplicate and delete.
+- Docs front page: a live drawing that flows from one chaotic system to the next, and a cover for each subject.
+- The app and the docs open in light mode; the app now remembers a switch to dark.
 - Docs link in the Theory tab.
 - Fixed: large networks no longer spill out of their block.
 
