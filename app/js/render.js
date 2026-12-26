@@ -329,7 +329,7 @@
     ctx.stroke();
     ctx.setLineDash([]);
     // flowing particles while the source runs
-    if (!st.implicit && !st.export && R.now && R.flowing(a)) {
+    if (!st.implicit && (!st.export || st.live) && R.now && R.flowing(a)) {
       path();
       ctx.strokeStyle = col;
       ctx.lineWidth = g.port ? 3.2 : 2.6;
@@ -1313,7 +1313,12 @@
         ctx.save();
         ctx.globalAlpha *= 0.22;
       }
-      R.drawLink(ctx, l, { sel: !ex && E.selLink === l.id, hi: hiE.has(l.from + '>' + l.to), export: ex });
+      R.drawLink(ctx, l, {
+        sel: !ex && E.selLink === l.id,
+        hi: hiE.has(l.from + '>' + l.to),
+        export: ex,
+        live: opt.live
+      });
       if (fade) ctx.restore();
     }
     for (const n of doc.nodes)

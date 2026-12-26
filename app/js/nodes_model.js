@@ -539,8 +539,8 @@
           dy = (ih - dh) / 2;
         }
         ctx.globalAlpha = +P.opacity || 1;
-        // the dark theme inverts the whole canvas; pre-invert pictures so they come out true
-        if (document.documentElement.classList.contains('dark') && !st.export)
+        // the dark theme inverts the whole canvas; pre-invert pictures so they come out true (R.themed: an export that is inverted too)
+        if (document.documentElement.classList.contains('dark') && (!st.export || E.R.themed))
           ctx.filter = 'invert(1) hue-rotate(180deg)';
         ctx.drawImage(im, dx, dy, dw, dh);
         ctx.filter = 'none';

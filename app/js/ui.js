@@ -2073,6 +2073,16 @@
     b.innerHTML = E.icon(on ? 'pause' : 'play') + `<span class="lbl">${word}</span>`;
     b.setAttribute('aria-label', word);
   };
+  // the record button: its icon writes a trace for as long as something is being recorded
+  ui.recState = () => {
+    const b = $('#recv'),
+      on = !!E.view.rec,
+      tip = on ? 'Stop and save the video' : 'Record a video of the whole net';
+    b.classList.toggle('rec', on);
+    b.dataset.tip = tip;
+    b.setAttribute('aria-label', tip);
+    b.setAttribute('aria-pressed', on);
+  };
   ui.sync = () => {
     ui.playState();
     for (const f of ui.syncers) f();
@@ -2318,6 +2328,7 @@
       ['imp', 'Open a model file', '⌘O'],
       ['exp', 'Export JSON', '⌘S'],
       ['pngv', 'PNG of the whole net', ''],
+      ['recv', E.view.rec ? 'Stop and save the video' : 'Video of the whole net', ''],
       ['view', 'PNG of the view', '⌘⇧E'],
       ['sheet', 'All graphs as one figure', ''],
       ['show', 'Guided tour', '']
@@ -2430,6 +2441,7 @@
   };
   io.load = (d, name) => {
     const v = io.validate(d);
+    E.view?.recStop?.(); // a video is of one model
     E.commit();
     E.doc = {
       v: E.FORMAT,
@@ -2569,8 +2581,10 @@
     E.R.initDither(g);
     E.R.still = true;
     try {
+      E.R.themed = true;
       E.R.drawScene(g, { export: true, only });
     } finally {
+      E.R.themed = false;
       E.R.still = false;
     }
     g.restore();
@@ -3096,6 +3110,8 @@
     };
     $('#exp').onclick = io.exportJSON;
     $('#pngv').onclick = io.pngNet;
+    $('#recv').onclick = () => E.view.recNet();
+    ui.recState();
     $('#hlp').onclick = () => ui.toggleHelp();
     $('#help').onclick = e => {
       if (e.target.id === 'help') ui.toggleHelp(false);

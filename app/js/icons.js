@@ -19,6 +19,9 @@
     export: '<path d="M8 10V2M5 5l3-3 3 3"/><path d="M2.5 11v2.5h11V11"/>',
     image:
       '<rect x="1.5" y="2.5" width="13" height="11"/><circle cx="5.5" cy="6.5" r="1.3"/><path d="m1.5 12 4-4 3 3 2-2 4 4"/>',
+    // the lamp turns into a pen that writes a trace while recording (styles: .rec in index.html)
+    video:
+      '<rect x="1.2" y="3.8" width="9.6" height="8.4" rx="1.4"/><path d="M10.8 7.2l4-2.2v6l-4-2.2" stroke-linecap="round" stroke-linejoin="round"/><svg x="2.2" y="4.6" width="5.8" height="6.8" viewBox="2.2 4.6 5.8 6.8"><path class="rw" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" d="M2.00 7.44 L2.50 6.54 L3.00 6.20 L3.50 6.54 L4.00 7.44 L4.50 8.56 L5.00 9.46 L5.50 9.80 L6.00 9.46 L6.50 8.56 L7.00 7.44 L7.50 6.54 L8.00 6.20 L8.50 6.54 L9.00 7.44 L9.50 8.56 L10.00 9.46 L10.50 9.80 L11.00 9.46 L11.50 8.56 L12.00 7.44 L12.50 6.54 L13.00 6.20 L13.50 6.54"/></svg><g class="rp"><circle class="rd" cx="8" cy="8" r="1.15" fill="currentColor" stroke="none"/></g>',
     crop: '<path d="M4 1v11h11"/><path d="M1 4h11v11"/>',
     help: '<rect x="1.5" y="4" width="13" height="8.5"/><path d="M4 7h1M7.5 7h1M11 7h1M4.5 9.8h7"/>',
     copy: '<rect x="5" y="5" width="9" height="9"/><path d="M11 5V2H2v9h3"/>',

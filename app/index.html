@@ -53,6 +53,10 @@
   .tb { position: relative; height: 28px; min-width: 28px; padding: 0 6px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; color: var(--mid); border-radius: 6px; transition: color .15s, background .15s; }
   .tb:hover { color: var(--ink); background: var(--hov); } .tb.on { color: var(--ink); }
   .tb .lbl { font-weight: 600; font-size: 11px; }
+  /* recording: the camera's lamp slides to the edge, turns red and writes a scrolling trace. The pen's easing is a half cosine, so it rides the curve */
+  #recv .rd { transform: translateX(-2px) scale(1.35); transform-origin: 8px 8px; transition: transform .3s var(--ease), fill .2s; } #recv .rw { opacity: 0; stroke: var(--rec); transition: opacity .3s; } #recv.rec { --rec: #dc2626; color: var(--ink); } html.dark #recv.rec { --rec: #ff5a52; }
+  #recv.rec .rd { transform: none; fill: var(--rec); } #recv.rec .rw { opacity: 1; animation: rtrace 1.5s linear infinite; } #recv.rec .rp { transform: translateY(-1.8px); animation: rpen .75s cubic-bezier(.3642,0,.6358,1) infinite alternate; }
+  @keyframes rtrace { to { transform: translateX(-5px); } } @keyframes rpen { from { transform: translateY(-1.8px); } to { transform: translateY(1.8px); } }
   #tour { position: fixed; inset: 0; z-index: 900; pointer-events: none; }
   #tour .hole { position: fixed; border-radius: 9px; box-shadow: 0 0 0 9999px rgba(0,0,0,.6), 0 0 0 2px var(--acc, #ff5a1f); transition: all .45s var(--ease, ease); pointer-events: none; }
   #tour.dim0 .hole, #tour.final .hole { box-shadow: none; }
@@ -258,7 +262,7 @@
   @media (max-width: 1100px) {
     header input#title { display: none; } header .show .lbl, #tpl .lbl { display: none; }
     header { grid-template-columns: auto minmax(140px, 1fr) auto; }
-    #undo, #redo, #imp, #exp, #pngv, header .r .sep { display: none; } #more { display: inline-flex; }
+    #undo, #redo, #imp, #exp, #pngv, #recv:not(.rec), header .r .sep { display: none; } #more { display: inline-flex; }
   }
   @media (max-width: 720px) {
     #toast { bottom: auto; top: 54px; }
@@ -337,10 +341,11 @@
       <button class="tb" id="imp" data-tip="Open a model: EDDY, Vensim, Stella or XMILE" data-k="⌘O" data-i="import"></button>
       <button class="tb" id="exp" data-tip="Export JSON" data-k="⌘S" data-i="export"></button>
       <button class="tb" id="pngv" data-tip="Save a picture of the whole net (PNG)" data-i="image"></button>
+      <button class="tb" id="recv" data-tip="Record a video of the whole net" data-i="video"></button>
       <span class="sep"></span>
       <button class="tb" id="tgs" data-tip="Toggle side bar" data-k="⌘B" data-i="panelL"></button>
       <button class="tb" id="theme" data-tip="Light / dark" aria-label="toggle theme"><svg class="ic" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><mask id="mm"><rect x="-4" y="-4" width="24" height="24" fill="#fff"/><circle class="moon" cx="11" cy="5" r="4" fill="#000"/></mask><circle class="sun" cx="8" cy="8" r="3.4" fill="currentColor" stroke="none" mask="url(#mm)"/><g class="rays"><path d="M8 1.2v1.6M8 13.2v1.6M1.2 8h1.6M13.2 8h1.6M3.2 3.2l1.1 1.1M11.7 11.7l1.1 1.1M3.2 12.8l1.1-1.1M11.7 4.3l1.1-1.1"/></g></svg></button>
-      <button class="tb" id="more" data-tip="More: undo, import, export, PNG" aria-label="More actions" aria-haspopup="menu" data-i="more"></button>
+      <button class="tb" id="more" data-tip="More: undo, import, export, PNG, video" aria-label="More actions" aria-haspopup="menu" data-i="more"></button>
       <input id="file" type="file" accept=".json,.mdl,.stmx,.itmx,.xmile,.xml,application/json" hidden aria-label="Import model">
     </div>
   </header>
@@ -417,11 +422,11 @@
 </div></div>
 <script src="js/core.js?v=4e5aab2d"></script>
 <script src="js/sys.js?v=4770e020"></script>
-<script src="js/icons.js?v=56374de7"></script>
+<script src="js/icons.js?v=addf0a8d"></script>
 <script src="js/lib.js?v=663885b5"></script>
-<script src="js/render.js?v=807013f9"></script>
+<script src="js/render.js?v=728eefce"></script>
 <script src="js/sd.js?v=3cd2d208"></script>
-<script src="js/nodes_model.js?v=88823288"></script>
+<script src="js/nodes_model.js?v=990fee8d"></script>
 <script src="js/nodes_dyn.js?v=cb82708c"></script>
 <script src="js/nodes_sys.js?v=22f4c750"></script>
 <script src="js/nodes_view.js?v=25fc3724"></script>
@@ -443,7 +448,7 @@
 <script src="js/nodes_fc.js?v=f65e098c"></script>
 <script src="js/theory.js?v=a1291cb0"></script>
 <script src="js/theory_math.js?v=65aaca23"></script>
-<script src="js/ui.js?v=698cb214"></script>
+<script src="js/ui.js?v=25d809a8"></script>
 <script src="js/ui_sub.js?v=7d5079a9"></script>
 <script src="js/templates.js?v=477b48d8"></script>
 <script src="js/templates_cyb.js?v=50cd5407"></script>
@@ -454,7 +459,7 @@
 <script src="js/tpl_info.js?v=1e194352"></script>
 <script src="js/gallery.js?v=0c186222"></script>
 <script src="js/guide.js?v=292d1b8a"></script>
-<script src="js/tour.js?v=eb8c8ba6"></script>
-<script src="js/main.js?v=96b476b5"></script>
+<script src="js/tour.js?v=c38c2df9"></script>
+<script src="js/main.js?v=786a778d"></script>
 </body>
 </html>

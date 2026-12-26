@@ -909,58 +909,131 @@
     E.touch();
     E.ui.refresh();
   };
-  // ---------- record one node as video (mp4 where the browser can encode it, else webm) ----------
+  // ---------- video: one node, or the whole net (mp4 where the browser can encode it, else webm) ----------
   view.rec = null;
-  view.recStart = (n, secs = 12) => {
-    if (view.rec || typeof MediaRecorder === 'undefined')
-      return E.ui.toast('video recording is not supported in this browser');
-    const S = 2,
-      W = Math.round(n.w * S) & ~1,
-      H = Math.round(n.h * S) & ~1,
+  // capture: draw(cx) paints one frame of W x H; secs is the longest it runs
+  const capture = ({ n, W, H, secs, name, draw, what }) => {
+    const mime =
+      typeof MediaRecorder !== 'undefined' &&
+      ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find(m =>
+        MediaRecorder.isTypeSupported(m)
+      );
+    if (!mime) return E.ui.toast('video recording is not supported in this browser');
+    const ext = mime.startsWith('video/mp4') ? 'mp4' : 'webm',
       c = document.createElement('canvas');
     c.width = W;
     c.height = H;
     const cx = c.getContext('2d'),
-      mime = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find(m =>
-        MediaRecorder.isTypeSupported(m)
-      );
-    const rec = new MediaRecorder(c.captureStream(30), { mimeType: mime, videoBitsPerSecond: 8e6 }),
+      rec = new MediaRecorder(c.captureStream(30), { mimeType: mime, videoBitsPerSecond: 8e6 }),
       chunks = [];
     rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+    // the encoder can also stop by itself: keep what it has and free the button
     rec.onstop = () => {
-      const ext = mime.startsWith('video/mp4') ? 'mp4' : 'webm',
-        a = document.createElement('a');
+      if (view.rec && view.rec.rec === rec) view.recStop();
+      if (!chunks.length) return E.ui.toast('the video came out empty: try a longer one');
+      const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob(chunks, { type: mime.split(';')[0] }));
-      a.download = 'eddy_' + E.ident(E.nameOf(n) || n.type) + '.' + ext;
+      a.download = name + '.' + ext;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 4000);
       E.ui.toast('saved ' + a.download);
     };
+    const t0 = performance.now();
+    let next = 0;
     view.rec = {
       n,
       rec,
-      t0: performance.now(),
-      stopAt: performance.now() + secs * 1000,
       draw() {
-        cx.setTransform(1, 0, 0, 1, 0, 0);
-        cx.fillStyle = '#fafafa';
-        cx.fillRect(0, 0, W, H);
-        cx.setTransform(S, 0, 0, S, -n.x * S, -n.y * S);
-        R.drawScene(cx, { export: true, only: new Set([n.id]) });
-        if (performance.now() > this.stopAt) view.recStop();
+        const now = performance.now();
+        if (now - t0 > secs * 1000) return view.recStop();
+        if (now < next) return;
+        next = now + 28; // the video is 30 frames a second, whatever the screen is
+        R.still = true;
+        try {
+          draw(cx);
+        } finally {
+          R.still = false;
+        }
       }
     };
+    view.rec.draw();
     rec.start(250);
-    E.ui.toast(
-      'recording ' + secs + ' s of ' + E.nameOf(n) + ' (' + (mime.startsWith('video/mp4') ? 'MP4' : 'WebM') + ')'
-    );
+    E.ui.toast('recording ' + what);
+    E.ui.recState();
     E.ui.refresh();
+  };
+  const scene = (cx, W, H, S, x, y, only) => {
+    cx.setTransform(1, 0, 0, 1, 0, 0);
+    cx.fillStyle = '#fafafa';
+    cx.fillRect(0, 0, W, H);
+    cx.setTransform(S, 0, 0, S, -x * S, -y * S);
+    R.drawScene(cx, { export: true, live: true, only });
+  };
+  view.recStart = (n, secs = 12) => {
+    if (view.rec) return;
+    const S = 2,
+      W = Math.round(n.w * S) & ~1,
+      H = Math.round(n.h * S) & ~1,
+      only = new Set([n.id]);
+    capture({
+      n,
+      W,
+      H,
+      secs,
+      name: 'eddy_' + E.ident(E.nameOf(n) || n.type),
+      what: secs + ' s of ' + E.nameOf(n),
+      draw: cx => scene(cx, W, H, S, n.x, n.y, only)
+    });
+  };
+  // the whole net, in the theme on screen, until the button is pressed again
+  view.recNet = () => {
+    if (view.rec) return view.recStop();
+    if (!E.doc.nodes.length) return E.ui.toast('the canvas is empty');
+    const b = E.io.inkBox(),
+      pad = 32,
+      w = b.w + pad * 2,
+      h = b.h + pad * 2,
+      S = Math.min(2, 2560 / Math.max(w, h), Math.sqrt(2.6e6 / (w * h))),
+      W = Math.max(2, Math.round(w * S) & ~1),
+      H = Math.max(2, Math.round(h * S) & ~1),
+      buf = document.createElement('canvas');
+    buf.width = W;
+    buf.height = H;
+    const bx = buf.getContext('2d');
+    capture({
+      n: null,
+      W,
+      H,
+      secs: 300,
+      name: 'eddy_' + E.ident(E.doc.title || 'net'),
+      what: 'the whole net: press the button again to save',
+      draw: cx => {
+        const dark = document.documentElement.classList.contains('dark'),
+          quick = typeof cx.filter === 'string';
+        R.themed = true;
+        try {
+          scene(bx, W, H, S, b.x - pad, b.y - pad);
+        } finally {
+          R.themed = false;
+        }
+        if (dark && !quick) E.io.themed(buf);
+        cx.filter = dark && quick ? 'invert(1) hue-rotate(180deg) brightness(.92)' : 'none';
+        cx.drawImage(buf, 0, 0);
+      }
+    });
+    // a still net makes a still video: set it going, from the first frame on
+    if (view.rec && !E.anyRunning()) {
+      E.setAllRunning(true);
+      E.ui.playState();
+      E.ui.refresh();
+    }
   };
   view.recStop = () => {
     if (!view.rec) return;
     const r = view.rec;
     view.rec = null;
-    r.rec.stop();
+    if (r.rec.state !== 'inactive') r.rec.stop();
+    E.ui.recState();
     E.ui.refresh();
   };
 
@@ -1076,17 +1149,14 @@
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       emptyHint();
     }
-    if (E.solo || mx || view.rec) {
+    if (E.solo || mx) {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const sn = E.byId((E.solo || view.max || {}).id) || (view.rec && view.rec.n);
+      const sn = E.byId((E.solo || view.max).id);
       const msg =
-        (view.rec ? '● REC ' + ((now - view.rec.t0) / 1000).toFixed(1) + ' s   ' : '') +
-        (E.solo ? 'SOLO RUN: ' + (sn ? E.nameOf(sn) : '') + '   ' : '') +
-        (mx ? 'MAXIMISED   ' : '') +
-        'Esc to exit';
+        (E.solo ? 'SOLO RUN: ' + (sn ? E.nameOf(sn) : '') + '   ' : '') + (mx ? 'MAXIMISED   ' : '') + 'Esc to exit';
       ctx.font = '600 10px ' + (R.mono || 'monospace');
       const tw = ctx.measureText(msg).width + 20;
-      ctx.fillStyle = view.rec ? '#d5562b' : '#111';
+      ctx.fillStyle = '#111';
       ctx.fillRect(view.W / 2 - tw / 2, 10, tw, 22);
       ctx.fillStyle = '#fff';
       ctx.textAlign = 'center';

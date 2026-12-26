@@ -77,7 +77,7 @@
     {
       at: '#imp',
       t: 'Import and export',
-      d: 'Models are plain JSON: import with ⌘O, export with ⌘S. The image button saves a picture of the whole net.',
+      d: 'Models are plain JSON: import with ⌘O, export with ⌘S. The image button saves a picture of the whole net, the camera records it.',
       pad: [4, 64, 4, 4]
     },
     {

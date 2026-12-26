@@ -12,7 +12,7 @@ EDDY keeps the current model in this browser. Clearing the browser's data remove
 | EDDY (`.eddy.json`) | EDDY file, with or without its versions |
 | Vensim (`.mdl`), Stella and XMILE | PNG of the whole net, the view or one figure |
 | CSV, as data to fit or plot | CSV of a graph or of the element register |
-|  | Video, 12 seconds |
+|  | Video of the whole net, or 12 seconds of one block |
 
 Vensim, Stella and other tools have features that EDDY does not. The import lists everything it left out, so you can judge whether the model still means the same.
 

@@ -10,7 +10,9 @@
 - The app and the docs open in light mode; the app now remembers a switch to dark.
 - Docs link in the Theory tab.
 - The picture button saves the whole net as one PNG, wherever the view is.
+- The camera button records the whole net as a video; its icon writes a red trace while it does.
 - Search: tutorial pages are titled with the model they teach, and carry breadcrumbs.
+- Fixed: pictures on the canvas came out as negatives in dark PNGs.
 - Fixed: large networks no longer spill out of their block.
 
 ## 1.0.0
