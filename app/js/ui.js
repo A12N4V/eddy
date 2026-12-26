@@ -2317,7 +2317,8 @@
       ['redo', 'Redo', '⌘⇧Z'],
       ['imp', 'Open a model file', '⌘O'],
       ['exp', 'Export JSON', '⌘S'],
-      ['pngv', 'PNG of the view', '⌘⇧E'],
+      ['pngv', 'PNG of the whole net', ''],
+      ['view', 'PNG of the view', '⌘⇧E'],
       ['sheet', 'All graphs as one figure', ''],
       ['show', 'Guided tour', '']
     ])
@@ -2332,7 +2333,7 @@
                 e.preventDefault();
                 ui.closeMenu();
                 m.style.width = '';
-                id === 'sheet' ? E.io.sheetAll() : $('#' + id).click();
+                id === 'sheet' ? E.io.sheetAll() : id === 'view' ? E.io.pngView() : $('#' + id).click();
               }
             }
           },
@@ -2926,7 +2927,57 @@
     const k = Math.min(fine(v.W, v.H), 4);
     savePng(io.themed(io.render(bx, k * z, null)), E.doc.title + '_view', 'view exported', 96 * k);
   };
-  io.pngAuto = () => (E.sel.size ? io.pngSel() : io.pngView());
+  // the box around everything drawn, found by looking: labels and loop marks reach past the blocks and wires
+  io.inkBox = () => {
+    const b = E.R.drawnBounds(E.doc.nodes),
+      m = 160,
+      w = b.w + m * 2,
+      ht = b.h + m * 2,
+      k = Math.min(1, 3000 / Math.max(w, ht)),
+      c = document.createElement('canvas');
+    c.width = Math.ceil(w * k);
+    c.height = Math.ceil(ht * k);
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.scale(k, k);
+    g.translate(m - b.x, m - b.y);
+    E.R.still = true;
+    try {
+      E.R.drawScene(g, { export: true });
+    } finally {
+      E.R.still = false;
+    }
+    const d = g.getImageData(0, 0, c.width, c.height).data;
+    let x0 = c.width,
+      y0 = c.height,
+      x1 = -1,
+      y1 = -1;
+    for (let y = 0, i = 3; y < c.height; y++)
+      for (let x = 0; x < c.width; x++, i += 4)
+        if (d[i] > 8) {
+          if (x < x0) x0 = x;
+          if (x > x1) x1 = x;
+          if (y < y0) y0 = y;
+          y1 = y;
+        }
+    if (x1 < 0) return b;
+    return { x: b.x - m + x0 / k, y: b.y - m + y0 / k, w: (x1 + 1 - x0) / k, h: (y1 + 1 - y0) / k };
+  };
+  // the whole net as drawn on the canvas, wherever the view is
+  io.netCanvas = () => {
+    const b = io.inkBox(),
+      pad = 32,
+      bx = { x: b.x - pad, y: b.y - pad, w: b.w + pad * 2, h: b.h + pad * 2 },
+      k = Math.min(fine(bx.w, bx.h), Math.sqrt(4e7 / (bx.w * bx.h)));
+    const c = io.themed(io.render(bx, k, null));
+    c.dpi = 96 * k;
+    return c;
+  };
+  io.pngNet = () => {
+    if (!E.doc.nodes.length) return ui.toast('the canvas is empty');
+    const c = io.netCanvas();
+    savePng(c, E.doc.title + '_net', 'whole net exported', c.dpi);
+  };
+  io.pngAuto = () => (E.sel.size ? io.pngSel() : io.pngNet());
   io.pngSel = () => {
     if (!E.sel.size) return ui.toast('select nodes first (shift-drag)');
     io.pngIds([...E.sel]);
@@ -3044,7 +3095,7 @@
       e.target.value = '';
     };
     $('#exp').onclick = io.exportJSON;
-    $('#pngv').onclick = io.pngAuto;
+    $('#pngv').onclick = io.pngNet;
     $('#hlp').onclick = () => ui.toggleHelp();
     $('#help').onclick = e => {
       if (e.target.id === 'help') ui.toggleHelp(false);

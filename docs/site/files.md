@@ -10,7 +10,7 @@ EDDY keeps the current model in this browser. Clearing the browser's data remove
 | Open | Save |
 | --- | --- |
 | EDDY (`.eddy.json`) | EDDY file, with or without its versions |
-| Vensim (`.mdl`), Stella and XMILE | PNG figure or view |
+| Vensim (`.mdl`), Stella and XMILE | PNG of the whole net, the view or one figure |
 | CSV, as data to fit or plot | CSV of a graph or of the element register |
 |  | Video, 12 seconds |
 

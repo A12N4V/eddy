@@ -77,7 +77,7 @@
     {
       at: '#imp',
       t: 'Import and export',
-      d: 'Models are plain JSON: import with ⌘O, export with ⌘S. The image button saves a PNG of the selection or the whole view.',
+      d: 'Models are plain JSON: import with ⌘O, export with ⌘S. The image button saves a picture of the whole net.',
       pad: [4, 64, 4, 4]
     },
     {

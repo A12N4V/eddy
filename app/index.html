@@ -336,7 +336,7 @@
       <button class="tb" id="tpl" data-tip="Templates gallery" data-i="grid" data-l="Templates"></button>
       <button class="tb" id="imp" data-tip="Open a model: EDDY, Vensim, Stella or XMILE" data-k="⌘O" data-i="import"></button>
       <button class="tb" id="exp" data-tip="Export JSON" data-k="⌘S" data-i="export"></button>
-      <button class="tb" id="pngv" data-tip="PNG of the selection, else the view" data-k="⌘E" data-i="image"></button>
+      <button class="tb" id="pngv" data-tip="Save a picture of the whole net (PNG)" data-i="image"></button>
       <span class="sep"></span>
       <button class="tb" id="tgs" data-tip="Toggle side bar" data-k="⌘B" data-i="panelL"></button>
       <button class="tb" id="theme" data-tip="Light / dark" aria-label="toggle theme"><svg class="ic" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><mask id="mm"><rect x="-4" y="-4" width="24" height="24" fill="#fff"/><circle class="moon" cx="11" cy="5" r="4" fill="#000"/></mask><circle class="sun" cx="8" cy="8" r="3.4" fill="currentColor" stroke="none" mask="url(#mm)"/><g class="rays"><path d="M8 1.2v1.6M8 13.2v1.6M1.2 8h1.6M13.2 8h1.6M3.2 3.2l1.1 1.1M11.7 11.7l1.1 1.1M3.2 12.8l1.1-1.1M11.7 4.3l1.1-1.1"/></g></svg></button>
@@ -390,7 +390,7 @@
         <dt><kbd>F</kbd> <kbd>0</kbd> <kbd>+</kbd> <kbd>−</kbd></dt><dd>fit · 100% · zoom</dd>
         <dt><kbd>G</kbd></dt><dd>wrap selection in a figure frame</dd>
         <dt><kbd>⌘S</kbd> <kbd>⌘O</kbd></dt><dd>export / import JSON</dd>
-        <dt><kbd>⌘E</kbd> <kbd>⌘⇧E</kbd></dt><dd>figure of the selection / PNG of the view</dd>
+        <dt><kbd>⌘E</kbd> <kbd>⌘⇧E</kbd></dt><dd>PNG of the selection, or the whole net / PNG of the view</dd>
         <dt>link: <kbd>+</kbd> <kbd>−</kbd> <kbd>0</kbd> <kbd>D</kbd></dt><dd>polarity · none · delay ‖</dd>
       </dl>
       <h3>ADD KEYS</h3>
@@ -411,7 +411,7 @@
       <h3>VERSIONS AND SHARING</h3>
       <p>In the versions panel, save named versions, see what changed since one, and go back to it. COPY LINK packs the model into an address; SAVE FILE also carries every version. COMBINE WITH A FILE merges a copy someone else worked on: changes made on one side are taken, and where both sides changed the same thing you choose. There are no accounts and no live editing together.</p>
       <h3>RESEARCH EXPORT</h3>
-      <p>PNG exports what a node shows, not its frame: a figure with title, axis names, legend and a caption with parameters and time. Select several graphs, or use All graphs as one figure in the menu, for a lettered page. Frames (<kbd>G</kbd>), stocks and diagrams export as drawn. Graphs also export CSV. Models are plain JSON.</p>
+      <p>The picture button in the top bar saves the whole net as drawn. PNG on a node exports what it shows, not its frame: a figure with title, axis names, legend and a caption with parameters and time. Select several graphs, or use All graphs as one figure in the menu, for a lettered page. Frames (<kbd>G</kbd>), stocks and diagrams export as drawn. Graphs also export CSV. Models are plain JSON.</p>
     </div>
   </div>
 </div></div>
@@ -443,7 +443,7 @@
 <script src="js/nodes_fc.js?v=f65e098c"></script>
 <script src="js/theory.js?v=a1291cb0"></script>
 <script src="js/theory_math.js?v=65aaca23"></script>
-<script src="js/ui.js?v=151c0519"></script>
+<script src="js/ui.js?v=698cb214"></script>
 <script src="js/ui_sub.js?v=7d5079a9"></script>
 <script src="js/templates.js?v=477b48d8"></script>
 <script src="js/templates_cyb.js?v=50cd5407"></script>
@@ -454,7 +454,7 @@
 <script src="js/tpl_info.js?v=1e194352"></script>
 <script src="js/gallery.js?v=0c186222"></script>
 <script src="js/guide.js?v=292d1b8a"></script>
-<script src="js/tour.js?v=e80d16a0"></script>
+<script src="js/tour.js?v=eb8c8ba6"></script>
 <script src="js/main.js?v=96b476b5"></script>
 </body>
 </html>
